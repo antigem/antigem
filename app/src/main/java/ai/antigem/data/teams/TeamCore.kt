@@ -86,6 +86,7 @@ object TeamCore {
         attached = true
         scope.launch {
             runCatching { reload(); refreshHidden() }.onFailure { Log.w(TAG, "load: ${it.message}") }
+            runCatching { ai.antigem.data.dot.DotCore.reload() }.onFailure { Log.w(TAG, "dot: ${it.message}") }
             ai.antigem.data.teams.mail.Scheduler.start()
             ai.antigem.data.teams.mail.Scheduler.kick()
             ai.antigem.data.teams.safety.TeamNeeds.reload()

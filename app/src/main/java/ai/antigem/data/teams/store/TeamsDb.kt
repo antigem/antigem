@@ -6,6 +6,8 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import ai.antigem.data.teams.TeamSession
+import ai.antigem.data.dot.DotProfile
+import ai.antigem.data.dot.DotResponsibility
 import ai.antigem.domain.model.AgentKind
 import java.io.File
 
@@ -56,6 +58,8 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             db.execSQL("ALTER TABLE routines ADD COLUMN title TEXT")
             db.execSQL("ALTER TABLE routines ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
         }
+        // v7: Dot's user-owned profile and ongoing responsibilities. Execution itself remains in the existing task and routine tables.
+        if (oldVersion < 7) DOT_V7_SCHEMA.forEach { db.execSQL(it) }
     }
 
     // ------------------------------------------------------------------ sessions
@@ -449,13 +453,62 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         writableDatabase.insertWithOnConflict("seen", null, ContentValues().apply { put("key", key); put("value", value) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    // ------------------------------------------------------------------ Dot personal agent (v7)
+
+    fun putDotProfile(profile: DotProfile) {
+        writableDatabase.insertWithOnConflict("dot_profile", null, ContentValues().apply {
+            put("id", profile.id); put("memberId", profile.memberId); put("name", profile.name); put("personality", profile.personality)
+            put("instructions", profile.instructions); put("goals", profile.goals); put("communicationStyle", profile.communicationStyle)
+            put("memoryPreferences", profile.memoryPreferences); put("operatingMode", profile.operatingMode); put("defaultAgent", profile.defaultAgent.name)
+            put("model", profile.model); put("updatedAt", profile.updatedAt)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun dotProfile(): DotProfile? = readableDatabase.query("dot_profile", null, "id = ?", arrayOf(DotProfile.ID), null, null, null)
+        .use { c -> if (c.moveToNext()) DotProfile(
+            memberId = c.strOrNull("memberId"), name = c.str("name"), personality = c.str("personality"), instructions = c.str("instructions"),
+            goals = c.str("goals"), communicationStyle = c.str("communicationStyle"), memoryPreferences = c.str("memoryPreferences"),
+            operatingMode = c.str("operatingMode"), defaultAgent = runCatching { AgentKind.valueOf(c.str("defaultAgent")) }.getOrDefault(AgentKind.AGY),
+            model = c.str("model"), updatedAt = c.long("updatedAt")
+        ) else null }
+
+    fun putDotResponsibility(responsibility: DotResponsibility) {
+        writableDatabase.insertWithOnConflict("dot_responsibilities", null, ContentValues().apply {
+            put("id", responsibility.id); put("title", responsibility.title); put("instructions", responsibility.instructions)
+            put("schedule", responsibility.schedule); put("permissionMode", responsibility.permissionMode); put("agent", responsibility.agent?.name)
+            put("routineId", responsibility.routineId); put("status", responsibility.status); put("createdAt", responsibility.createdAt); put("updatedAt", responsibility.updatedAt)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun dotResponsibilities(includeInactive: Boolean = false): List<DotResponsibility> = readableDatabase.query(
+        "dot_responsibilities", null, if (includeInactive) null else "status = ?", if (includeInactive) null else arrayOf("active"),
+        null, null, "updatedAt DESC"
+    ).use { c -> generateSequence { if (c.moveToNext()) DotResponsibility(
+        id = c.str("id"), title = c.str("title"), instructions = c.str("instructions"), schedule = c.strOrNull("schedule"),
+        permissionMode = c.str("permissionMode"), agent = c.strOrNull("agent")?.let { runCatching { AgentKind.valueOf(it) }.getOrNull() },
+        routineId = c.strOrNull("routineId"), status = c.str("status"), createdAt = c.long("createdAt"), updatedAt = c.long("updatedAt")
+    ) else null }.toList() }
+
+    fun deleteDotResponsibility(id: String) = writableDatabase.delete("dot_responsibilities", "id = ?", arrayOf(id))
+
     private fun Cursor.str(col: String): String = getString(getColumnIndexOrThrow(col)) ?: ""
     private fun Cursor.strOrNull(col: String): String? = getString(getColumnIndexOrThrow(col))
     private fun Cursor.int(col: String): Int = getInt(getColumnIndexOrThrow(col))
     private fun Cursor.long(col: String): Long = getLong(getColumnIndexOrThrow(col))
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
+
+        /** v6 → v7: Dot's personal-agent profile and its ongoing responsibilities. */
+        val DOT_V7_SCHEMA = listOf(
+            """CREATE TABLE dot_profile (id TEXT PRIMARY KEY, memberId TEXT, name TEXT NOT NULL, personality TEXT NOT NULL,
+                instructions TEXT NOT NULL, goals TEXT NOT NULL, communicationStyle TEXT NOT NULL, memoryPreferences TEXT NOT NULL,
+                operatingMode TEXT NOT NULL, defaultAgent TEXT NOT NULL, model TEXT NOT NULL, updatedAt INTEGER NOT NULL)""",
+            """CREATE TABLE dot_responsibilities (id TEXT PRIMARY KEY, title TEXT NOT NULL, instructions TEXT NOT NULL,
+                schedule TEXT, permissionMode TEXT NOT NULL, agent TEXT, routineId TEXT, status TEXT NOT NULL,
+                createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)""",
+            "CREATE INDEX dot_responsibilities_status ON dot_responsibilities(status, updatedAt)"
+        )
 
         val SCHEMA_V1 = listOf(
             """CREATE TABLE chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, memberIds TEXT NOT NULL, hostId TEXT,

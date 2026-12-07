@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
@@ -134,6 +135,7 @@ fun FloatingSwitcherWidget(
     onNavigateToPrivateSpace: () -> Unit = {},
     onNavigateToNetwork: () -> Unit = {},
     onNavigateToTeams: () -> Unit = {},
+    onNavigateToDot: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
     onOrientationChange: (String) -> Unit = {},
@@ -205,6 +207,7 @@ fun FloatingSwitcherWidget(
             "private" -> onNavigateToPrivateSpace()
             "network" -> onNavigateToNetwork()
             "teams" -> onNavigateToTeams()
+            "dot" -> onNavigateToDot()
         }
     }
     // The gesture handler lives in a long-running pointerInput(Unit); always call the latest callback.
@@ -417,6 +420,7 @@ fun FloatingSwitcherWidget(
                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
                     "network" -> currentViewMode == AppViewMode.NETWORK
                     "teams" -> currentViewMode == AppViewMode.TEAMS
+                    "dot" -> currentViewMode == AppViewMode.DOT
                     else -> false
                 }
                 val iconVector: ImageVector = when (id) {
@@ -430,6 +434,7 @@ fun FloatingSwitcherWidget(
                     "private" -> Icons.Outlined.Shield
                     "network" -> Icons.Outlined.SwapVert
                     "teams" -> Icons.Outlined.Groups
+                    "dot" -> Icons.Outlined.SmartToy
                     else -> Icons.Outlined.ChatBubbleOutline
                 }
                 val contentDesc = when (id) {
@@ -443,6 +448,7 @@ fun FloatingSwitcherWidget(
                     "private" -> L.privateSpace.title
                     "network" -> L.netcap.ui.title
                     "teams" -> L.common.teams
+                    "dot" -> "Dot"
                     else -> itemId
                 }
                 FloatingSwitcherItemButton(

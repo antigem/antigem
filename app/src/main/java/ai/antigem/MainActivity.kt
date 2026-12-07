@@ -44,8 +44,10 @@ enum class AppViewMode {
     /** The Network Interceptor: capture apps' traffic, inspect, edit and resend (kept once opened, like Run) */
     NETWORK,
     /** Teams: AI members and their chats (docs/teams), kept once opened */
-    TEAMS
-} 
+    TEAMS,
+    /** Dot: the personal AI agent page (profile, responsibilities, planning), kept once opened */
+    DOT
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -228,6 +230,7 @@ class MainActivity : ComponentActivity() {
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
                     "TEAMS" -> AppViewMode.TEAMS
+                    "DOT" -> AppViewMode.DOT
                     "NETWORK" -> if (ai.antigem.data.netcap.NetcapFeature.isActive(this@MainActivity)) AppViewMode.NETWORK else AppViewMode.CHAT
                     else -> AppViewMode.CHAT
                 }
@@ -286,6 +289,11 @@ class MainActivity : ComponentActivity() {
                         "TEAMS" -> {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.TEAMS
+                        }
+
+                        "DOT" -> {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.DOT
                         }
 
                         "NETWORK" -> if (ai.antigem.data.netcap.NetcapFeature.isActive(this@MainActivity)) {
@@ -933,6 +941,45 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
+                                // Dot: the personal agent page; composed once opened, then kept (same pattern as Teams)
+                                var hasEverOpenedDot by remember { mutableStateOf(false) }
+                                if (currentViewMode == AppViewMode.DOT) hasEverOpenedDot = true
+                                val dotWanted by ai.antigem.ui.dot.DotNav.pageWanted.collectAsState()
+                                LaunchedEffect(dotWanted) {
+                                    if (dotWanted) {
+                                        if (currentViewMode != AppViewMode.DOT) {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.DOT
+                                        }
+                                        ai.antigem.ui.dot.DotNav.pageShown()
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.DOT
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                        .pageSnapshotSource(AppViewMode.DOT, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.DOT && !showPageOverview)
+                                ) {
+                                    if (hasEverOpenedDot) {
+                                        ai.antigem.ui.dot.DotScreen(
+                                            vm = chatViewModel,
+                                            onClose = {
+                                                currentViewMode =
+                                                    if (previousViewMode == AppViewMode.DOT) AppViewMode.CHAT else previousViewMode
+                                            },
+                                            onShowChat = {
+                                                previousViewMode = currentViewMode
+                                                currentViewMode = AppViewMode.CHAT
+                                            }
+                                        )
+                                    }
+                                }
+
                                 // Private Space (passwords, keys, private notes): composed only while it is the page shown, so nothing of
                                 // it exists off screen, and never pictured for the page overview (PageSnapshots skips it)
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
@@ -1019,6 +1066,7 @@ class MainActivity : ComponentActivity() {
                                         "private" -> AppViewMode.PRIVATE_SPACE
                                         "network" -> AppViewMode.NETWORK
                                         "teams" -> AppViewMode.TEAMS
+                                        "dot" -> AppViewMode.DOT
                                         else -> null
                                     }
                                     when {
@@ -1102,6 +1150,10 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToTeams = {
                                         previousViewMode = currentViewMode
                                         currentViewMode = AppViewMode.TEAMS
+                                    },
+                                    onNavigateToDot = {
+                                        previousViewMode = currentViewMode
+                                        currentViewMode = AppViewMode.DOT
                                     },
                                     onNavigateBack = switcherNavigateBack,
                                     onPositionSaved = { x, y ->
