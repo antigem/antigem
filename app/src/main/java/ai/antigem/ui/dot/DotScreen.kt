@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
@@ -243,7 +244,7 @@ private fun DotResponsibilitiesList(responsibilities: List<DotResponsibility>, v
         }
         androidx.compose.material3.ExtendedFloatingActionButton(
             onClick = { showAdd = true },
-            icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = null) },
+            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
             text = { Text("New") },
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
         )
