@@ -1,7 +1,6 @@
 package ai.antigem.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
@@ -18,26 +18,31 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.antigem.theme.ThemeManager
 import ai.antigem.i18n.L
+import ai.antigem.theme.AntiGemShapes
+import ai.antigem.theme.ThemeManager
+import ai.antigem.ui.components.GlassPreferences
+import ai.antigem.ui.components.GlassTier
 import ai.antigem.ui.components.LocalTalkBackOn
 import ai.antigem.ui.components.a11yMinTouchTarget
+import ai.antigem.ui.components.liquidGlass
 
 /**
- * A floating theme picker (opened from the sidebar). It covers only the bottom of the screen and takes no touches
- * outside itself, so the sidebar and the chat stay visible (and usable) behind it: a tap on a theme applies it at once
- * and the whole app shows it right away. It lists the themes of the side on screen (light or dark); the mode row
- * switches sides. Back or ✕ closes it.
+ * A floating Liquid Glass theme picker (opened from the sidebar). It covers only the bottom of the screen and takes
+ * no touches outside itself, so the sidebar and the chat stay visible (and usable) behind it: a tap on a theme applies
+ * it at once and the whole app shows it right away. It lists the themes of the side on screen (light or dark); the
+ * mode row switches sides and lets the user adjust the Liquid Glass rendering tier. Back or ✕ closes it.
  */
 @Composable
 fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -53,33 +58,50 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
         if (i > 0) listState.scrollToItem(i - 1)
     }
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val glassTier = GlassPreferences.tier
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, onSurface.copy(alpha = 0.10f)),
-        shadowElevation = 18.dp
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .liquidGlass(shape = AntiGemShapes.large)
     ) {
         Column(Modifier.padding(top = 10.dp, bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Palette, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(L.common.themes, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = onSurface)
+                Text(L.common.themes, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = onSurface)
                 Spacer(Modifier.weight(1f))
                 ModeToggle(themeMode, onSetThemeMode)
-                IconButton(onClick = onClose, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
+                ) {
                     Icon(Icons.Outlined.Close, L.common.close, tint = onSurface.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 }
             }
-            Text(
-                L.settings.themeQuick.tapAThemeToTryIt,
-                fontSize = 11.sp, color = onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    L.settings.themeQuick.tapAThemeToTryIt,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                GlassTierToggle(
+                    selectedTier = glassTier,
+                    onSelectTier = { GlassPreferences.setTier(it) }
+                )
+            }
             LazyRow(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 12.dp),
@@ -91,6 +113,49 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
                         onClick = { ThemeManager.select(t, switchMode = false) }, onDelete = null
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Auto / Full / Reduced Liquid Glass tier selector. */
+@Composable
+private fun GlassTierToggle(selectedTier: GlassTier, onSelectTier: (GlassTier) -> Unit) {
+    val options = listOf(
+        GlassTier.AUTO to L.common.auto,
+        GlassTier.FULL to "Glass",
+        GlassTier.REDUCED to "Soft"
+    )
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Outlined.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+            modifier = Modifier.padding(start = 6.dp, end = 4.dp).size(12.dp)
+        )
+        options.forEach { (tier, label) ->
+            val selected = selectedTier == tier
+            val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelectTier(tier) }
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg
+                )
             }
         }
     }
@@ -118,7 +183,7 @@ private fun ModePill(label: String, icon: ImageVector, selected: Boolean, onClic
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically

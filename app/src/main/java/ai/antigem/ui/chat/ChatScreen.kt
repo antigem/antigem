@@ -111,6 +111,10 @@ import ai.antigem.ui.settings.LocalToolsInstallDialog
 import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.ui.onboarding.FirstSetup
 import ai.antigem.ui.drawer.ChatHistoryDrawer
+import ai.antigem.ui.components.GlassCircleButton
+import ai.antigem.ui.components.LocalHazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import ai.antigem.ui.models.ModelSelectorBottomSheet
 import ai.antigem.ui.models.ThinkingSelectorBottomSheet
 import ai.antigem.ui.settings.SettingsDialog
@@ -2162,6 +2166,8 @@ fun ChatScreen(
                 } else null
             )
         }
+        val chatHazeState = rememberHazeState()
+        CompositionLocalProvider(LocalHazeState provides chatHazeState) {
         Scaffold(
             snackbarHost = {},
             topBar = topBar@{
@@ -2176,20 +2182,20 @@ fun ChatScreen(
                     label = "top_bar_line"
                 )
                 val topBarLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                val topAmbientAccent = MaterialTheme.colorScheme.primary
+                val topBg = MaterialTheme.colorScheme.background
+                val isDarkTop = ai.antigem.theme.isAppInDarkTheme()
                 TopAppBar(
-                    // shorter than Material's 64dp: one line of title and the small project pill need less
-                    expandedHeight = 52.dp,
-                    modifier = Modifier.drawWithContent {
-                        drawContent()
-                        if (topBarLineAlpha > 0f) {
-                            drawLine(
-                                color = topBarLineColor.copy(alpha = topBarLineColor.alpha * topBarLineAlpha),
-                                start = androidx.compose.ui.geometry.Offset(0f, size.height - 0.5f),
-                                end = androidx.compose.ui.geometry.Offset(size.width, size.height - 0.5f),
-                                strokeWidth = 1f
+                    expandedHeight = 56.dp,
+                    modifier = Modifier.background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to if (isDarkTop) topAmbientAccent.copy(alpha = 0.14f) else topBg.copy(alpha = 0.94f),
+                                0.62f to topBg.copy(alpha = if (isDarkTop) 0.78f else 0.72f),
+                                1.0f to Color.Transparent
                             )
-                        }
-                    },
+                        )
+                    ),
                     title = {
                         val displayedChatTitle = remember(currentConv?.title, conversations, currentConv?.id) {
                             val fromList = conversations.firstOrNull { it.id == currentConv?.id }
@@ -2514,26 +2520,24 @@ fun ChatScreen(
                     },
                     navigationIcon = {
                         if (conversationBackStack.isNotEmpty()) {
-                            IconButton(onClick = navigateBackConversation) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = L.common.back,
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            GlassCircleButton(
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = L.common.back,
+                                onClick = navigateBackConversation,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
                         } else {
                             // right after the first setup: a one-time tip on this button (see MenuTipAnchor)
                             ai.antigem.ui.onboarding.MenuTipAnchor(enabled = !isInFloatingWindow && !showSettingsDialog, menuOpen = drawerState.isOpen) {
-                                IconButton(onClick = {
-                                    ai.antigem.ui.onboarding.FirstSetup.dismissMenuTip()
-                                    scope.launch { drawerState.open() }
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Menu,
-                                        contentDescription = L.chat.screen.openDrawer,
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                                GlassCircleButton(
+                                    icon = Icons.Default.Menu,
+                                    contentDescription = L.chat.screen.openDrawer,
+                                    onClick = {
+                                        ai.antigem.ui.onboarding.FirstSetup.dismissMenuTip()
+                                        scope.launch { drawerState.open() }
+                                    },
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
                             }
                         }
                     },
@@ -2566,8 +2570,7 @@ fun ChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        // see-through over the theme's wallpaper (TEST, see ThemeExtras)
-                        containerColor = ai.antigem.theme.chatPartBackground()
+                        containerColor = Color.Transparent
                     )
                 )
             },
@@ -2588,6 +2591,7 @@ fun ChatScreen(
                         // scroll position is still there when the box shrinks back
                         .then(if (inputExpanded) Modifier.height(0.dp) else Modifier.weight(1f))
                         .fillMaxWidth()
+                        .hazeSource(chatHazeState)
                         .onGloballyPositioned { coords ->
                             // This box ends where the input area starts; the jump button sits 12dp + 38dp above that.
                             // Y only: the chat is hidden by moving it sideways, which doesn't change it.
@@ -3806,6 +3810,7 @@ fun ChatScreen(
                     modifier = if (inputExpanded) Modifier.weight(1f) else Modifier
                 )
             }
+        }
         }
     }
 

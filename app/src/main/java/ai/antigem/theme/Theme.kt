@@ -106,7 +106,8 @@ fun GeminiTheme(
                 // (edge-to-edge), so the drawer and its scrim can extend over it. On targetSdk 28 an opaque colour
                 // is drawn on top of the app and hid the top of the drawer.
                 window.statusBarColor = android.graphics.Color.TRANSPARENT
-                window.navigationBarColor = colorScheme.background.toArgb()
+                // Transparent navigation bar so edge-to-edge chat & drawer lists flow behind floating glass
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
                 // what shows behind the app during transitions: the theme, not the white splash layer
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(colorScheme.background.toArgb()))
                 val insetsController = WindowCompat.getInsetsController(window, view)
@@ -127,8 +128,15 @@ fun GeminiTheme(
         if (platformClipboard is ai.antigem.data.clipboard.SafeComposeClipboard) platformClipboard
         else ai.antigem.data.clipboard.SafeComposeClipboard(context, platformClipboard)
     }
+    remember(context) { ai.antigem.ui.components.GlassPreferences.init(context); true }
+    val glassTier = ai.antigem.ui.components.GlassPreferences.tier
+    val fullGlassEnabled = remember(context, glassTier) {
+        ai.antigem.ui.components.GlassPreferences.shouldUseFullGlass(context)
+    }
     val provided = buildList {
         add(LocalIsDarkTheme provides darkTheme)
+        add(LocalSpacing provides AntiGemSpacing())
+        add(ai.antigem.ui.components.LocalFullGlassEnabled provides fullGlassEnabled)
         add(ai.antigem.i18n.LocalLanguageVersion provides languageVersion)
         add(androidx.compose.ui.platform.LocalClipboard provides safeClipboard)
         if (rtl) add(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl)
@@ -140,6 +148,7 @@ fun GeminiTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
+            shapes = AntiGemShapes.materialShapes,
             content = content
         )
     }

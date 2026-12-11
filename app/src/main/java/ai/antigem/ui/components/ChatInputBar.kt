@@ -661,16 +661,14 @@ fun ChatInputBar(
         )
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        // see-through over the theme's wallpaper (TEST, see ThemeExtras); the input card below stays solid
-        color = ai.antigem.theme.chatPartBackground()
+    Box(
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (expanded) Modifier.fillMaxHeight() else Modifier)
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             QueuedMessagesCard(
                 messages = queuedMessages,
@@ -679,17 +677,12 @@ fun ChatInputBar(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
 
-            // Claude-style unified rounded input card
-            Surface(
+            // Single floating Liquid Glass composer capsule (zero nested bordered surfaces)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (expanded) Modifier.weight(1f) else Modifier),
-                shape = RoundedCornerShape(24.dp),
-                color = ai.antigem.theme.AppColors.card,
-                border = BorderStroke(
-                    1.dp,
-                    if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                )
+                    .then(if (expanded) Modifier.weight(1f) else Modifier)
+                    .liquidGlass(shape = ai.antigem.theme.AntiGemShapes.composerCapsule)
             ) {
                 if (isRecordingAudio) {
                     val infiniteTransition = rememberInfiniteTransition(label = "recPulse")
@@ -1268,20 +1261,21 @@ fun ChatInputBar(
                             .padding(start = 4.dp, end = 4.dp, bottom = 2.dp, top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // [+] Attachment Button
+                        // [+] Attachment Button (borderless, 48dp accessible touch target)
                         Surface(
                             onClick = onAttachClick,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.background,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                            modifier = Modifier.size(34.dp)
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
                                     contentDescription = L.components.chatInputBar.addAttachments,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(19.dp)
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -1299,12 +1293,8 @@ fun ChatInputBar(
                                     keyboardController?.hide()
                                     onOpenModelSelector()
                                 },
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                )
+                                shape = ai.antigem.theme.AntiGemShapes.pill,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1369,13 +1359,10 @@ fun ChatInputBar(
                             Surface(
                                 onClick = onStartVoiceCall,
                                 shape = CircleShape,
-                                color = if (voiceCallActive) GeminiBlue else MaterialTheme.colorScheme.background,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (voiceCallActive) GeminiBlue else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                ),
+                                color = if (voiceCallActive) MaterialTheme.colorScheme.primary else Color.Transparent,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
                                     .then(if (voiceCallActive) Modifier.semantics { stateDescription = L.common.active } else Modifier)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1401,13 +1388,10 @@ fun ChatInputBar(
                                     }
                                 },
                                 shape = CircleShape,
-                                color = if (isLiveDictating) GeminiBlue.copy(alpha = 0.15f) else MaterialTheme.colorScheme.background,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isLiveDictating) GeminiBlue.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                ),
+                                color = if (isLiveDictating) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
                                     .then(if (isLiveDictating) Modifier.semantics { stateDescription = L.common.active } else Modifier)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1429,7 +1413,7 @@ fun ChatInputBar(
                                 onClick = onStopStreaming,
                                 shape = CircleShape,
                                 color = ClaudeTerracotta,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -1475,7 +1459,8 @@ fun ChatInputBar(
                                 shape = CircleShape,
                                 color = sendBtnColor,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
                                     .then(if (sendStateDesc != null) Modifier.semantics { stateDescription = sendStateDesc } else Modifier)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1521,8 +1506,7 @@ fun ChatInputBar(
                                 },
                                 shape = CircleShape,
                                 color = voiceBgColor,
-                                shadowElevation = 1.dp,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(

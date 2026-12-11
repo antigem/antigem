@@ -93,82 +93,25 @@ fun StepGroupPill(group: ChatFeedItem.StepGroup, onToggle: () -> Unit, modifier:
         TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = onSurface, fontFeatureSettings = "tnum")
     }
 
-    val rotation by animateFloatAsState(
-        targetValue = if (group.expanded) 90f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "step_group_chevron"
-    )
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = onSurface.copy(alpha = 0.04f),
-        border = BorderStroke(1.dp, onSurface.copy(alpha = 0.08f)),
+    AgentTimelineHeader(
+        isLive = group.live,
+        hasError = summary.failed > 0,
+        isExpanded = group.expanded,
+        stateLabel = if (group.expanded) L.components.a11y.expanded else L.components.a11y.collapsed,
+        clickLabel = if (group.expanded) L.chat.stepGroupPill.hideSteps else L.chat.stepGroupPill.showSteps,
+        onToggle = onToggle,
+        leadingLabel = {
+            when {
+                group.live && group.startedAt > 0 -> WorkingClock(group.startedAt, titleStyle)
+                group.live -> Text(L.chat.stepGroupPill.working, style = titleStyle, maxLines = 1)
+                worked -> Text(L.chat.stepGroupPill.workedElapsed(elapsed(group.endedAt - group.startedAt)), style = titleStyle, maxLines = 1)
+            }
+        },
+        summaryCounts = counts,
+        latestStepPreview = summary.latest,
+        accentColor = accent,
         modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .a11yMinTouchTarget(LocalTalkBackOn.current)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(
-                    onClickLabel = if (group.expanded) L.chat.stepGroupPill.hideSteps else L.chat.stepGroupPill.showSteps,
-                    role = Role.Button,
-                    onClick = onToggle
-                )
-                // TalkBack: "…, Collapsed, Button, double-tap to show steps" (the ticking clock is not in here on purpose)
-                .semantics { stateDescription = if (group.expanded) L.components.a11y.expanded else L.components.a11y.collapsed }
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) {
-                when {
-                    group.live -> Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .background(accent, CircleShape)
-                    )
-                    summary.failed > 0 -> Icon(Icons.Default.Warning, contentDescription = null, tint = danger, modifier = Modifier.size(14.dp))
-                    else -> Icon(Icons.Default.DoneAll, contentDescription = null, tint = QuotaGreen, modifier = Modifier.size(14.dp))
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    when {
-                        group.live && group.startedAt > 0 -> WorkingClock(group.startedAt, titleStyle)
-                        group.live -> Text(L.chat.stepGroupPill.working, style = titleStyle, maxLines = 1)
-                        worked -> Text(L.chat.stepGroupPill.workedElapsed(elapsed(group.endedAt - group.startedAt)), style = titleStyle, maxLines = 1)
-                    }
-                    Text(
-                        text = counts,
-                        style = titleStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
-                // the latest step, open or closed (an empty line when there is none): the pill keeps one height
-                Text(
-                    text = summary.latest,
-                    fontSize = 11.sp,
-                    color = muted.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = muted.copy(alpha = 0.7f),
-                modifier = Modifier
-                    .size(18.dp)
-                    .rotate(rotation)
-            )
-        }
-    }
+    )
 }
 
 /** "Working 12s": the only text that changes every second, so a tick redraws just this (once, right on the second). */

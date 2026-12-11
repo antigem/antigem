@@ -93,6 +93,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 import ai.antigem.i18n.L
+import ai.antigem.theme.AntiGemShapes
+import ai.antigem.ui.components.GlassBottomFade
+import ai.antigem.ui.components.GlassCircleButton
+import ai.antigem.ui.components.GlassPill
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import ai.antigem.ui.components.mergedIntoRow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -617,19 +623,20 @@ fun ChatHistoryDrawer(
     // the theme's wallpaper in the sidebar too (TEST, see ThemeExtras): drawn behind a see-through sheet, cut to its
     // shape. The pages' shared picture (the left part of the same full-screen wallpaper), not one of its own.
     val sidebarWallpaper = ai.antigem.theme.hasThemeWallpaper()
+    val drawerHazeState = rememberHazeState()
     ModalDrawerSheet(
         modifier = modifier
-            .fillMaxWidth(0.82f)
+            .fillMaxWidth(0.86f)
             .then(if (sidebarWallpaper) Modifier.clip(DrawerDefaults.shape).pageWallpaper() else Modifier),
-        drawerContainerColor = if (sidebarWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface,
+        drawerContainerColor = if (sidebarWallpaper) Color.Transparent else MaterialTheme.colorScheme.background,
         drawerTonalElevation = 0.dp
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // top 6dp (+2dp on the row, +18dp half the 36dp row) centers the header 26dp under the status bar,
-                // the same line as the chat's 52dp top bar title and icons
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 6.dp)
+                .hazeSource(drawerHazeState)
+                .padding(start = 16.dp, end = 16.dp, bottom = 0.dp, top = 8.dp)
         ) {
             // ---------------- header: brand on the left; exit, new chat and the ⋮ menu on the right ----------------
             // (search, workspace grouping and the archive are in the ⋮ menu)
@@ -685,8 +692,13 @@ fun ChatHistoryDrawer(
                     )
                 }
 
-                // New chat (the same as the chat's own new-chat button; closes the sidebar)
-                HeaderIcon(Icons.Outlined.AddComment, L.chat.screen.newChat, active = false, onClick = onNewChat)
+                // Direct Search button in header (New Chat sits in the bottom-right thumb zone)
+                HeaderIcon(
+                    Icons.Default.Search,
+                    L.common.search,
+                    active = isSearchActive || searchQuery.isNotBlank(),
+                    onClick = { isSearchActive = !isSearchActive }
+                )
 
                 // ⋮: search, workspace grouping, archive. Tinted while grouping or the archive is on (both hidden in it)
                 Box {
@@ -1050,6 +1062,7 @@ fun ChatHistoryDrawer(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(chatListBounce.modifier),
+                            contentPadding = PaddingValues(top = 6.dp, bottom = 132.dp),
                             userScrollEnabled = chatListBounce.userScrollEnabled,
                             overscrollEffect = chatListBounce.overscrollEffect
                         ) {
@@ -1260,72 +1273,72 @@ fun ChatHistoryDrawer(
                 }
             }
 
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-            )
+        } // end drawer Column (hazeSource)
 
-            // Bottom Bar: Settings (Left) & Profile/Login (Right)
+        // Soft vertical fade-out mask behind floating bottom controls
+        GlassBottomFade(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            height = 124.dp,
+            baseColor = if (sidebarWallpaper) Color.Transparent else MaterialTheme.colorScheme.background
+        )
+
+        // Floating Liquid Glass bottom cluster
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Secondary quick-access glass utility pill (Themes, Mini Apps, PC, Account)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Settings on left: icon only, same style as the Themes button next to it
-                Surface(
-                    onClick = onOpenSettings,
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier.padding(end = 4.dp)
+                GlassPill(
+                    shape = AntiGemShapes.pill,
+                    hazeState = drawerHazeState,
+                    clear = true
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = L.common.settings,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(8.dp).size(20.dp)
-                    )
-                }
-
-                // Themes: a floating picker over the sidebar and chat, to try themes and see them live
-                if (onOpenThemes != null) {
-                    Surface(
-                        onClick = onOpenThemes,
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier.padding(end = 4.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Palette,
-                            contentDescription = L.common.themes,
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(8.dp).size(20.dp)
-                        )
+                        if (onOpenThemes != null) {
+                            IconButton(
+                                onClick = onOpenThemes,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Palette,
+                                    contentDescription = L.common.themes,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        val miniAppsContext = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(
+                            onClick = {
+                                miniAppsContext.startActivity(
+                                    android.content.Intent(miniAppsContext, ai.antigem.ui.miniapps.MiniAppsActivity::class.java)
+                                )
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Apps,
+                                contentDescription = L.drawer.chatHistoryDrawer.miniApps,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        pcButton?.invoke()
                     }
                 }
-
-                // Mini Apps: the grid of on-device apps in ~/mini-apps
-                val miniAppsContext = androidx.compose.ui.platform.LocalContext.current
-                Surface(
-                    onClick = { miniAppsContext.startActivity(android.content.Intent(miniAppsContext, ai.antigem.ui.miniapps.MiniAppsActivity::class.java)) },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier.padding(end = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Apps,
-                        contentDescription = L.drawer.chatHistoryDrawer.miniApps,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(8.dp).size(20.dp)
-                    )
-                }
-
-                // Connect to PC: which PC is in use, switch, add one
-                pcButton?.invoke()
-
-                // keeps the profile / login button on the right
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 // Profile / Login on right
                 if (accountsButton != null) {
@@ -1492,22 +1505,63 @@ fun ChatHistoryDrawer(
                 }
             }
 
-            if (showProfileDialog) {
-                ProfileDetailDialog(
-                    authInfo = authInfo,
-                    onDismiss = { showProfileDialog = false },
-                    onLogout = onLogout
+            // Primary floating thumb-zone row: circular Settings (left) & "+ Chat" pill FAB (right)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                GlassCircleButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = L.common.settings,
+                    onClick = onOpenSettings,
+                    hazeState = drawerHazeState
                 )
-            }
 
-            if (showFullSearchDialog) {
-                SearchChatsDialog(
-                    conversations = conversations,
-                    currentConversationId = currentConversationId,
-                    onSelectConversation = onSelectConversation,
-                    onDismiss = { showFullSearchDialog = false }
-                )
+                Surface(
+                    onClick = onNewChat,
+                    shape = AntiGemShapes.pill,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AddComment,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = L.chat.screen.newChat,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
+        } // end floating bottom controls Column
+        } // end ModalDrawerSheet root Box
+
+        if (showProfileDialog) {
+            ProfileDetailDialog(
+                authInfo = authInfo,
+                onDismiss = { showProfileDialog = false },
+                onLogout = onLogout
+            )
+        }
+
+        if (showFullSearchDialog) {
+            SearchChatsDialog(
+                conversations = conversations,
+                currentConversationId = currentConversationId,
+                onSelectConversation = onSelectConversation,
+                onDismiss = { showFullSearchDialog = false }
+            )
         }
     }
 }
@@ -1692,9 +1746,9 @@ private fun ChatHistoryItemRow(
                 top = if (isSubagent) 1.dp else 2.dp,
                 bottom = if (isSubagent) 1.dp else 2.dp
             )
-            .clip(RoundedCornerShape(8.dp))
+            .clip(AntiGemShapes.small)
             .background(
-                if (isSelected) MaterialTheme.colorScheme.surfaceVariant
+                if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
                 else Color.Transparent
             )
             .combinedClickable(
@@ -1711,8 +1765,8 @@ private fun ChatHistoryItemRow(
                 }
             )
             .padding(
-                horizontal = if (isSubagent) 8.dp else 10.dp,
-                vertical = if (isSubagent) 7.dp else 9.dp
+                horizontal = if (isSubagent) 8.dp else 12.dp,
+                vertical = if (isSubagent) 8.dp else 12.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1751,38 +1805,38 @@ private fun ChatHistoryItemRow(
                 val isCodexChat = conv.agent == ai.antigem.domain.model.AgentKind.CODEX
                 val isLocalChat = conv.agent == ai.antigem.domain.model.AgentKind.LOCAL
                 val isDshChat = conv.agent == ai.antigem.domain.model.AgentKind.DSH
+                val agentDotColor = when {
+                    isClaudeChat -> ai.antigem.ui.components.ClaudeAccent
+                    isOpenCodeChat -> ai.antigem.ui.components.OpenCodeAccent
+                    isCodexChat -> ai.antigem.ui.components.CodexAccent
+                    isLocalChat -> ai.antigem.ui.components.LocalAccent
+                    isDshChat -> ai.antigem.ui.components.DshAccent
+                    else -> null
+                }
                 if (member != null) {
-                    ai.antigem.ui.teams.MemberFace(member, 19.dp)
+                    ai.antigem.ui.teams.MemberFace(member, 20.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
                 } else if (isJarvis) {
-                    ai.antigem.ui.jarvis.JarvisBotIcon(19.dp, ai.antigem.ui.jarvis.Cyan.copy(alpha = if (isSelected) 1f else 0.85f))
-                } else Icon(
-                    // an Antigravity cloud chat (Remote Agents) shows a cloud
-                    imageVector = if (conv.isCloud) Icons.Outlined.Cloud else Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else if (isClaudeChat) L.drawer.chatHistoryDrawer.claudeCodeChat else if (isOpenCodeChat) L.drawer.chatHistoryDrawer.opencodeChat else if (isCodexChat) L.drawer.chatHistoryDrawer.codexChat else null,
-                    tint = when {
-                        conv.isCloud -> ai.antigem.theme.GeminiBlue.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isClaudeChat -> ai.antigem.ui.components.ClaudeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isOpenCodeChat -> ai.antigem.ui.components.OpenCodeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isCodexChat -> ai.antigem.ui.components.CodexAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isLocalChat -> ai.antigem.ui.components.LocalAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isDshChat -> ai.antigem.ui.components.DshAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        // an Antigravity chat stays white when selected (the theme accent read as another agent's colour)
-                        isSelected -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    },
-                    modifier = Modifier.size(17.dp)
-                )
-                if (statusDotColor != null) {
+                    ai.antigem.ui.jarvis.JarvisBotIcon(20.dp, ai.antigem.ui.jarvis.Cyan.copy(alpha = if (isSelected) 1f else 0.85f))
+                    Spacer(modifier = Modifier.width(10.dp))
+                } else if (conv.isCloud) {
+                    Icon(
+                        imageVector = Icons.Outlined.Cloud,
+                        contentDescription = L.drawer.chatHistoryDrawer.cloudChat,
+                        tint = ai.antigem.theme.GeminiBlue.copy(alpha = if (isSelected) 1f else 0.85f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                } else if (agentDotColor != null) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
-                            .align(Alignment.TopEnd)
-                            .offset(x = 2.dp, y = (-2).dp)
-                            .background(statusDotColor, CircleShape)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(agentDotColor.copy(alpha = if (isSelected) 1f else 0.82f))
                     )
+                    Spacer(modifier = Modifier.width(10.dp))
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
         }
 
         Row(
@@ -1792,8 +1846,8 @@ private fun ChatHistoryItemRow(
         ) {
             Text(
                 text = if (member != null) "${member.name} · $displayName" else displayName,
-                fontSize = if (isSubagent) 12.8.sp else 13.5.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else if (isSubagent) FontWeight.Medium else FontWeight.Normal,
+                style = if (isSubagent) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (isSubagent && isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface,
@@ -1837,6 +1891,15 @@ private fun ChatHistoryItemRow(
                             )
                         }
                     }
+                }
+
+                if (statusDotColor != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(statusDotColor)
+                    )
                 }
 
                 if (isPinned) {
