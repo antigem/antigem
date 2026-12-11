@@ -112,6 +112,8 @@ import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.ui.onboarding.FirstSetup
 import ai.antigem.ui.drawer.ChatHistoryDrawer
 import ai.antigem.ui.components.GlassCircleButton
+import ai.antigem.ui.components.glassCard
+import ai.antigem.ui.components.accent
 import ai.antigem.ui.components.LocalHazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -2429,7 +2431,15 @@ fun ChatScreen(
                                 ?.let { c -> conversations.firstOrNull { it.id == c.id } ?: jarvisConversations.firstOrNull { it.id == c.id } ?: c }
                                 ?.takeIf { ai.antigem.ui.drawer.conversationHasActions(it) }
                             var chatMenuOpen by remember(headerMenuConv?.id) { mutableStateOf(false) }
-                            if (headerShortcuts.isNotEmpty()) Spacer(modifier = Modifier.width(4.dp))
+                            if (headerShortcuts.isNotEmpty()) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .glassCard(shape = CircleShape, elevated = false)
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                             headerShortcuts.forEach { id ->
                                 Box(
                                     modifier = Modifier
@@ -2514,6 +2524,8 @@ fun ChatScreen(
                                             viewModel.deleteConversation(deleteId)
                                         }
                                     )
+                                }
+                            }
                                 }
                             }
                         }
@@ -2876,10 +2888,39 @@ fun ChatScreen(
                                             inputState.setTextAndPlaceCursorAtEnd(example)
                                         }
                                     } else {
+                                        val welcomeAgent = currentConv?.agent ?: newChatAgent
+                                        val welcomeAccent = welcomeAgent.accent()
+                                        Row(
+                                            modifier = Modifier
+                                                .glassCard(
+                                                    shape = CircleShape,
+                                                    accentGlow = welcomeAccent,
+                                                    elevated = true
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(welcomeAccent)
+                                            )
+                                            Text(
+                                                text = welcomeAgent.label(),
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 0.2.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(18.dp))
                                         Text(
                                             text = L.chat.screen.howCanIHelpYouToday,
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.4).sp,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.semantics { heading() }
@@ -2887,9 +2928,10 @@ fun ChatScreen(
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
                                             text = L.chat.screen.askAQuestionBrainstormIdeasOr,
-                                            fontSize = 14.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                            textAlign = TextAlign.Center
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp)
                                         )
                                     }
                                 }

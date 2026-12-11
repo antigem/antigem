@@ -42,7 +42,7 @@ import ai.antigem.ui.components.liquidGlass
  * A floating Liquid Glass theme picker (opened from the sidebar). It covers only the bottom of the screen and takes
  * no touches outside itself, so the sidebar and the chat stay visible (and usable) behind it: a tap on a theme applies
  * it at once and the whole app shows it right away. It lists the themes of the side on screen (light or dark); the
- * mode row switches sides and lets the user adjust the Liquid Glass rendering tier. Back or ✕ closes it.
+ * mode row switches sides and lets the user adjust the global Liquid Glass rendering finish. Back or ✕ closes it.
  */
 @Composable
 fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -65,7 +65,7 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 10.dp, vertical = 10.dp)
-            .liquidGlass(shape = AntiGemShapes.large)
+            .liquidGlass(shape = AntiGemShapes.large, preferLiveBlur = true)
     ) {
         Column(Modifier.padding(top = 10.dp, bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -118,13 +118,13 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
     }
 }
 
-/** Auto / Full / Reduced Liquid Glass tier selector. */
+/** Balanced / Live Blur / Smooth Liquid Glass finish selector (applies across all themes). */
 @Composable
 private fun GlassTierToggle(selectedTier: GlassTier, onSelectTier: (GlassTier) -> Unit) {
     val options = listOf(
-        GlassTier.AUTO to L.common.auto,
-        GlassTier.FULL to "Glass",
-        GlassTier.REDUCED to "Soft"
+        GlassTier.AUTO to "Balanced",
+        GlassTier.FULL to "Live Blur",
+        GlassTier.REDUCED to "Smooth"
     )
     Row(
         Modifier

@@ -320,9 +320,12 @@ object ThemeTokens {
 
 /** The themes that come with the app. */
 object BuiltInThemes {
-    const val LIGHT_DEFAULT = "antigem_light"
-    const val DARK_DEFAULT = "discord"
-    /** The original AntiGem dark look (no longer the default; the id stays so a saved choice still finds it). */
+    const val LIQUID_GLASS_LIGHT = "liquid_glass_light"
+    const val LIQUID_GLASS_DARK = "liquid_glass_dark"
+    const val LIGHT_DEFAULT = LIQUID_GLASS_LIGHT
+    const val DARK_DEFAULT = LIQUID_GLASS_DARK
+    /** The original AntiGem light & dark looks (ids stay so saved choices still find them). */
+    private const val ANTIGEM_LIGHT = "antigem_light"
     private const val ANTIGEM_DARK = "antigem_dark"
 
     /** How many themes at the top of each side's list are marked as recommended (the first is the default). */
@@ -333,7 +336,7 @@ object BuiltInThemes {
 
     /** The original AntiGem look, exactly as before themes existed (other Material slots stay at Material's defaults). */
     private fun antigem(dark: Boolean) = AppTheme(
-        id = if (dark) ANTIGEM_DARK else LIGHT_DEFAULT,
+        id = if (dark) ANTIGEM_DARK else ANTIGEM_LIGHT,
         name = if (dark) L.theme.appTheme.amberNight else L.theme.appTheme.porcelain,
         dark = dark, builtIn = true,
         about = if (dark) L.theme.appTheme.antigemsOriginalWarmDarkLookWith else L.theme.appTheme.antigemsOriginalCleanLightLookWith,
@@ -407,6 +410,129 @@ object BuiltInThemes {
      * blurple accent, yellow mentions. The colors below are set by hand; the IDE editor, the terminal and the soft
      * status fills are worked out from them.
      */
+    /**
+     * Flagship Grand Liquid Glass theme pair (Light = Liquid Porcelain, Dark = Liquid Obsidian).
+     * Pinned atop all other themes with bespoke atmospheric depth art (ThemeArt) and luminous frosted surfaces.
+     */
+    private fun liquidGlass(dark: Boolean): AppTheme {
+        val m = if (dark) mutableMapOf(
+            "background" to 0xFF070A12L,
+            "surface" to 0xFF090D17L,
+            "card" to 0xFF111829L,
+            "surface_variant" to 0xFF1A243BL,
+            "on_background" to 0xFFF3F6FFL,
+            "on_surface" to 0xFFF3F6FFL,
+            "on_surface_variant" to 0xFF98A7C8L,
+            "text_secondary" to 0xFF98A7C8L,
+            "primary" to 0xFF6EA8FEL,
+            "on_primary" to 0xFF06152CL,
+            "primary_container" to 0xFF172C52L,
+            "on_primary_container" to 0xFFD9E7FFL,
+            "secondary" to 0xFFA78BFAL,
+            "on_secondary" to 0xFF180C38L,
+            "secondary_container" to 0xFF281D4DL,
+            "on_secondary_container" to 0xFFEDE7FFL,
+            "tertiary" to 0xFF38BDF8L,
+            "on_tertiary" to 0xFF031F2CL,
+            "tertiary_container" to 0xFF0E2F42L,
+            "on_tertiary_container" to 0xFFD6F2FFL,
+            "surface_container_lowest" to 0xFF05070DL,
+            "surface_container_low" to 0xFF0C111EL,
+            "surface_container" to 0xFF111829L,
+            "surface_container_high" to 0xFF172138L,
+            "surface_container_highest" to 0xFF1F2C48L,
+            "outline" to 0xFF3A4A6EL,
+            "outline_variant" to 0xFF202B44L,
+            "border" to 0xFF253252L,
+            "fill" to 0xFF182238L,
+            "user_bubble" to 0xFF1B2B4BL,
+            "thinking_bg" to 0xFF0E1424L,
+            "success" to 0xFF34D399L,
+            "warning" to 0xFFFBBF24L,
+            "danger" to 0xFFFB7185L,
+            "error" to 0xFFEF4444L,
+            "on_error" to 0xFFFFFFFFL,
+            "info" to 0xFF60A5FAL,
+            "accent_alt" to 0xFFC084FCL,
+            "accent_indigo" to 0xFF818CF8L,
+            "accent_teal" to 0xFF2DD4BFL,
+            "accent_pink" to 0xFFF472B6L,
+            "code_bg" to 0xFF0A0F1CL,
+            "code_text" to 0xFFEAF0FFL,
+            "syntax_keyword" to 0xFFC4B5FDL,
+            "syntax_type" to 0xFF7DD3FCL,
+            "syntax_string" to 0xFF86EFACL,
+            "syntax_number" to 0xFFFDBA74L,
+            "syntax_comment" to 0xFF647494L,
+            "syntax_function" to 0xFF93C5FDL,
+            "syntax_annotation" to 0xFFFDE68AL,
+            "syntax_punctuation" to 0xFFC5D0E6L
+        ) else mutableMapOf(
+            "background" to 0xFFF2F6FCL,
+            "surface" to 0xFFF6F9FEL,
+            "card" to 0xFFFFFFFFL,
+            "surface_variant" to 0xFFE6EEF9L,
+            "on_background" to 0xFF0F172AL,
+            "on_surface" to 0xFF0F172AL,
+            "on_surface_variant" to 0xFF4B5C78L,
+            "text_secondary" to 0xFF51627EL,
+            "primary" to 0xFF2563EBL,
+            "on_primary" to 0xFFFFFFFFL,
+            "primary_container" to 0xFFDCE8FFL,
+            "on_primary_container" to 0xFF0C2A6EL,
+            "secondary" to 0xFF7C3AEDL,
+            "on_secondary" to 0xFFFFFFFFL,
+            "secondary_container" to 0xFFECE4FFL,
+            "on_secondary_container" to 0xFF33117AL,
+            "tertiary" to 0xFF0284C7L,
+            "on_tertiary" to 0xFFFFFFFFL,
+            "tertiary_container" to 0xFFD9F1FFL,
+            "on_tertiary_container" to 0xFF073B59L,
+            "surface_container_lowest" to 0xFFFFFFFFL,
+            "surface_container_low" to 0xFFF7FAFFL,
+            "surface_container" to 0xFFEEF4FCL,
+            "surface_container_high" to 0xFFE5EDF9L,
+            "surface_container_highest" to 0xFFDCE6F6L,
+            "outline" to 0xFF9FB2CEL,
+            "outline_variant" to 0xFFD4DFF0L,
+            "border" to 0xFFD2DDF0L,
+            "fill" to 0xFFE7EFFAL,
+            "user_bubble" to 0xFFDFEBFCL,
+            "thinking_bg" to 0xFFECF2FAL,
+            "success" to 0xFF16A34AL,
+            "warning" to 0xFFD97706L,
+            "danger" to 0xFFDC2626L,
+            "error" to 0xFFDC2626L,
+            "on_error" to 0xFFFFFFFFL,
+            "info" to 0xFF2563EBL,
+            "accent_alt" to 0xFF7C3AEDL,
+            "accent_indigo" to 0xFF4F46E5L,
+            "accent_teal" to 0xFF0D9488L,
+            "accent_pink" to 0xFFDB2777L,
+            "code_bg" to 0xFF0F172AL,
+            "code_text" to 0xFFF1F5F9L,
+            "syntax_keyword" to 0xFFC4B5FDL,
+            "syntax_type" to 0xFF7DD3FCL,
+            "syntax_string" to 0xFF86EFACL,
+            "syntax_number" to 0xFFFDBA74L,
+            "syntax_comment" to 0xFF7A8BA6L,
+            "syntax_function" to 0xFF93C5FDL,
+            "syntax_annotation" to 0xFFFDE68AL,
+            "syntax_punctuation" to 0xFFCBD5E1L
+        )
+        ThemeTokens.derive(m, m.keys.toSet(), dark)
+        val base = AppTheme(
+            id = if (dark) LIQUID_GLASS_DARK else LIQUID_GLASS_LIGHT,
+            name = if (dark) "Liquid Obsidian" else "Liquid Porcelain",
+            dark = dark,
+            builtIn = true,
+            about = if (dark) "Flagship luminous obsidian glass with subtle sapphire-violet atmospheric depth."
+                    else "Flagship crystalline alabaster glass with airy glacier depth and crisp typography.",
+            colors = m
+        )
+        return if (dark) base.whiteOnRedButtons() else base.whiteOnRedButtons().lightTerminal()
+    }
+
     private fun discord(): AppTheme {
         val m = mutableMapOf(
             "background" to 0xFF121214, "surface" to 0xFF1A1A1E, "card" to 0xFF222327, "surface_variant" to 0xFF26272C,
@@ -457,6 +583,7 @@ object BuiltInThemes {
         listOf(
             // light, best first: the first is the default and the first RECOMMENDED_COUNT are marked as recommended. The
             // themes with a wallpaper come right after the default (TEST)
+            liquidGlass(false),
             antigem(false),
             seeded("lavender", L.theme.appTheme.lavender, L.theme.appTheme.softLilacWithAVioletAccent, false,
                 0xFFF8F6FD, 0xFFF8F6FD, 0xFFFFFFFF, 0xFFECE7F8, 0xFF241B3A, 0xFF655B7F,
@@ -523,6 +650,7 @@ object BuiltInThemes {
                 0xFF268BD2, 0xFF2AA198, 0xFF6C71C4, 0xFF859900, 0xFFB58900, 0xFFDC322F, 0xFF268BD2,
                 0xFF002B36, listOf(0xFF859900, 0xFFB58900, 0xFF2AA198, 0xFFD33682, 0xFF657B83, 0xFF268BD2, 0xFFCB4B16, 0xFF93A1A1)),
             // dark: the same
+            liquidGlass(true),
             discord(),
             seeded("obsidian", L.theme.appTheme.obsidian, L.theme.appTheme.refinedDeepBlackWithLayeredSurfaces, true,
                 0xFF0D0E12, 0xFF0D0E12, 0xFF16181D, 0xFF1F2229, 0xFFECEDF0, 0xFF9297A3,

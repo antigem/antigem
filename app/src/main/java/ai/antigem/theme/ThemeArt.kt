@@ -652,3 +652,95 @@ internal fun DrawScope.autumnLeaves() {
         leaf(p, (6f + rnd.nextFloat() * 4f).dp.toPx(), colors[rnd.nextInt(colors.size)].copy(alpha = 0.7f), rnd.nextFloat() * 360f)
     }
 }
+
+/**
+ * Liquid Obsidian (flagship dark Liquid Glass): deep midnight ink canvas with restrained
+ * sapphire, aurora-violet, and ice-cyan atmospheric light wells at the edges so frosted
+ * glass top bars, agent docks, and composers catch luminous optical depth without ever
+ * cluttering the reading center.
+ */
+internal fun DrawScope.liquidGlassDark() {
+    drawRect(
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color(0xFF0A1224),
+                0.35f to Color(0xFF070A12),
+                0.75f to Color(0xFF070A12),
+                1.0f to Color(0xFF0B1020)
+            )
+        )
+    )
+    // Top-right sapphire atmospheric orb
+    glow(
+        center = Offset(size.width * 0.88f, size.height * 0.08f),
+        radius = size.width * 0.85f,
+        color = Color(0xFF3B82F6).copy(alpha = 0.24f)
+    )
+    // Top-left subtle aurora violet wash
+    glow(
+        center = Offset(size.width * 0.10f, size.height * 0.16f),
+        radius = size.width * 0.65f,
+        color = Color(0xFF8B5CF6).copy(alpha = 0.16f)
+    )
+    // Bottom-left deep cyan refraction well behind floating composer & drawer FAB
+    glow(
+        center = Offset(size.width * 0.18f, size.height * 0.94f),
+        radius = size.width * 0.78f,
+        color = Color(0xFF0EA5E9).copy(alpha = 0.18f)
+    )
+    // Bottom-right soft indigo counterweight
+    glow(
+        center = Offset(size.width * 0.86f, size.height * 0.90f),
+        radius = size.width * 0.62f,
+        color = Color(0xFF6366F1).copy(alpha = 0.14f)
+    )
+    // Delicate specular horizon veil at top edge
+    drawRect(
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF93C5FD).copy(alpha = 0.08f), Color.Transparent),
+            endY = size.height * 0.22f
+        )
+    )
+}
+
+/**
+ * Liquid Porcelain (flagship light Liquid Glass): airy pearl-alabaster canvas with soft
+ * glacier-blue, iris-lavender, and warm sunlit mist orbs along the outer frame so white
+ * frosted glass surfaces show unmistakable crystalline contrast and elevation.
+ */
+internal fun DrawScope.liquidGlassLight() {
+    drawRect(
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color(0xFFEAF1FC),
+                0.35f to Color(0xFFF3F6FC),
+                0.78f to Color(0xFFF3F6FC),
+                1.0f to Color(0xFFE9EFFA)
+            )
+        )
+    )
+    // Top-right glacier sky bloom
+    glow(
+        center = Offset(size.width * 0.86f, size.height * 0.09f),
+        radius = size.width * 0.85f,
+        color = Color(0xFF60A5FA).copy(alpha = 0.26f)
+    )
+    // Top-left soft iris pearl bloom
+    glow(
+        center = Offset(size.width * 0.12f, size.height * 0.18f),
+        radius = size.width * 0.68f,
+        color = Color(0xFFA78BFA).copy(alpha = 0.18f)
+    )
+    // Bottom-left crisp sky mist behind floating composer
+    glow(
+        center = Offset(size.width * 0.20f, size.height * 0.93f),
+        radius = size.width * 0.80f,
+        color = Color(0xFF38BDF8).copy(alpha = 0.20f)
+    )
+    // Bottom-right warm pearl accent
+    glow(
+        center = Offset(size.width * 0.88f, size.height * 0.88f),
+        radius = size.width * 0.60f,
+        color = Color(0xFFC084FC).copy(alpha = 0.14f)
+    )
+}

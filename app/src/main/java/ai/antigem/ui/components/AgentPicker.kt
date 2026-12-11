@@ -1,10 +1,11 @@
 package ai.antigem.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,21 +28,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
+import ai.antigem.theme.isAppInDarkTheme
 
 val ClaudeAccent = Color(0xFFD97757)
 
@@ -76,10 +86,9 @@ fun AgentKind.accent(): Color = when (this) {
 }
 
 /**
- * Picker for the agent of a new chat: a row of round badges (the agent's letters in its color, its name below, a ring
- * on the chosen one). Shows only [agents] (the enabled ones) and nothing when there is a single one; [statusColors]
- * adds each agent's status dot and [statusLabels] its status for TalkBack ("Codex, Not installed"). More agents than
- * fit the width scroll sideways.
+ * Frosted Liquid Glass Agent Dock for a new chat: a translucent specular glass capsule housing
+ * each enabled agent's medallion, luminous active selection pill, status indicator, and crisp label.
+ * Shows only [agents] (the enabled ones) and nothing when there is a single one.
  */
 @Composable
 fun AgentPicker(
@@ -91,24 +100,34 @@ fun AgentPicker(
     statusLabels: Map<AgentKind, String> = emptyMap()
 ) {
     if (agents.size < 2) return
-    Row(
-        // the whole width, the badges centered in it: a sideways drag bounces them (like Settings' lists), also when
-        // they all fit, and slides them within the full width instead of cutting them at the row's own edges
-        modifier = modifier
-            .fillMaxWidth()
-            .bouncyHorizontalScroll(rememberScrollState())
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.Top
+    val selectedAccent = selected.accent()
+
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        AgentKind.entries.filter { it in agents }.forEach { agent ->
-            AgentBadge(
-                agent = agent,
-                isSelected = agent == selected,
-                statusColor = statusColors[agent],
-                statusLabel = statusLabels[agent],
-                onClick = { onSelect(agent) }
-            )
+        Row(
+            modifier = Modifier
+                .glassCard(
+                    shape = RoundedCornerShape(24.dp),
+                    accentGlow = selectedAccent,
+                    elevated = true
+                )
+                .bouncyHorizontalScroll(rememberScrollState())
+                .selectableGroup()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.Top
+        ) {
+            AgentKind.entries.filter { it in agents }.forEach { agent ->
+                AgentBadge(
+                    agent = agent,
+                    isSelected = agent == selected,
+                    statusColor = statusColors[agent],
+                    statusLabel = statusLabels[agent],
+                    onClick = { onSelect(agent) }
+                )
+            }
         }
     }
 }
@@ -151,67 +170,131 @@ private fun AgentBadge(
     statusLabel: String?,
     onClick: () -> Unit
 ) {
+    val isDark = isAppInDarkTheme()
+    val scheme = MaterialTheme.colorScheme
     val accent = agent.accent()
     val name = agent.label()
     val description = if (statusLabel.isNullOrBlank()) name else "$name, $statusLabel"
+
+    val pillFill by animateColorAsState(
+        targetValue = if (isSelected) {
+            accent.copy(alpha = if (isDark) 0.18f else 0.12f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "agentPillFill"
+    )
+    val pillBorder by animateColorAsState(
+        targetValue = if (isSelected) {
+            accent.copy(alpha = if (isDark) 0.50f else 0.36f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "agentPillBorder"
+    )
+
+    val itemShape = RoundedCornerShape(16.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(58.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .width(62.dp)
+            .clip(itemShape)
+            .background(pillFill, itemShape)
+            .then(
+                if (isSelected) Modifier.border(BorderStroke(1.dp, pillBorder), itemShape)
+                else Modifier
+            )
             // selectable: TalkBack says which agent is chosen (same tap and ripple as clickable)
             .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .semantics { contentDescription = description }
-            .padding(vertical = 4.dp)
+            .padding(vertical = 6.dp, horizontal = 3.dp)
     ) {
-        // the ring around the chosen agent, 2dp off its circle
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(52.dp)
+                .size(46.dp)
                 .clearAndSetSemantics {}
-                .then(if (isSelected) Modifier.border(2.dp, accent, CircleShape) else Modifier)
         ) {
-            Box(Modifier.size(44.dp)) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(if (isSelected) accent else accent.copy(alpha = 0.14f))
-                ) {
-                    val letters = agent.badgeLetters()
-                    val tint = if (isSelected) Color.White else accent
-                    if (letters != null) {
-                        Text(text = letters, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1)
-                    } else {
-                        Icon(imageVector = Icons.Outlined.PhoneAndroid, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                    }
-                }
-                statusColor?.let { dot ->
-                    // the dot sits on the circle's edge, cut out of it by a ring of the page's color
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.background)
-                            .padding(2.dp)
-                            .clip(CircleShape)
-                            .background(dot)
+            val medallionBrush = if (isSelected) {
+                Brush.linearGradient(
+                    listOf(lerp(accent, Color.White, 0.18f), accent)
+                )
+            } else {
+                Brush.verticalGradient(
+                    listOf(
+                        if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.85f),
+                        accent.copy(alpha = if (isDark) 0.12f else 0.09f)
+                    )
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(42.dp)
+                    .then(
+                        if (isSelected) {
+                            Modifier.shadow(
+                                elevation = 8.dp,
+                                shape = CircleShape,
+                                ambientColor = accent.copy(alpha = 0.45f),
+                                spotColor = accent.copy(alpha = 0.55f)
+                            )
+                        } else Modifier
+                    )
+                    .clip(CircleShape)
+                    .background(medallionBrush, CircleShape)
+                    .border(
+                        width = if (isSelected) 1.dp else 0.75.dp,
+                        color = if (isSelected) Color.White.copy(alpha = 0.42f)
+                        else if (isDark) Color.White.copy(alpha = 0.12f) else scheme.onSurface.copy(alpha = 0.10f),
+                        shape = CircleShape
+                    )
+            ) {
+                val letters = agent.badgeLetters()
+                val tint = if (isSelected) Color.White else accent
+                if (letters != null) {
+                    Text(
+                        text = letters,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.2.sp,
+                        color = tint,
+                        maxLines = 1
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.PhoneAndroid,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
+            statusColor?.let { dot ->
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(13.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(dot)
+                )
+            }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
             text = name,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             lineHeight = 12.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {}
         )
     }
