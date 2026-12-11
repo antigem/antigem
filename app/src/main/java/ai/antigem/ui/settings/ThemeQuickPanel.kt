@@ -99,7 +99,7 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
                 )
                 GlassTierToggle(
                     selectedTier = glassTier,
-                    onSelectTier = { GlassPreferences.setTier(it) }
+                    onSelectTier = { GlassPreferences.updateTier(it) }
                 )
             }
             LazyRow(

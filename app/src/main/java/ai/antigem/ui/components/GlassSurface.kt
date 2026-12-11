@@ -83,7 +83,7 @@ object GlassPreferences {
         tier = GlassTier.fromPref(p.getString(KEY_GLASS_TIER, null))
     }
 
-    fun setTier(newTier: GlassTier) {
+    fun updateTier(newTier: GlassTier) {
         tier = newTier
         prefs?.edit()?.putString(KEY_GLASS_TIER, newTier.prefValue)?.apply()
     }
