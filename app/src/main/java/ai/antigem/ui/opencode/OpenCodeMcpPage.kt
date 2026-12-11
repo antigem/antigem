@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
@@ -150,8 +151,9 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
     val deviceHeaders = if (deviceId.isNotBlank()) mapOf("X-Device-Id" to deviceId) else emptyMap()
     val bridge = ai.antigem.data.remote.AndroidLocalBridgeServer
     fun local(name: String, path: String) = McpDraft(name = name, url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = lines(deviceHeaders))
-    // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
+    // the Network Interceptor and AntiGem Box presets only while enabled
     val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
+    val boxOn by ai.antigem.data.box.BoxFeature.active.collectAsState()
     val presets = listOfNotNull(
         OpenCodeMcpPreset(L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, null),
         OpenCodeMcpPreset(L.common.pluginDeveloper, L.opencode.mcp.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
@@ -160,6 +162,7 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
         OpenCodeMcpPreset(L.common.terminal, L.opencode.mcp.runCommandsInTheTerminal, Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")),
         OpenCodeMcpPreset(L.opencode.mcp.android, L.opencode.mcp.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, ai.antigem.theme.AppColors.accentTeal, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
         OpenCodeMcpPreset(L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, ai.antigem.theme.AppColors.accentIndigo, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
+        OpenCodeMcpPreset(L.box.preset.title, L.box.preset.subtitle, Icons.Outlined.Widgets, ai.antigem.theme.AppColors.accentAlt, local(bridge.BOX_MCP_NAME, "/box")).takeIf { boxOn },
         OpenCodeMcpPreset(L.common.notesToDos, L.opencode.mcp.readEditYourNotes, Icons.Outlined.EditNote, ai.antigem.theme.AppColors.warning, local(bridge.NOTES_MCP_NAME, "/notes")),
         OpenCodeMcpPreset(L.common.jarvis, L.opencode.mcp.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, ai.antigem.theme.AppColors.accentTeal, local(bridge.JARVIS_MCP_NAME, "/jarvis")),
         OpenCodeMcpPreset(L.common.theme, L.opencode.mcp.createSwitchAppThemes, Icons.Outlined.Palette, ai.antigem.theme.AppColors.accentAlt, local(bridge.THEME_MCP_NAME, "/theme")),

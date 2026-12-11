@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
         ai.antigem.data.preferences.TerminalLauncherManager.restoreTerminalActivity(this)
         // the Network Interceptor's on/off switch (its page, MCP presets and switcher item follow it)
         ai.antigem.data.netcap.NetcapFeature.init(this)
+        ai.antigem.data.box.BoxFeature.init(this)
         ai.antigem.data.remote.AndroidLocalBridgeServer.instance.start(this)
         ai.antigem.data.jarvis.JarvisController.attach(application, chatViewModel)
         ai.antigem.data.teams.TeamCore.attach(application, chatViewModel)

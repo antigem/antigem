@@ -52,6 +52,8 @@ class AndroidLocalBridgeServer private constructor() {
         const val MINI_APP_DEVELOPER_MCP_NAME = "mini_app_developer_mcp"
         /** network_mcp lives in the Network Interceptor engine (Go); /network forwards to it (NetcapManager). */
         const val NETWORK_MCP_NAME = "network_mcp"
+        /** box_mcp lives in the standalone AntiGem Box companion app (ai.antigem.box); /box forwards to it (BoxCompanionManager). */
+        const val BOX_MCP_NAME = "box_mcp"
         fun isDeveloperMcpName(name: String) = name == DEVELOPER_MCP_NAME || name == LEGACY_DEVELOPER_MCP_NAME
         private const val TAG = "AndroidBridgeServer"
         private const val MAX_HEADER_BYTES = 64 * 1024
@@ -287,6 +289,11 @@ class AndroidLocalBridgeServer private constructor() {
                         if (code == 202 && text.isEmpty()) sendResponse(out, 202, "application/json", "")
                         else sendResponse(out, code, type, text)
                     }
+                    path == "/box" -> {
+                        val (code, type, text) = ai.antigem.data.box.BoxCompanionManager.proxyMcp(ctx, method, body)
+                        if (code == 202 && text.isEmpty()) sendResponse(out, 202, "application/json", "")
+                        else sendResponse(out, code, type, text)
+                    }
                     path == "/api/health" -> {
                         val res = JSONObject().apply {
                             put("status", "ok")
@@ -318,7 +325,7 @@ class AndroidLocalBridgeServer private constructor() {
             if (out != null && req != null && !out.used) {
                 runCatching {
                     val path = req.rawPath.substringBefore("?")
-                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/jarvis" || path == "/theme" || path == "/mini_app_developer" || path == "/network" || path == "/team" || path.startsWith("/team/")) {
+                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/jarvis" || path == "/theme" || path == "/mini_app_developer" || path == "/network" || path == "/box" || path == "/team" || path.startsWith("/team/")) {
                         val id = runCatching { JSONObject(req.body).opt("id") }.getOrNull()
                         sendResponse(out, 200, "application/json", jsonRpcError(id, -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}").toString())
                     } else {

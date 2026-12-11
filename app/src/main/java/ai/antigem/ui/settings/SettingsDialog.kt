@@ -182,6 +182,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     ADB_CONNECT({ L.settings.dialog.adbConnect }, { L.settings.dialog.shellAccessToThisPhoneThrough }),
     ANDROID_AUTOMATION({ L.settings.dialog.androidAutomation }, { L.settings.dialog.letAiAgentsSeeAndControl }),
     NETWORK_INTERCEPTOR({ L.settings.dialog.networkInterceptor }, { L.settings.dialog.networkInterceptorSubtitle }),
+    VIRTUAL_BOX({ L.settings.dialog.virtualBox }, { L.settings.dialog.virtualBoxSubtitle }),
     REA({ L.settings.dialog.reaReverseEngineering }, { L.settings.dialog.letAgentsAnalyzeApksFlutterReact }),
     REA_GROUPS({ L.settings.dialog.reaToolGroups }, { L.settings.dialog.whichReaToolsEachReaMcp }),
     ANDROID_DEV({ L.settings.dialog.androidDevelopment }, { L.settings.dialog.buildKotlinComposeFlutterAndReact }),
@@ -1140,6 +1141,10 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder
                     )
+                    SettingsSection.VIRTUAL_BOX -> BoxSettingsScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
                     SettingsSection.TERMUX_SUPPORT -> TermuxSupportMenu(
                         cardBg = cardBg,
                         onNavigate = { currentSection = it }
@@ -1405,6 +1410,7 @@ private fun MainSettingsMenu(
                 deviceTools.adb,
                 deviceTools.automation,
                 row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),
+                row(SettingsSection.VIRTUAL_BOX, Icons.Outlined.Widgets, c.accentAlt),
                 reaRow,
                 androidDevRow,
                 // Termux:API and X11, used by the Termux packages in the terminal; with the Ubuntu chroot only X11
@@ -3991,8 +3997,9 @@ private fun McpSubScreen(
             fun existing(spec: ai.antigem.domain.model.McpServerSpec) = mcpServers.firstOrNull {
                 it.name == spec.serverName || (bridge.isDeveloperMcpName(spec.serverName) && bridge.isDeveloperMcpName(it.name))
             }
-            // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
+            // the Network Interceptor and AntiGem Box presets only while enabled
             val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
+            val boxOn by ai.antigem.data.box.BoxFeature.active.collectAsState()
             val presets = listOfNotNull(
                 // No spec: opens the picker for an installed plugin's own MCP
                 McpPreset(L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, null),
@@ -4006,6 +4013,8 @@ private fun McpSubScreen(
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
                 McpPreset(L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, ai.antigem.theme.AppColors.accentIndigo,
                     localSpec(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
+                McpPreset(L.box.preset.title, L.box.preset.subtitle, Icons.Outlined.Widgets, ai.antigem.theme.AppColors.accentAlt,
+                    localSpec(bridge.BOX_MCP_NAME, "/box")).takeIf { boxOn },
                 McpPreset(L.common.notesToDos, L.settings.dialog.readEditYourNotes, Icons.Outlined.EditNote, ai.antigem.theme.AppColors.warning, localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(L.common.jarvis, L.settings.dialog.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, ai.antigem.theme.AppColors.accentTeal, localSpec(bridge.JARVIS_MCP_NAME, "/jarvis")),
                 McpPreset(L.common.theme, L.settings.dialog.createSwitchAppThemes, Icons.Outlined.Palette, ai.antigem.theme.AppColors.accentAlt, localSpec(bridge.THEME_MCP_NAME, "/theme")),
