@@ -14,8 +14,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,20 +35,23 @@ import ai.antigem.theme.AntiGemShapes
 import ai.antigem.theme.AppTheme
 import ai.antigem.theme.BuiltInThemes
 import ai.antigem.theme.ThemeManager
+import ai.antigem.theme.isAppInDarkTheme
 import ai.antigem.theme.themeCardWallpaper
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchTarget
 import ai.antigem.ui.settings.search.SearchableSetting
 import ai.antigem.ui.components.GlassPreferences
-import ai.antigem.ui.components.GlassTier
+import ai.antigem.ui.components.LiquidGlassSettingsSheet
+import ai.antigem.ui.components.LiquidToggle
 import ai.antigem.ui.components.LocalTalkBackOn
 import ai.antigem.ui.components.a11yMinTouchTarget
 import ai.antigem.ui.components.glassCard
+import kotlin.math.roundToInt
 
 /**
  * Settings → Themes: pick the light theme and the dark theme from previews of every built-in and custom theme.
- * Atop all themes sits the signature Liquid Glass Appearance hero (Liquid Porcelain Light + Liquid Obsidian Dark)
- * and the global Liquid Glass Finish selector that applies across every theme in the app.
+ * Atop all themes sits the signature Liquid Glass Studio hero (Liquid Porcelain Light + Liquid Obsidian Dark,
+ * live LiquidToggle controls, and the interactive Liquid Glass Optics customizer).
  */
 @Composable
 fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> Unit) {
@@ -57,6 +60,7 @@ fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> U
     val custom = ThemeManager.customThemes
     val all = remember(custom) { ThemeManager.all() }
     var toDelete by remember { mutableStateOf<AppTheme?>(null) }
+    var showGlassSheet by remember { mutableStateOf(false) }
 
     fun pick(t: AppTheme) {
         // a fixed mode switches to the picked theme's side so it shows at once; Auto keeps following the system
@@ -77,7 +81,8 @@ fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> U
                 isLightSelected = lightId == flagshipLight.id,
                 isDarkSelected = darkId == flagshipDark.id,
                 onPickLight = { pick(flagshipLight) },
-                onPickDark = { pick(flagshipDark) }
+                onPickDark = { pick(flagshipDark) },
+                onOpenOpticalCustomizer = { showGlassSheet = true }
             )
         }
 
@@ -103,6 +108,10 @@ fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> U
         )
     }
 
+    if (showGlassSheet) {
+        LiquidGlassSettingsSheet(onDismiss = { showGlassSheet = false })
+    }
+
     toDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
@@ -117,7 +126,8 @@ fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> U
 /**
  * Grand flagship Liquid Glass card pinned atop ThemeGallery:
  * 1) One-tap dual Light/Dark signature theme picker (Liquid Porcelain & Liquid Obsidian).
- * 2) Global Liquid Glass Finish selector (Balanced / Live Blur / Smooth) that applies to ALL themes.
+ * 2) Live LiquidToggle for global AGSL refraction + Pure Black AMOLED toggle.
+ * 3) One-tap launcher for the interactive Liquid Glass Optics customizer sheet.
  */
 @Composable
 private fun LiquidGlassHeroCard(
@@ -126,10 +136,11 @@ private fun LiquidGlassHeroCard(
     isLightSelected: Boolean,
     isDarkSelected: Boolean,
     onPickLight: () -> Unit,
-    onPickDark: () -> Unit
+    onPickDark: () -> Unit,
+    onOpenOpticalCustomizer: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val glassTier = GlassPreferences.tier
+    val isDark = isAppInDarkTheme()
 
     Column(
         modifier = Modifier
@@ -145,21 +156,21 @@ private fun LiquidGlassHeroCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(scheme.primary.copy(alpha = 0.25f), scheme.secondary.copy(alpha = 0.22f))
+                            listOf(scheme.primary.copy(alpha = 0.28f), scheme.secondary.copy(alpha = 0.22f))
                         )
                     )
-                    .border(1.dp, scheme.primary.copy(alpha = 0.35f), CircleShape),
+                    .border(1.dp, scheme.primary.copy(alpha = 0.38f), RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.AutoAwesome,
                     contentDescription = null,
                     tint = scheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -170,7 +181,7 @@ private fun LiquidGlassHeroCard(
                     color = scheme.onSurface
                 )
                 Text(
-                    text = "Signature Light & Dark glass themes — plus global glass finish for every theme",
+                    text = "Real-time lens refraction across every theme — plus signature Light & Dark glass palettes",
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     color = scheme.onSurfaceVariant
@@ -201,62 +212,96 @@ private fun LiquidGlassHeroCard(
             )
         }
 
-        // Global Glass Surface Finish (works across ALL themes)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
+        // Master Liquid Glass Toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(scheme.onSurface.copy(alpha = 0.05f))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(
-                    text = "Glass Surface Finish (All Themes)",
-                    fontSize = 11.5.sp,
+                    text = "Use Liquid Glass",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface
                 )
+                Text(
+                    text = "${GlassPreferences.blurDp.roundToInt()} dp blur · ${GlassPreferences.refractionDp.roundToInt()} dp lens · ${(GlassPreferences.tintAlpha * 100f).roundToInt()}% tint",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant
+                )
             }
+            LiquidToggle(
+                checked = GlassPreferences.enabled,
+                onCheckedChange = { GlassPreferences.updateEnabled(it) }
+            )
+        }
+
+        // Pure Black AMOLED Toggle (Dark mode only)
+        if (isDark) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.onSurface.copy(alpha = 0.06f))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.onSurface.copy(alpha = 0.05f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val tiers = listOf(
-                    Triple(GlassTier.AUTO, "Balanced", "Zero-lag chat"),
-                    Triple(GlassTier.FULL, "Live Blur", "Full refraction"),
-                    Triple(GlassTier.REDUCED, "Smooth", "Max battery")
-                )
-                tiers.forEach { (tier, label, sub) ->
-                    val active = glassTier == tier
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) scheme.primary else Color.Transparent)
-                            .clickable { GlassPreferences.updateTier(tier) }
-                            .padding(vertical = 7.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) scheme.onPrimary else scheme.onSurface,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = sub,
-                            fontSize = 9.5.sp,
-                            color = if (active) scheme.onPrimary.copy(alpha = 0.82f) else scheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Pure Black Canvas",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "True OLED black behind dark glass chrome",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant
+                    )
                 }
+                LiquidToggle(
+                    checked = GlassPreferences.pureBlackMode,
+                    onCheckedChange = { GlassPreferences.updatePureBlackMode(it) }
+                )
             }
+        }
+
+        // Customize Glass Optics Button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(scheme.primary.copy(alpha = 0.16f), scheme.secondary.copy(alpha = 0.14f))
+                    ),
+                    CircleShape
+                )
+                .border(1.dp, scheme.primary.copy(alpha = 0.35f), CircleShape)
+                .clickable(onClick = onOpenOpticalCustomizer)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Tune,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = "Customize Glass Optics",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.primary
+            )
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 @Composable
@@ -89,9 +90,23 @@ fun GeminiTheme(
     darkTheme: Boolean = isSystemInDarkThemeRobust(),
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    remember(context) { ai.antigem.ui.components.GlassPreferences.init(context); true }
+    val pureBlack = darkTheme && ai.antigem.ui.components.GlassPreferences.pureBlackMode
+
     // the light or dark theme the user picked (Settings → Themes, or theme_mcp); see ThemeManager
     ThemeManager.setEffectiveDark(darkTheme)
-    val colorScheme = ThemeManager.schemeOf(ThemeManager.themeFor(darkTheme))
+    val baseColorScheme = ThemeManager.schemeOf(ThemeManager.themeFor(darkTheme))
+    val colorScheme = if (pureBlack) {
+        baseColorScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF07080B)
+        )
+    } else {
+        baseColorScheme
+    }
     // the terminal emulator takes its colors from the theme too
     val themeColors = ThemeManager.colors
     SideEffect { ThemeTerminal.apply(themeColors) }
@@ -122,15 +137,13 @@ fun GeminiTheme(
     val languageVersion = ai.antigem.i18n.LanguageManager.version
     val rtl = ai.antigem.i18n.LanguageManager.isRtl
     // Compose's own copies (selected text, text fields) skip text too big for the clipboard instead of crashing
-    val context = androidx.compose.ui.platform.LocalContext.current
     val platformClipboard = androidx.compose.ui.platform.LocalClipboard.current
     val safeClipboard = androidx.compose.runtime.remember(context, platformClipboard) {
         if (platformClipboard is ai.antigem.data.clipboard.SafeComposeClipboard) platformClipboard
         else ai.antigem.data.clipboard.SafeComposeClipboard(context, platformClipboard)
     }
-    remember(context) { ai.antigem.ui.components.GlassPreferences.init(context); true }
-    val glassTier = ai.antigem.ui.components.GlassPreferences.tier
-    val fullGlassEnabled = remember(context, glassTier) {
+    val glassEnabled = ai.antigem.ui.components.GlassPreferences.enabled
+    val fullGlassEnabled = remember(context, glassEnabled) {
         ai.antigem.ui.components.GlassPreferences.shouldUseFullGlass(context)
     }
     val provided = buildList {

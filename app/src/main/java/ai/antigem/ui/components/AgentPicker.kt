@@ -2,6 +2,8 @@ package ai.antigem.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,9 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,12 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,9 +89,13 @@ fun AgentKind.accent(): Color = when (this) {
     AgentKind.DSH -> DshAccent
 }
 
+private val AGENT_ITEM_WIDTH = 64.dp
+private val AGENT_ITEM_SPACING = 4.dp
+
 /**
- * Frosted Liquid Glass Agent Dock for a new chat: a translucent specular glass capsule housing
- * each enabled agent's medallion, luminous active selection pill, status indicator, and crisp label.
+ * Sliding-Lens Liquid Glass Agent Dock for a new chat:
+ * A real refracting Liquid Glass capsule housing each enabled agent's medallion with a smooth
+ * spring-animated sliding translucent lens pill gliding behind the active selection.
  * Shows only [agents] (the enabled ones) and nothing when there is a single one.
  */
 @Composable
@@ -100,33 +108,75 @@ fun AgentPicker(
     statusLabels: Map<AgentKind, String> = emptyMap()
 ) {
     if (agents.size < 2) return
-    val selectedAccent = selected.accent()
+    val isDark = isAppInDarkTheme()
+    val visibleAgents = remember(agents) { AgentKind.entries.filter { it in agents } }
+    val selectedIndex = visibleAgents.indexOf(selected).coerceAtLeast(0)
+    val selectedAccent by animateColorAsState(
+        targetValue = selected.accent(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dockAccent"
+    )
+    val lensOffsetX by animateDpAsState(
+        targetValue = (AGENT_ITEM_WIDTH + AGENT_ITEM_SPACING) * selectedIndex,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "slidingGlassLens"
+    )
 
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .glassCard(
-                    shape = RoundedCornerShape(24.dp),
-                    accentGlow = selectedAccent,
-                    elevated = true
-                )
+                .liquidGlass(shape = RoundedCornerShape(26.dp), elevated = true)
                 .bouncyHorizontalScroll(rememberScrollState())
-                .selectableGroup()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.Top
+                .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
-            AgentKind.entries.filter { it in agents }.forEach { agent ->
-                AgentBadge(
-                    agent = agent,
-                    isSelected = agent == selected,
-                    statusColor = statusColors[agent],
-                    statusLabel = statusLabels[agent],
-                    onClick = { onSelect(agent) }
-                )
+            // Sliding translucent Liquid Glass selection lens behind the active agent
+            val lensShape = RoundedCornerShape(18.dp)
+            Box(
+                modifier = Modifier
+                    .offset(x = lensOffsetX)
+                    .width(AGENT_ITEM_WIDTH)
+                    .height(82.dp)
+                    .clip(lensShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                selectedAccent.copy(alpha = if (isDark) 0.24f else 0.16f),
+                                selectedAccent.copy(alpha = if (isDark) 0.10f else 0.08f)
+                            )
+                        ),
+                        lensShape
+                    )
+                    .border(
+                        BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.36f else 0.85f),
+                                    selectedAccent.copy(alpha = if (isDark) 0.42f else 0.30f)
+                                )
+                            )
+                        ),
+                        lensShape
+                    )
+            )
+
+            Row(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(AGENT_ITEM_SPACING),
+                verticalAlignment = Alignment.Top
+            ) {
+                visibleAgents.forEach { agent ->
+                    AgentBadge(
+                        agent = agent,
+                        isSelected = agent == selected,
+                        statusColor = statusColors[agent],
+                        statusLabel = statusLabels[agent],
+                        onClick = { onSelect(agent) }
+                    )
+                }
             }
         }
     }
@@ -176,36 +226,18 @@ private fun AgentBadge(
     val name = agent.label()
     val description = if (statusLabel.isNullOrBlank()) name else "$name, $statusLabel"
 
-    val pillFill by animateColorAsState(
-        targetValue = if (isSelected) {
-            accent.copy(alpha = if (isDark) 0.18f else 0.12f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "agentPillFill"
-    )
-    val pillBorder by animateColorAsState(
-        targetValue = if (isSelected) {
-            accent.copy(alpha = if (isDark) 0.50f else 0.36f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "agentPillBorder"
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.06f else 0.96f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        label = "agentMedallionScale"
     )
 
-    val itemShape = RoundedCornerShape(16.dp)
+    val itemShape = RoundedCornerShape(18.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(62.dp)
+            .width(AGENT_ITEM_WIDTH)
             .clip(itemShape)
-            .background(pillFill, itemShape)
-            .then(
-                if (isSelected) Modifier.border(BorderStroke(1.dp, pillBorder), itemShape)
-                else Modifier
-            )
             // selectable: TalkBack says which agent is chosen (same tap and ripple as clickable)
             .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .semantics { contentDescription = description }
@@ -215,17 +247,18 @@ private fun AgentBadge(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(46.dp)
+                .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                 .clearAndSetSemantics {}
         ) {
             val medallionBrush = if (isSelected) {
                 Brush.linearGradient(
-                    listOf(lerp(accent, Color.White, 0.18f), accent)
+                    listOf(lerp(accent, Color.White, 0.20f), accent)
                 )
             } else {
                 Brush.verticalGradient(
                     listOf(
-                        if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.85f),
-                        accent.copy(alpha = if (isDark) 0.12f else 0.09f)
+                        if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.85f),
+                        accent.copy(alpha = if (isDark) 0.14f else 0.10f)
                     )
                 )
             }
@@ -247,8 +280,8 @@ private fun AgentBadge(
                     .background(medallionBrush, CircleShape)
                     .border(
                         width = if (isSelected) 1.dp else 0.75.dp,
-                        color = if (isSelected) Color.White.copy(alpha = 0.42f)
-                        else if (isDark) Color.White.copy(alpha = 0.12f) else scheme.onSurface.copy(alpha = 0.10f),
+                        color = if (isSelected) Color.White.copy(alpha = 0.46f)
+                        else if (isDark) Color.White.copy(alpha = 0.14f) else scheme.onSurface.copy(alpha = 0.10f),
                         shape = CircleShape
                     )
             ) {

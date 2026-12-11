@@ -305,10 +305,8 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
-  // Liquid Glass (Haze 2.2: refraction + depth blur on API 31+, zero-alloc fallback on API 24-30)
-  implementation(libs.haze)
-  implementation(libs.haze.glass)
-  implementation(libs.haze.glass.material3)
+  // Liquid Glass (Kyant0 Backdrop 2.0.1: single-pass AGSL lens refraction + blur on API 33+, zero-lag fallback on API 24-32)
+  implementation(libs.kyant.backdrop)
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests

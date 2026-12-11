@@ -97,8 +97,8 @@ import ai.antigem.theme.AntiGemShapes
 import ai.antigem.ui.components.GlassBottomFade
 import ai.antigem.ui.components.GlassCircleButton
 import ai.antigem.ui.components.GlassPill
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import ai.antigem.ui.components.mergedIntoRow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -623,7 +623,7 @@ fun ChatHistoryDrawer(
     // the theme's wallpaper in the sidebar too (TEST, see ThemeExtras): drawn behind a see-through sheet, cut to its
     // shape. The pages' shared picture (the left part of the same full-screen wallpaper), not one of its own.
     val sidebarWallpaper = ai.antigem.theme.hasThemeWallpaper()
-    val drawerHazeState = rememberHazeState()
+    val drawerBackdrop = rememberLayerBackdrop()
     ModalDrawerSheet(
         modifier = modifier
             .fillMaxWidth(0.86f)
@@ -635,7 +635,7 @@ fun ChatHistoryDrawer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(drawerHazeState)
+                .layerBackdrop(drawerBackdrop)
                 .padding(start = 16.dp, end = 16.dp, bottom = 0.dp, top = 8.dp)
         ) {
             // ---------------- header: brand on the left; exit, new chat and the ⋮ menu on the right ----------------
@@ -1273,7 +1273,7 @@ fun ChatHistoryDrawer(
                 }
             }
 
-        } // end drawer Column (hazeSource)
+        } // end drawer Column (layerBackdrop)
 
         // Soft vertical fade-out mask behind floating bottom controls
         GlassBottomFade(
@@ -1299,7 +1299,7 @@ fun ChatHistoryDrawer(
             ) {
                 GlassPill(
                     shape = AntiGemShapes.pill,
-                    hazeState = drawerHazeState,
+                    backdrop = drawerBackdrop,
                     clear = true
                 ) {
                     Row(
@@ -1515,7 +1515,7 @@ fun ChatHistoryDrawer(
                     icon = Icons.Outlined.Settings,
                     contentDescription = L.common.settings,
                     onClick = onOpenSettings,
-                    hazeState = drawerHazeState
+                    backdrop = drawerBackdrop
                 )
 
                 Surface(
