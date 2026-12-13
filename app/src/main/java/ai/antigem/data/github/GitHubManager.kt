@@ -149,7 +149,7 @@ object GitHubManager {
         "DEBIAN_FRONTEND" to "noninteractive"
     )
 
-    private suspend fun shell(
+    internal suspend fun shell(
         command: String,
         timeoutSeconds: Long = 30,
         stdin: String? = null,
@@ -242,7 +242,7 @@ object GitHubManager {
         }
     }
 
-    private fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
+    internal fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
     // ---------------- status ----------------
 

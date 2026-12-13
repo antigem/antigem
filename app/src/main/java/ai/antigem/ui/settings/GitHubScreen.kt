@@ -59,6 +59,7 @@ fun GitHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenProject: (Projec
     }
     val state by GitHubManager.state.collectAsState()
     var cloneUrl by remember { mutableStateOf<String?>(null) }
+    var showCloudBuild by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.signedIn) {
         if (state.signedIn && !state.reposLoaded && !state.reposLoading) GitHubManager.loadRepos()
@@ -89,10 +90,13 @@ fun GitHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenProject: (Projec
             else -> {
                 AccountCard(state, cardBg, cardBorder)
                 GitSetupCard(state, cardBg, cardBorder)
+                CloudBuildCard(cardBg, cardBorder, onOpen = { showCloudBuild = true })
                 ReposCard(state, cardBg, cardBorder, onClone = { cloneUrl = it })
             }
         }
     }
+
+    if (showCloudBuild) CloudBuildDialog(onDismiss = { showCloudBuild = false })
 
     cloneUrl?.let { url ->
         ai.antigem.ui.components.GitCloneDialog(
@@ -103,6 +107,33 @@ fun GitHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenProject: (Projec
             },
             onDismiss = { cloneUrl = null }
         )
+    }
+}
+
+/** Optional: builds a project folder on GitHub Actions (see [CloudBuildDialog]). Nothing runs until the user opens it. */
+@Composable
+private fun CloudBuildCard(cardBg: Color, cardBorder: BorderStroke, onOpen: () -> Unit) {
+    SearchableSetting(SettingsSection.GITHUB, L.settings.gitHub.cloudBuildTitle, hint = L.settings.gitHub.cloudBuildHint, keywords = "actions workflow apk compile ci cloud build flutter react native node cpp") {
+        Card(
+            onClick = onOpen, shape = RoundedCornerShape(21.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(ai.antigem.ui.icons.LucideIcons.Cloud, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(L.settings.gitHub.cloudBuildTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(L.settings.gitHub.cloudBuildHint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(L.settings.gitHub.cloudBuildOpen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
