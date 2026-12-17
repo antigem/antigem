@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -65,6 +66,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,8 +167,12 @@ internal fun ChatsRestoreDialog(onDismiss: () -> Unit, onStart: (ScriptExecution
     var showPassword by remember { mutableStateOf(false) }
 
     fun dropTempCopy() {
-        tempCopy?.let { f -> scope.launch(Dispatchers.IO) { f.delete() } }
+        tempCopy?.let { f -> CoroutineScope(Dispatchers.IO).launch { f.delete() } }
         tempCopy = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { dropTempCopy() }
     }
 
     val picker = rememberFilePickerLauncher(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -175,11 +182,15 @@ internal fun ChatsRestoreDialog(onDismiss: () -> Unit, onStart: (ScriptExecution
             copying = true
             val direct = StoragePaths.documentUriToPath(uri)?.takeIf { File(it).let { f -> f.isFile && f.canRead() } }
             val chosen = direct ?: withContext(Dispatchers.IO) {
+                val dest = File(context.cacheDir, "chats_restore_${System.currentTimeMillis()}.zip")
                 try {
-                    val dest = File(context.cacheDir, "chats_restore_${System.currentTimeMillis()}.zip")
                     context.contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
                     dest.takeIf { it.isFile }
+                } catch (e: CancellationException) {
+                    dest.delete()
+                    throw e
                 } catch (e: Exception) {
+                    dest.delete()
                     Log.e("ChatsRestore", "Copying the picked backup failed", e)
                     null
                 }
@@ -266,15 +277,16 @@ internal fun ChatsRestoreDialog(onDismiss: () -> Unit, onStart: (ScriptExecution
         confirmButton = {
             Button(
                 onClick = {
+                    val handoff = tempCopy
+                    tempCopy = null // the run deletes it
                     onStart(
                         ScriptExecutionInfo(
                             title = L.settings.chatBackups.restoreAgentChats,
                             scriptName = "restore_chats",
                             args = listOf(path.trim(), password.trim(), "--agents", ChatBackups.argument(selected)),
-                            deleteAfter = listOfNotNull(tempCopy?.absolutePath)
+                            deleteAfter = listOfNotNull(handoff?.absolutePath)
                         )
                     )
-                    tempCopy = null // the run deletes it
                 },
                 enabled = !copying && !inspecting && problem == null && selected.isNotEmpty(),
                 shape = RoundedCornerShape(10.dp),
