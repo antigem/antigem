@@ -2,11 +2,9 @@ package ai.antigem.data.github
 
 import android.content.Context
 import android.util.Log
+import ai.antigem.data.git.GitShell
 import ai.antigem.data.local.LocalCommandResult
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.preferences.AuthPreferences
-import ai.antigem.data.remote.RemoteServerManager
-import com.jcraft.jsch.ChannelExec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,13 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.io.File
 import ai.antigem.i18n.L
 
 /**
@@ -132,7 +127,7 @@ object GitHubManager {
     }
 
     /** In server mode GitHub means the SERVER's gh and git: everything runs there, over the app's SSH connection. */
-    val remote: Boolean get() = AuthPreferences.currentRemoteMode
+    val remote: Boolean get() = GitShell.remote
 
     fun clearMessage() = _state.update { it.copy(message = null, isError = false) }
 
@@ -154,95 +149,9 @@ object GitHubManager {
         timeoutSeconds: Long = 30,
         stdin: String? = null,
         onLine: ((String) -> Unit)? = null
-    ): LocalCommandResult {
-        if (remote) return serverShell(command, timeoutSeconds, stdin, onLine)
-        // Local commands take no stdin: [stdin] goes through a private temp file instead of the command line
-        var stdinFile: File? = null
-        val redirect = if (stdin != null) {
-            stdinFile = File(LocalEnvironmentManager.getTmpDir(appContext), "antigem-gh-${System.nanoTime()}.in").apply {
-                writeText(stdin)
-                setReadable(false, false); setReadable(true, true)
-            }
-            "'${stdinFile.absolutePath}'"
-        } else "/dev/null"
-        return try {
-            LocalEnvironmentManager.executeCommand(
-                "( $command ) < $redirect", appContext, timeoutSeconds = timeoutSeconds,
-                customEnv = ghEnv, onOutputLine = onLine
-            )
-        } finally {
-            stdinFile?.delete()
-        }
-    }
+    ): LocalCommandResult = GitShell.run(appContext, command, timeoutSeconds, stdin, ghEnv, onLine)
 
-    /** Like RemoteServerManager.exec, but streams lines as they come (the login code is printed long before gh exits). */
-    private suspend fun serverShell(
-        command: String,
-        timeoutSeconds: Long,
-        stdin: String?,
-        onLine: ((String) -> Unit)?
-    ): LocalCommandResult = withContext(Dispatchers.IO) {
-        val session = RemoteServerManager.controlSession()
-            ?: return@withContext LocalCommandResult(255, "SSH to the server is not connected. Check Settings > Servers.", 0)
-        val started = System.currentTimeMillis()
-        val env = ghEnv.entries.joinToString(" ") { "${it.key}=${RemoteServerManager.q(it.value)}" }
-        // a non-login shell may not have gh's usual install folders on PATH
-        val script = "export $env PATH=\"\$HOME/.local/bin:\$HOME/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:\$PATH\"; $command"
-        val output = StringBuilder()
-        val pending = StringBuilder()
-        fun emit(text: String) {
-            output.append(text)
-            pending.append(text)
-            while (true) {
-                val nl = pending.indexOf("\n")
-                if (nl < 0) break
-                onLine?.invoke(pending.substring(0, nl).trimEnd('\r'))
-                pending.delete(0, nl + 1)
-            }
-        }
-        val channel = runCatching { session.openChannel("exec") as ChannelExec }
-            .getOrElse { return@withContext LocalCommandResult(255, it.message ?: "SSH error", 0) }
-        try {
-            channel.setCommand("sh -c ${RemoteServerManager.q(script)} 2>&1")
-            val input = channel.inputStream
-            val stdinStream = channel.outputStream
-            channel.connect(10_000)
-            runCatching {
-                if (stdin != null) stdinStream.write(stdin.toByteArray())
-                stdinStream.close()
-            }
-            val buf = ByteArray(4096)
-            val deadline = started + timeoutSeconds * 1000
-            while (isActive) {
-                while (input.available() > 0) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    emit(String(buf, 0, n, Charsets.UTF_8))
-                }
-                if (channel.isClosed) {
-                    while (input.available() > 0) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        emit(String(buf, 0, n, Charsets.UTF_8))
-                    }
-                    break
-                }
-                if (System.currentTimeMillis() > deadline) {
-                    if (pending.isNotEmpty()) onLine?.invoke(pending.toString())
-                    return@withContext LocalCommandResult(124, (output.toString() + "\n[timed out]").trim(), System.currentTimeMillis() - started)
-                }
-                Thread.sleep(40)
-            }
-            if (pending.isNotEmpty()) onLine?.invoke(pending.toString())
-            LocalCommandResult(channel.exitStatus, output.toString().trim(), System.currentTimeMillis() - started)
-        } catch (e: Exception) {
-            LocalCommandResult(255, e.message ?: "SSH error", System.currentTimeMillis() - started)
-        } finally {
-            channel.disconnect()
-        }
-    }
-
-    private fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
+    private fun q(value: String) = GitShell.q(value)
 
     // ---------------- status ----------------
 

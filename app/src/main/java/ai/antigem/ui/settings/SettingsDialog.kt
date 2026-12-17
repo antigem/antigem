@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -175,6 +176,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     DIAGNOSTICS({ L.settings.dialog.diagnosticsPerformance }, { L.settings.dialog.liveNetworkConnectionsActiveStreams }),
     UTILITIES({ L.settings.dialog.utilities }, { L.settings.dialog.handyDeviceTools }),
     GITHUB({ "GitHub" }, { L.settings.dialog.signInWithTheGithubCli }),
+    GITLAB({ "GitLab" }, { L.settings.dialog.signInWithAGitlabToken }),
     ADB_CONNECT({ L.settings.dialog.adbConnect }, { L.settings.dialog.shellAccessToThisPhoneThrough }),
     ANDROID_AUTOMATION({ L.settings.dialog.androidAutomation }, { L.settings.dialog.letAiAgentsSeeAndControl }),
     NETWORK_INTERCEPTOR({ L.settings.dialog.networkInterceptor }, { L.settings.dialog.networkInterceptorSubtitle }),
@@ -232,7 +234,8 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
  * and the X11 desktop work in the Ubuntu chroot too (they install into it), so they are not here.
  */
 private val TERMUX_ONLY_SECTIONS = setOf(
-    SettingsSection.TERMUX_SUPPORT, SettingsSection.TERMUX_API, SettingsSection.BACKUPS, SettingsSection.GITHUB
+    SettingsSection.TERMUX_SUPPORT, SettingsSection.TERMUX_API, SettingsSection.BACKUPS, SettingsSection.GITHUB,
+    SettingsSection.GITLAB
 )
 
 /** The Ubuntu chroot is this phone's runtime (not server mode): Termux-only pages show a notice instead. */
@@ -1046,6 +1049,14 @@ fun SettingsDialog(
                             onDismiss()
                         }
                     )
+                    SettingsSection.GITLAB -> GitLabScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        onOpenProject = { project ->
+                            onOpenProject(project)
+                            onDismiss()
+                        }
+                    )
                     SettingsSection.ADB_CONNECT -> AdbConnectScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1200,6 +1211,7 @@ private fun MainSettingsMenu(
     val activeMcp = mcpServers.count { it.isEnabled }
     val deviceTools = rememberDeviceToolRows(onNavigate)
     val githubRow = rememberGitHubRow(onNavigate)
+    val gitlabRow = rememberGitLabRow(onNavigate)
     val reaRow = rememberReaRow(onNavigate)
     val androidDevRow = rememberAndroidDevRow(onNavigate)
     // Connect to PC: off / on / the PC in use
@@ -1310,6 +1322,7 @@ private fun MainSettingsMenu(
                 row(SettingsSection.TERMINAL, Icons.Outlined.Terminal, c.accentIndigo,
                     if (useSshTerminal || ai.antigem.data.preferences.AuthPreferences.currentRemoteMode) "SSH" else L.settings.dialog.local),
                 githubRow,
+                gitlabRow,
                 deviceTools.adb,
                 deviceTools.automation,
                 row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),
@@ -1468,6 +1481,28 @@ private fun rememberGitHubRow(onNavigate: (SettingsSection) -> Unit): SettingsRo
     }
     return SettingsRowItem(Icons.Outlined.AccountTree, c.accentAlt, SettingsSection.GITHUB.title, value, color) {
         onNavigate(SettingsSection.GITHUB)
+    }
+}
+
+/** The GitLab row of the main settings page, with the sign-in state. */
+@Composable
+private fun rememberGitLabRow(onNavigate: (SettingsSection) -> Unit): SettingsRowItem? {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        ai.antigem.data.gitlab.GitLabManager.init(context)
+        ai.antigem.data.gitlab.GitLabManager.refreshIfStale()
+    }
+    val gl by ai.antigem.data.gitlab.GitLabManager.state.collectAsState()
+    val c = ai.antigem.theme.AppColors
+    val (value, color) = when {
+        gl.signedIn -> (gl.account?.login ?: L.common.signedIn) to QuotaGreen
+        gl.gitInstalled == false -> L.common.notInstalled to c.warning
+        gl.hasToken && gl.authProblem != null -> L.settings.dialog.signedOut to c.warning
+        gl.gitInstalled == true -> L.settings.dialog.signedOut to null
+        else -> null to null
+    }
+    return SettingsRowItem(Icons.AutoMirrored.Outlined.AltRoute, c.accentIndigo, SettingsSection.GITLAB.title, value, color) {
+        onNavigate(SettingsSection.GITLAB)
     }
 }
 
