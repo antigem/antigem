@@ -218,7 +218,7 @@ internal fun ComposerScreen(fromId: Long?) {
                 ToggleChip(
                     when (t) {
                         ComposerTab.HEADERS -> L.netcap.ui.headersCount(d.headers.count { it.on })
-                        ComposerTab.QUERY -> L.netcap.ui.queryCount(parseQuery(d.url.substringAfter('?', "")).size)
+                        ComposerTab.QUERY -> L.netcap.ui.queryCount(parseQuery(splitUrlQuery(d.url).second).size)
                         ComposerTab.BODY -> L.netcap.ui.body
                         ComposerTab.OPTIONS -> L.netcap.ui.options
                     }, tab == t
@@ -329,21 +329,41 @@ internal fun HeadersEditor(headers: MutableList<HeaderRow>) {
     }
 }
 
+private fun splitUrlQuery(url: String): Triple<String, String, String> {
+    val hash = url.indexOf('#')
+    val beforeHash = if (hash >= 0) url.substring(0, hash) else url
+    val fragment = if (hash >= 0) url.substring(hash) else ""
+    val q = beforeHash.indexOf('?')
+    return if (q >= 0) Triple(beforeHash.substring(0, q), beforeHash.substring(q + 1), fragment)
+    else Triple(beforeHash, "", fragment)
+}
+
 /** The URL's query as rows; changes are written back into the URL. */
 @Composable
 private fun QueryEditor(d: EditDraft) {
     val rows = remember { mutableStateListOf<HeaderRow>() }
-    LaunchedEffect(Unit) {
+    val lastWrittenUrl = remember { arrayOf<String?>(null) }
+    val lastSyncedRows = remember { arrayOf<List<Triple<String, String, Boolean>>?>(null) }
+    LaunchedEffect(d.url) {
+        if (d.url == lastWrittenUrl[0]) return@LaunchedEffect
+        lastWrittenUrl[0] = d.url
+        val parsed = parseQuery(splitUrlQuery(d.url).second).map { (k, v) -> HeaderRow(k, v) }
+        lastSyncedRows[0] = parsed.map { Triple(it.key, it.value, it.on) }
         rows.clear()
-        parseQuery(d.url.substringAfter('?', "")).forEach { (k, v) -> rows.add(HeaderRow(k, v)) }
+        rows.addAll(parsed)
     }
     LaunchedEffect(Unit) {
         snapshotFlow { rows.map { Triple(it.key, it.value, it.on) } }.drop(1).collect { list ->
-            val base = d.url.substringBefore('?')
+            if (list == lastSyncedRows[0]) return@collect
+            lastSyncedRows[0] = list
+            val (base, currentQuery, fragment) = splitUrlQuery(d.url)
             fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
             val q = list.filter { it.third && it.first.isNotBlank() }.joinToString("&") { (k, v, _) -> enc(k) + if (v.isEmpty()) "" else "=" + enc(v) }
-            val next = if (q.isEmpty()) base else "$base?$q"
-            if (rows.isNotEmpty() || d.url.contains('?')) d.url = next
+            val next = (if (q.isEmpty()) base else "$base?$q") + fragment
+            if (rows.isNotEmpty() || currentQuery.isNotEmpty() || d.url.substringBefore('#').contains('?')) {
+                lastWrittenUrl[0] = next
+                d.url = next
+            }
         }
     }
     HeadersEditor(rows)
