@@ -120,18 +120,18 @@ class AppUpdateManager(private val context: Context) {
                 .header("Cache-Control", "no-cache")
                 .build()
 
-            val response = httpClient.newCall(request).execute()
-            if (!response.isSuccessful) {
-                val errorMsg = when (response.code) {
-                    404 -> L.updater.appUpdateManager.versionJsonNotFoundOnGithub
-                    403 -> L.updater.appUpdateManager.githubRateLimitExceededOrAccess
-                    else -> "Failed to fetch version info: HTTP ${response.code} (${response.message})"
+            val rawJson = httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errorMsg = when (response.code) {
+                        404 -> L.updater.appUpdateManager.versionJsonNotFoundOnGithub
+                        403 -> L.updater.appUpdateManager.githubRateLimitExceededOrAccess
+                        else -> "Failed to fetch version info: HTTP ${response.code} (${response.message})"
+                    }
+                    return@withContext Result.failure(Exception(errorMsg))
                 }
-                response.close()
-                return@withContext Result.failure(Exception(errorMsg))
-            }
 
-            val rawJson = response.body?.string() ?: return@withContext Result.failure(Exception("Empty version response from server"))
+                response.body?.string() ?: return@withContext Result.failure(Exception("Empty version response from server"))
+            }
 
             val json = JSONObject(rawJson)
             val release = releaseFor(json)
@@ -256,52 +256,51 @@ class AppUpdateManager(private val context: Context) {
                 .header("User-Agent", "antiGem-Updater/${BuildConfig.VERSION_NAME}")
                 .build()
 
-            val response = httpClient.newCall(request).execute()
-            if (!response.isSuccessful) {
-                response.close()
-                return@withContext Result.failure(Exception("Download failed: HTTP ${response.code}"))
-            }
-
-            val body = response.body ?: return@withContext Result.failure(Exception("Empty download body"))
-            val totalBytes = body.contentLength()
-
-            // private cache, not externalCacheDir: on Android 10 and older other apps could swap the file there before
-            // the installer opens it (it reaches the installer through the FileProvider either way)
-            val targetDir = context.cacheDir
-            // the APK, and Android's installer copies it once more while it installs
-            if (totalBytes > 0) {
-                StorageSpace.shortage(targetDir, totalBytes * 2 + StorageSpace.MARGIN_BYTES, L.updater.appUpdateManager.theUpdate)?.let {
-                    response.close()
-                    return@withContext Result.failure(Exception(it))
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("Download failed: HTTP ${response.code}"))
                 }
-            }
-            val apkFile = File(targetDir, "antiGem_update_${System.currentTimeMillis()}.apk")
-            targetFile = apkFile
 
-            body.byteStream().use { input ->
-                apkFile.outputStream().use { output ->
-                    val buffer = ByteArray(32 * 1024)
-                    var bytesRead: Int
-                    var downloadedBytes = 0L
+                val body = response.body ?: return@withContext Result.failure(Exception("Empty download body"))
+                val totalBytes = body.contentLength()
 
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
-                        downloadedBytes += bytesRead
-
-                        val progress = if (totalBytes > 0) {
-                            (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        withContext(Dispatchers.Main) {
-                            onProgress(progress, downloadedBytes, totalBytes)
-                        }
+                // private cache, not externalCacheDir: on Android 10 and older other apps could swap the file there before
+                // the installer opens it (it reaches the installer through the FileProvider either way)
+                val targetDir = context.cacheDir
+                // the APK, and Android's installer copies it once more while it installs
+                if (totalBytes > 0) {
+                    StorageSpace.shortage(targetDir, totalBytes * 2 + StorageSpace.MARGIN_BYTES, L.updater.appUpdateManager.theUpdate)?.let {
+                        return@withContext Result.failure(Exception(it))
                     }
-                    output.flush()
                 }
-            }
+                val apkFile = File(targetDir, "antiGem_update_${System.currentTimeMillis()}.apk")
+                targetFile = apkFile
 
-            Result.success(apkFile)
+                body.byteStream().use { input ->
+                    apkFile.outputStream().use { output ->
+                        val buffer = ByteArray(32 * 1024)
+                        var bytesRead: Int
+                        var downloadedBytes = 0L
+
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                            downloadedBytes += bytesRead
+
+                            val progress = if (totalBytes > 0) {
+                                (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                            withContext(Dispatchers.Main) {
+                                onProgress(progress, downloadedBytes, totalBytes)
+                            }
+                        }
+                        output.flush()
+                    }
+                }
+
+                Result.success(apkFile)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Download APK error: ${e.message}", e)
             if (StorageSpace.isOutOfSpace(e)) {
