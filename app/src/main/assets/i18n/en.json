@@ -11713,7 +11713,15 @@
     "teams.teamChat.mention": "Mention",
     "teams.teamChat.taskShortcut": "Task",
     "teams.teamChat.messagePlaceholder": "Message {title}…",
-    "teams.teamChat.copied": "Copied"
+    "teams.teamChat.copied": "Copied",
+    "settings.dialog.appIcon": "App Icon",
+    "settings.dialog.chooseYourHomeScreenAppIcon": "Choose your AntiGem home screen icon style",
+    "settings.dialog.appIconDefault": "Default (Prism)",
+    "settings.dialog.appIconDefaultDesc": "Classic geometric Prism app icon",
+    "settings.dialog.appIconLiquidGlassLight": "Liquid Glass (Light)",
+    "settings.dialog.appIconLiquidGlassLightDesc": "Frosted porcelain translucent glass icon",
+    "settings.dialog.appIconLiquidGlassDark": "Liquid Glass (Dark)",
+    "settings.dialog.appIconLiquidGlassDarkDesc": "Smoked obsidian translucent glass icon"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

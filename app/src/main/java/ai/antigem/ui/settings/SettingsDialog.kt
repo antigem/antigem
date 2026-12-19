@@ -2566,6 +2566,132 @@ private fun AppearanceSubScreen(
             }
         }
 
+        // Selectable AntiGem App Icon (PackageManager as source of truth)
+        val appIconContext = LocalContext.current
+        var appIconStyle by remember(appIconContext) {
+            mutableStateOf(ai.antigem.data.preferences.AppIconManager.getIconStyle(appIconContext))
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = cardBg,
+            border = cardBorder,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = L.settings.dialog.appIcon,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.searchableSetting(
+                        SettingsSection.APPEARANCE,
+                        L.settings.dialog.appIcon,
+                        hint = L.settings.dialog.chooseYourHomeScreenAppIcon,
+                        keywords = "launcher icon liquid glass light dark theme"
+                    )
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = L.settings.dialog.chooseYourHomeScreenAppIcon,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val appIconOptions = listOf(
+                    Triple(
+                        ai.antigem.data.preferences.AppIconManager.STYLE_DEFAULT,
+                        L.settings.dialog.appIconDefault,
+                        L.settings.dialog.appIconDefaultDesc
+                    ),
+                    Triple(
+                        ai.antigem.data.preferences.AppIconManager.STYLE_LIQUID_GLASS_LIGHT,
+                        L.settings.dialog.appIconLiquidGlassLight,
+                        L.settings.dialog.appIconLiquidGlassLightDesc
+                    ),
+                    Triple(
+                        ai.antigem.data.preferences.AppIconManager.STYLE_LIQUID_GLASS_DARK,
+                        L.settings.dialog.appIconLiquidGlassDark,
+                        L.settings.dialog.appIconLiquidGlassDarkDesc
+                    )
+                )
+
+                appIconOptions.forEachIndexed { idx, (styleKey, title, desc) ->
+                    val isSelected = appIconStyle == styleKey
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) ClaudeTerracotta.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = isSelected, role = Role.RadioButton) {
+                                appIconStyle = styleKey
+                                ai.antigem.data.preferences.AppIconManager.applyIconStyle(appIconContext, styleKey)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ai.antigem.ui.components.AppIconImage(
+                                    contentDescription = title,
+                                    modifier = Modifier.matchParentSize(),
+                                    styleOverride = styleKey
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                )
+                            }
+
+                            RadioButton(
+                                selected = isSelected,
+                                modifier = Modifier.mergedIntoRow(),
+                                onClick = {
+                                    appIconStyle = styleKey
+                                    ai.antigem.data.preferences.AppIconManager.applyIconStyle(appIconContext, styleKey)
+                                },
+                                colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta)
+                            )
+                        }
+                    }
+                    if (idx < appIconOptions.lastIndex) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         // Standalone Terminal Launcher Icon & Style Settings (PackageManager as source of truth)
         val context = LocalContext.current
         val authPrefs = remember(context) { ai.antigem.data.preferences.AuthPreferences(context) }
