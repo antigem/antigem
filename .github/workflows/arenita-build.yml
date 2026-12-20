@@ -20,6 +20,9 @@ jobs:
     name: Compilar Arenita arm64
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # AGP busca la clave de depuración en $ANDROID_USER_HOME/debug.keystore
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-user-home
     steps:
       - name: Descargar el código
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -51,11 +54,18 @@ jobs:
             || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
                  "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
 
-      - name: Clave de firma estable (caché)
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: arenita-debug-keystore-v1
+      - name: Firma debug estable (misma clave en cada compilación)
+        run: |
+          set -euo pipefail
+          # Clave de depuración pública (alias androiddebugkey, contraseña android).
+          # Va en el repo para que todas las APK de Arenita Dev tengan la misma
+          # firma y se puedan instalar como actualización unas sobre otras.
+          mkdir -p "$ANDROID_USER_HOME" "$HOME/.android"
+          cp .github/arenita-debug.keystore "$ANDROID_USER_HOME/debug.keystore"
+          cp .github/arenita-debug.keystore "$HOME/.android/debug.keystore"
+          chmod 600 "$ANDROID_USER_HOME/debug.keystore" "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          keytool -list -v -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android -alias androiddebugkey | grep -i "SHA256:"
 
       - name: Compilar Arenita (debug arm64)
         run: |
@@ -75,6 +85,7 @@ jobs:
           file "$OUT"
           sha256sum "$OUT" | tee "$OUT.sha256"
           "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$OUT" | head -5
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$OUT" | grep -i "SHA-256 digest"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
       - name: Subir la APK como artefacto
