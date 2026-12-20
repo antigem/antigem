@@ -90,3 +90,28 @@ Flujo para Lenner, una sola vez por gateway:
   proveedor personalizado solo, sin terminal. Eso toca UI + puente Go y se
   hace como cambio propio, no copiando código de ninguno de los dos repos
   (ambos MIT: se pueden usar como programas instalados sin problema).
+
+## Correcciones 2026-12-20 (rama `arenita`)
+
+- **Arena API (`arena`)**: `platform.arena.ai/setup.sh` está detrás de
+  Cloudflare y puede responder HTTP 403 (página "has sido bloqueado", típico
+  en datos móviles o IPs compartidas). Ahora el script descarga con
+  User-Agent de navegador, informa el código HTTP y si la respuesta es una
+  página de bloqueo, valida que lo bajado sea un script bash, y si falla
+  muestra instrucciones manuales + `arena-config` en vez de cortar con
+  `curl: (22)`.
+- **Dominios de Arena en `arena-config`**: se actualizaron a
+  `https://api.preview.arena.ai/v1` (OpenAI/Codex) y
+  `https://api.preview.arena.ai` (Anthropic/Claude Code).
+- **Limpieza**: se eliminaron las definiciones duplicadas de `arena()` y
+  `arena_config()` y el bloque `arena()` anidado dentro de `iniciar()`.
+- **OmniRoute**: ahora se arranca con `PORT`/`OMNIROUTE_PORT` y
+  `HOST=127.0.0.1` explícitos (antes solo se confiaba en el puerto por
+  defecto). `asegurar_node` exige Node 22+ (OmniRoute ya no soporta Node 20).
+- **FreeLLMAPI**: el paquete npm `freellmapi` es solo el CLI que configura
+  agentes, no el servidor. `instalar freellmapi` ahora clona
+  `tashfeenahmed/freellmapi` en `~/freellmapi`, instala dependencias,
+  compila y genera `ENCRYPTION_KEY` en `.env`; `iniciar freellmapi` corre
+  `node server/dist/index.js` en `127.0.0.1:3001`.
+- **Diagnóstico de arranque**: `iniciar` espera hasta ~12 s y, si el puerto
+  no responde, muestra las últimas líneas del log del gateway.

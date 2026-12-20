@@ -12,7 +12,7 @@
 #
 # Qué hace cada uno (ver ARENITA-GATEWAYS.md para el análisis completo):
 #   OmniRoute   http://127.0.0.1:20128/v1  (panel en /)   npm: omniroute
-#   FreeLLMAPI  http://127.0.0.1:3001/v1   (panel en /)   npx: freellmapi
+#   FreeLLMAPI  http://127.0.0.1:3001/v1   (panel en /)   git: tashfeenahmed/freellmapi
 # Ambos son servidores Node locales compatibles con OpenAI (y Anthropic/Gemini).
 # No dan tokens por sí solos: agrupan las cuotas gratis de TUS cuentas/claves.
 set -euo pipefail
@@ -20,22 +20,44 @@ set -euo pipefail
 OMNI_PORT="${OMNI_PORT:-20128}"
 FREE_PORT="${FREE_PORT:-3001}"
 LOG_DIR="${HOME}/.arenita-gateways"
+FLM_DIR="${FLM_DIR:-${HOME}/freellmapi}"
+ARENA_SETUP_URL="${ARENA_SETUP_URL:-https://platform.arena.ai/setup.sh}"
+NAV_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 mkdir -p "$LOG_DIR"
 
 decir() { printf '\n== %s\n' "$*"; }
 
+node_major() {
+  if ! command -v node >/dev/null 2>&1; then echo 0; return 0; fi
+  local v
+  v=$(node --version 2>/dev/null || true)
+  v="${v#v}"
+  case "${v%%.*}" in
+    ''|*[!0-9]*) echo 0 ;;
+    *) echo "${v%%.*}" ;;
+  esac
+}
+
 asegurar_node() {
-  if command -v node >/dev/null 2>&1; then
+  if [ "$(node_major)" -ge 22 ]; then
     decir "Node $(node --version) listo"
-    return
+    return 0
   fi
-  decir "Instalando Node LTS (una sola vez)…"
+  decir "Instalando Node 22+ (una sola vez)…"
   if command -v pkg >/dev/null 2>&1; then
     pkg install -y nodejs-lts
+    if [ "$(node_major)" -lt 22 ]; then
+      decir "nodejs-lts quedó viejo ($(node --version 2>/dev/null || echo ninguno)); instalo Node actual…"
+      pkg install -y nodejs
+    fi
   elif command -v apt-get >/dev/null 2>&1; then
     apt-get update && apt-get install -y nodejs npm
   else
-    echo "No encontré pkg ni apt-get. Instalá Node 20+ a mano y reintentá." >&2
+    echo "No encontré pkg ni apt-get. Instalá Node 22+ a mano y reintentá." >&2
+    exit 1
+  fi
+  if [ "$(node_major)" -lt 22 ]; then
+    echo "Node instalado: $(node --version 2>/dev/null || echo ninguno). Se necesita Node 22 o superior." >&2
     exit 1
   fi
 }
@@ -47,11 +69,39 @@ instalar_omniroute() {
   decir "OmniRoute instalado: $(omniroute --version 2>/dev/null || echo ok)"
 }
 
+# FreeLLMAPI: el paquete npm 'freellmapi' es SOLO el CLI de configuración de
+# agentes; el servidor/dashboard hay que correrlo desde el repo oficial.
+freellmapi_instalado() {
+  [ -f "$FLM_DIR/server/dist/index.js" ]
+}
+
+asegurar_env_freellmapi() {
+  local envf="$FLM_DIR/.env" key
+  if grep -qE '^ENCRYPTION_KEY=.+' "$envf" 2>/dev/null; then return 0; fi
+  key=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')
+  if [ ! -f "$envf" ]; then : > "$envf"; chmod 600 "$envf"; fi
+  printf '\nENCRYPTION_KEY=%s\n' "$key" >> "$envf"
+  decir "Generé ENCRYPTION_KEY para FreeLLMAPI en $envf"
+}
+
 instalar_freellmapi() {
   asegurar_node
-  decir "Descargando FreeLLMAPI (npx, queda en caché de npm)…"
-  # Solo descarga y muestra ayuda; el servidor se arranca con 'iniciar'.
-  npx --yes freellmapi --help >/dev/null 2>&1 || true
+  if ! command -v git >/dev/null 2>&1; then
+    echo "Falta git. Instalalo con: pkg install -y git" >&2
+    exit 1
+  fi
+  if [ ! -d "$FLM_DIR/.git" ]; then
+    decir "Descargando FreeLLMAPI (git clone)…"
+    git clone --depth 1 https://github.com/tashfeenahmed/freellmapi.git "$FLM_DIR"
+  else
+    decir "Actualizando FreeLLMAPI…"
+    git -C "$FLM_DIR" pull --ff-only || true
+  fi
+  decir "Instalando dependencias de FreeLLMAPI (puede tardar varios minutos)…"
+  ( cd "$FLM_DIR" && npm install --no-audit --no-fund )
+  decir "Compilando FreeLLMAPI…"
+  ( cd "$FLM_DIR" && npm run build )
+  asegurar_env_freellmapi
   decir "FreeLLMAPI listo para arrancar con: $0 iniciar freellmapi"
 }
 
@@ -59,49 +109,53 @@ corriendo() { # puerto -> 0 si responde
   curl -fsS -m 2 "http://127.0.0.1:$1/v1/models" >/dev/null 2>&1
 }
 
+iniciar_omniroute() {
+  if corriendo "$OMNI_PORT"; then decir "OmniRoute ya corre en :$OMNI_PORT"; return 0; fi
+  if ! command -v omniroute >/dev/null 2>&1; then
+    echo "OmniRoute no está instalado. Instalalo primero con: $0 instalar omniroute" >&2
+    return 1
+  fi
+  decir "Arrancando OmniRoute en http://127.0.0.1:$OMNI_PORT (panel) …"
+  # OmniRoute lee OMNIROUTE_PORT/PORT (por defecto 20128) y HOST para la interfaz.
+  PORT="$OMNI_PORT" OMNIROUTE_PORT="$OMNI_PORT" HOST=127.0.0.1 \
+    nohup omniroute >"$LOG_DIR/omniroute.log" 2>&1 &
+}
+
+iniciar_freellmapi() {
+  if corriendo "$FREE_PORT"; then decir "FreeLLMAPI ya corre en :$FREE_PORT"; return 0; fi
+  if ! freellmapi_instalado; then
+    echo "FreeLLMAPI no está instalado todavía. Usá: $0 instalar freellmapi" >&2
+    return 1
+  fi
+  asegurar_env_freellmapi
+  decir "Arrancando FreeLLMAPI en http://127.0.0.1:$FREE_PORT (panel) …"
+  # Sin Docker en el teléfono: build de producción directo con Node.
+  ( cd "$FLM_DIR" && PORT="$FREE_PORT" HOST=127.0.0.1 \
+      nohup node server/dist/index.js >"$LOG_DIR/freellmapi.log" 2>&1 & )
+}
+
 iniciar() {
-  arena() {
-  asegurar_node || true
-  decir "Conectando Arena API (script oficial de platform.arena.ai)…"
-  decir "Se abre el navegador para iniciar sesión con TU cuenta. La clave queda en tu teléfono, nunca en el chat."
-  local tmp="$LOG_DIR/arena-setup.sh"
-  curl -fsSL https://platform.arena.ai/setup.sh -o "$tmp"
-  head -1 "$tmp" | grep -q '^#!' || { echo "El script de Arena no parece válido, no lo ejecuto." >&2; exit 1; }
-  bash "$tmp"
-  arena_config
-}
-
-arena_config() {
-  cat <<'EOF'
-
-== Arena API en Arenita
-OpenCode / Codex (formato OpenAI):
-  URL base: https://api.arena.ai/v1
-  Clave:    tu clave de Arena (panel platform.arena.ai)
-  Modelo:   coding-router-preview  (o el modelo que elijas en su panel)
-Claude Code (formato Anthropic):
-  ANTHROPIC_BASE_URL=https://api.arena.ai
-  ANTHROPIC_AUTH_TOKEN=<tu clave de Arena>
-Ojo: Arena API cobra créditos por uso; los créditos gratis de cuenta nueva
-no están garantizados. Revisá tu saldo en platform.arena.ai antes de usar.
-EOF
-}
-
-case "${1:-}" in
+  local puerto log i
+  case "${1:-}" in
     omniroute)
-      if corriendo "$OMNI_PORT"; then decir "OmniRoute ya corre en :$OMNI_PORT"; return; fi
-      decir "Arrancando OmniRoute en http://127.0.0.1:$OMNI_PORT (panel) …"
-      nohup omniroute >"$LOG_DIR/omniroute.log" 2>&1 &
+      iniciar_omniroute || exit 1
+      puerto="$OMNI_PORT"; log="$LOG_DIR/omniroute.log"
       ;;
     freellmapi)
-      if corriendo "$FREE_PORT"; then decir "FreeLLMAPI ya corre en :$FREE_PORT"; return; fi
-      decir "Arrancando FreeLLMAPI en http://127.0.0.1:$FREE_PORT (panel) …"
-      # Sin Docker en el teléfono: se corre directo con Node vía npx.
-      PORT="$FREE_PORT" HOST=127.0.0.1 nohup npx --yes freellmapi >"$LOG_DIR/freellmapi.log" 2>&1 &
+      iniciar_freellmapi || exit 1
+      puerto="$FREE_PORT"; log="$LOG_DIR/freellmapi.log"
       ;;
     *) echo "Uso: $0 iniciar [omniroute|freellmapi]" >&2; exit 1 ;;
   esac
-  sleep 3
+  # Espera hasta ~12 s a que el puerto responda.
+  for i in 1 2 3 4 5 6; do
+    corriendo "$puerto" && break
+    sleep 2
+  done
+  if ! corriendo "$puerto"; then
+    decir "No respondió en http://127.0.0.1:$puerto. Últimas líneas de $log:"
+    tail -n 15 "$log" 2>/dev/null || true
+  fi
   estado
 }
 
@@ -144,14 +198,53 @@ diga "9.000 millones".
 EOF
 }
 
+descargar_setup_arena() { # destino -> 0 si bajó un script bash válido
+  local tmp="$1" code
+  if ! code=$(curl -sSL --connect-timeout 15 -m 60 \
+      -A "$NAV_UA" \
+      -H "Accept: text/x-shellscript,text/plain,*/*" \
+      -o "$tmp" -w '%{http_code}' "$ARENA_SETUP_URL"); then
+    code="000"
+  fi
+  if [ "$code" != "200" ]; then
+    echo "No pude descargar $ARENA_SETUP_URL (HTTP ${code})." >&2
+    if [ "$code" = "403" ] || [ "$code" = "429" ] || [ "$code" = "503" ]; then
+      echo "Arena (Cloudflare/WAF) bloqueó la descarga desde esta conexión." >&2
+      echo "Pasa a menudo en datos móviles o IPs compartidas; probá por Wi-Fi" >&2
+      echo "o abrí https://platform.arena.ai en el navegador de Arenita." >&2
+    fi
+    if [ -s "$tmp" ] && grep -qiE 'cloudflare|attention required|has sido bloqueado|access denied' "$tmp"; then
+      echo "La respuesta recibida es una página de bloqueo, no el instalador." >&2
+    fi
+    return 1
+  fi
+  if ! head -1 "$tmp" | grep -q '^#!'; then
+    echo "Lo descargado no parece un script de bash (¿HTML de error?). Primeras líneas:" >&2
+    head -5 "$tmp" >&2 || true
+    return 1
+  fi
+  return 0
+}
+
 arena() {
   asegurar_node || true
   decir "Conectando Arena API (script oficial de platform.arena.ai)…"
   decir "Se abre el navegador para iniciar sesión con TU cuenta. La clave queda en tu teléfono, nunca en el chat."
   local tmp="$LOG_DIR/arena-setup.sh"
-  curl -fsSL https://platform.arena.ai/setup.sh -o "$tmp"
-  head -1 "$tmp" | grep -q '^#!' || { echo "El script de Arena no parece válido, no lo ejecuto." >&2; exit 1; }
-  bash "$tmp"
+  rm -f "$tmp"
+  if ! descargar_setup_arena "$tmp"; then
+    echo >&2
+    echo "El instalador automático de Arena no se pudo descargar." >&2
+    echo "Alternativas:" >&2
+    echo "  1) Reintentá conectado a Wi-Fi (las IPs de datos móviles suelen estar bloqueadas)." >&2
+    echo "  2) Abrí https://platform.arena.ai en el navegador, iniciá sesión, creá tu clave de API y pegala a mano en tu agente con los datos de abajo." >&2
+    arena_config
+    exit 1
+  fi
+  if ! bash "$tmp"; then
+    echo "El instalador de Arena terminó con error. Revisá la salida de arriba." >&2
+    exit 1
+  fi
   arena_config
 }
 
@@ -159,15 +252,22 @@ arena_config() {
   cat <<'EOF'
 
 == Arena API en Arenita
+Panel de cuenta y claves: https://platform.arena.ai  (documentación en /docs)
 OpenCode / Codex (formato OpenAI):
-  URL base: https://api.arena.ai/v1
+  URL base: https://api.preview.arena.ai/v1
   Clave:    tu clave de Arena (panel platform.arena.ai)
   Modelo:   coding-router-preview  (o el modelo que elijas en su panel)
 Claude Code (formato Anthropic):
-  ANTHROPIC_BASE_URL=https://api.arena.ai
+  ANTHROPIC_BASE_URL=https://api.preview.arena.ai
   ANTHROPIC_AUTH_TOKEN=<tu clave de Arena>
-Ojo: Arena API cobra créditos por uso; los créditos gratis de cuenta nueva
-no están garantizados. Revisá tu saldo en platform.arena.ai antes de usar.
+OpenAI SDK / otros:
+  OPENAI_BASE_URL=https://api.preview.arena.ai/v1
+  OPENAI_API_KEY=<tu clave de Arena>
+Notas:
+- Si platform.arena.ai muestra "has sido bloqueado" (Cloudflare/WAF), suele
+  ser la red/IP (típico en datos móviles). Probá con Wi-Fi u otra conexión.
+- Arena API cobra créditos por uso; los créditos gratis de cuenta nueva
+  no están garantizados. Revisá tu saldo en platform.arena.ai antes de usar.
 EOF
 }
 
