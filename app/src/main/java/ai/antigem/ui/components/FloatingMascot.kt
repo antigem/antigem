@@ -372,7 +372,7 @@ fun PetPreview(
     }
     val packsVersion by PetPacks.version.collectAsState()
     val art: PetArt = remember(kind, look.palette, look.option(kind), density, packId, packLook, workAnim, packsVersion) {
-        if (packId != null) createPackArt(packId, packLook, workAnim, density) ?: createPetArt(PetKind.GEMMY, PetLook(), density)
+        if (packId != null) createPackArt(packId, packLook, workAnim, density) ?: createPetArt(PetKind.ARENITA, PetLook(), density)
         else createPetArt(kind, look, density)
     }
     val lines = remember(kind, look, packId, packLook.nickname, packsVersion) {
@@ -446,11 +446,11 @@ fun PetPreview(
 
 /** Gemmy in place, as before (the one-time "Meet Gemmy" dialog). */
 @Composable
-fun GemmyPreview(
+fun ArenitaPreview(
     modifier: Modifier = Modifier,
     zoom: Float = 1f
 ) {
-    PetPreview(PetKind.GEMMY, modifier = modifier, zoom = zoom, showBubble = false)
+    PetPreview(PetKind.ARENITA, modifier = modifier, zoom = zoom, showBubble = false)
 }
 
 @Composable

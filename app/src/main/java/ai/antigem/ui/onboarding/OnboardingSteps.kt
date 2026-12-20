@@ -11,7 +11,7 @@ import ai.antigem.theme.isAppInDarkTheme
 import ai.antigem.ui.agents.AgentMark
 import ai.antigem.ui.agents.AgentSelector
 import ai.antigem.ui.components.AppPermissionsCard
-import ai.antigem.ui.components.GemmyPreview
+import ai.antigem.ui.components.ArenitaPreview
 import ai.antigem.ui.components.chatGlass
 import ai.antigem.ui.components.label
 import ai.antigem.ui.components.rememberAppPermissionsState
@@ -303,7 +303,7 @@ internal fun LookStep(
                 onChange = onGemmy,
                 leading = {
                     Box(Modifier.size(56.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-                        GemmyPreview(zoom = 0.85f, modifier = Modifier.alpha(if (gemmy) 1f else 0.4f))
+                        ArenitaPreview(zoom = 0.85f, modifier = Modifier.alpha(if (gemmy) 1f else 0.4f))
                     }
                 }
             )

@@ -164,8 +164,8 @@ object LanguageManager {
         appContext = app
         val p = app.getSharedPreferences("app_language", Context.MODE_PRIVATE)
         prefs = p
-        aiReply = p.getString("ai_reply", "").orEmpty()
-        val id = p.getString("id", ENGLISH) ?: ENGLISH
+        aiReply = p.getString("ai_reply", AI_REPLY_APP) ?: AI_REPLY_APP // Arenita: agents reply in Spanish by default
+        val id = p.getString("id", "es") ?: "es" // Arenita ships Spanish (assets/i18n/es.json) and starts in it
         if (id != ENGLISH && !activate(id)) {
             android.util.Log.w("LanguageManager", "language $id could not be loaded, showing English")
         }

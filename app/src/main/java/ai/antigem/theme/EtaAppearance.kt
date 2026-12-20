@@ -31,14 +31,16 @@ internal enum class Palette(val style: ThemePaletteStyle) {
 internal enum class Accent(val seed: Color?) {
     SYSTEM(null), BLUE(Color(0xFF4285F4)), PURPLE(Color(0xFF7C4DFF)), PINK(Color(0xFFE91E63)),
     RED(Color(0xFFEA4335)), ORANGE(Color(0xFFFF5722)), YELLOW(Color(0xFFFBBC04)),
-    GREEN(Color(0xFF34A853)), TEAL(Color(0xFF00BCD4))
+    GREEN(Color(0xFF34A853)), TEAL(Color(0xFF00BCD4)),
+    ARENITA(Color(0xFF0FA3A3)) // Arenita turquoise (lake + guardabarranco feather)
 }
 
 // Mode remains in AuthPreferences so a restored DataStore and all existing windows share one writer.
 internal data class EtaAppearance(
-    val monet: Boolean = false,
-    val palette: Palette = Palette.TONAL_SPOT,
-    val accent: Accent = Accent.SYSTEM,
+    // Arenita's own color by default: turquoise accent over sand-tinted surfaces (fresh installs).
+    val monet: Boolean = true,
+    val palette: Palette = Palette.VIBRANT,
+    val accent: Accent = Accent.ARENITA,
     val pureBlack: Boolean = false
 ) {
     companion object {
@@ -49,9 +51,9 @@ internal data class EtaAppearance(
         }
 
         fun read(values: Map<String, *>): EtaAppearance = EtaAppearance(
-            monet = values["eta_monet"] == true,
-            palette = Palette.entries.firstOrNull { it.name.lowercase() == values["eta_palette"] } ?: Palette.TONAL_SPOT,
-            accent = Accent.entries.firstOrNull { it.name.lowercase() == values["eta_accent"] } ?: Accent.SYSTEM,
+            monet = values["eta_monet"] as? Boolean ?: true,
+            palette = Palette.entries.firstOrNull { it.name.lowercase() == values["eta_palette"] } ?: Palette.VIBRANT,
+            accent = Accent.entries.firstOrNull { it.name.lowercase() == values["eta_accent"] } ?: Accent.ARENITA,
             pureBlack = values["eta_black"] == true
         )
     }
@@ -207,6 +209,7 @@ internal val Accent.label: String
         Accent.YELLOW -> L.settings.eta.yellow
         Accent.GREEN -> L.settings.eta.green
         Accent.TEAL -> L.settings.eta.teal
+        Accent.ARENITA -> L.settings.eta.arenita
     }
 
 internal fun EtaAppearance.summary(dark: Boolean): String {

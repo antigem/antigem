@@ -1785,6 +1785,13 @@ class BrowserSessionManager private constructor() {
         }.apply {
             setBackgroundColor(Color.WHITE)
             layoutParams = ViewGroup.LayoutParams(1080, 1920)
+            // Arenita, navegador liviano: el renderer queda atado a esta pestaña
+            // (Android lo mata primero si falta memoria, sin tumbar la app) y no
+            // se pre-dibuja fuera de pantalla, que gasta RAM en teléfonos chicos.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+            }
+            settings.offscreenPreRaster = false
 
             settings.apply {
                 javaScriptEnabled = true

@@ -231,7 +231,7 @@ class VScreenService() : Binder() {
 
     companion object {
         private const val TAG = "VScreenHelper"
-        const val NAME = "AntiGem virtual screen"
+        const val NAME = "Arenita virtual screen"
         const val DESCRIPTOR = "ai.antigem.data.vscreen.VScreenService"
         /** Display.FLAG_TRUSTED (hidden), as the display reports it. */
         private const val FLAG_DISPLAY_TRUSTED = 1 shl 7

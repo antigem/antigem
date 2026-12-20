@@ -994,7 +994,7 @@ object PrivateSpace {
 
     // ---------------- clipboard ----------------
 
-    private const val CLIP_LABEL = "AntiGem Private Space"
+    private const val CLIP_LABEL = "Arenita Private Space"
     /** In the copied clip's extras: a Private Space secret (see [isPrivateClip]). */
     private const val CLIP_MARK = "ai.antigem.privatespace.SECRET"
     // ClipDescription.EXTRA_IS_SENSITIVE (API 33); older Android versions ignore it

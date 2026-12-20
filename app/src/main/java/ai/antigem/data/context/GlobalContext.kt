@@ -173,7 +173,11 @@ object GlobalContext {
         append("$h Asking the user\n")
         append("Request vague or ambiguous? Don't guess: ask with your question tool (e.g. AskUserQuestion), all at once, with a few options.\n\n")
         append("$h Node projects\n")
-        append("New projects: use pnpm (faster, less disk) unless the user says otherwise. Existing npm projects (package-lock.json) stay on npm.")
+        append("New projects: use pnpm (faster, less disk) unless the user says otherwise. Existing npm projects (package-lock.json) stay on npm.\n\n")
+        append("$h Browser and Playwright (lightweight)\n")
+        append("- To browse visibly, use Arenita's built-in browser tools; it is already Chromium (WebView) and needs no install.\n")
+        append("- For headless automation (screenshots, clicking, forms, checking a page renders), use the system Chromium with playwright-core only. Never install the full \"playwright\" package or run \"playwright install\": that downloads three browsers (hundreds of MB) and does not fit this phone.\n")
+        append("- If Chromium or playwright-core is missing, ask the user, then run the Arenita helper: it installs Chromium from the system packages plus playwright-core with PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 and leaves a ready project in ~/arenita-browser (arenita-browser.mjs, prueba.mjs). Verify with its \"prueba\" command and show the screenshot instead of claiming it works.")
     }.trimEnd()
 
     // ------------------------------------------------------------------ what goes where

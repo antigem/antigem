@@ -254,7 +254,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
 
     override fun onCreate(): Boolean = true
 
-    private fun ctx(): Context = context ?: throw FileNotFoundException("AntiGem is starting")
+    private fun ctx(): Context = context ?: throw FileNotFoundException("Arenita is starting")
 
     /**
      * Runs a provider call and turns any failure into an exception a client understands (and that never takes the
@@ -291,7 +291,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
                 c.newRow()
                     .add(Root.COLUMN_ROOT_ID, ROOT_HOME)
                     .add(Root.COLUMN_DOCUMENT_ID, "$ROOT_HOME:")
-                    .add(Root.COLUMN_TITLE, "AntiGem")
+                    .add(Root.COLUMN_TITLE, "Arenita")
                     .add(Root.COLUMN_SUMMARY, L.files.antiGemDocumentsProvider.homeFolder)
                     .add(Root.COLUMN_FLAGS, flags)
                     .add(Root.COLUMN_ICON, icon)
@@ -302,7 +302,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
                 c.newRow()
                     .add(Root.COLUMN_ROOT_ID, ROOT_CHROOT)
                     .add(Root.COLUMN_DOCUMENT_ID, "$ROOT_CHROOT:${ch.home}")
-                    .add(Root.COLUMN_TITLE, "AntiGem Ubuntu")
+                    .add(Root.COLUMN_TITLE, "Arenita Ubuntu")
                     .add(Root.COLUMN_SUMMARY, ch.home)
                     .add(Root.COLUMN_FLAGS, flags)
                     .add(Root.COLUMN_ICON, icon)
@@ -684,7 +684,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
 
     private fun localFile(rel: String): File {
         val home = homeDir(ctx())
-        if (!home.isDirectory) throw FileNotFoundException("AntiGem's environment is not set up")
+        if (!home.isDirectory) throw FileNotFoundException("Arenita's environment is not set up")
         return if (rel.isEmpty()) home else File(home, rel)
     }
 

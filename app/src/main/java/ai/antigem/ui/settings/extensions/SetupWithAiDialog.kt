@@ -254,7 +254,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, initial
     }
 }
 
-private fun copyText(context: Context, text: String): Boolean = SafeClipboard.copy(context, "AntiGem setup prompt", text)
+private fun copyText(context: Context, text: String): Boolean = SafeClipboard.copy(context, "Arenita setup prompt", text)
 
 /** A small "Set up with AI" link under an error, to open [SetupWithAiDialog] again. */
 @Composable
