@@ -7,6 +7,8 @@
 #   arenita-gateways.sh iniciar  [omniroute|freellmapi]
 #   arenita-gateways.sh estado
 #   arenita-gateways.sh config   # imprime los datos para pegar en Arenita
+#   arenita-gateways.sh arena    # conectar Arena API (oficial) a Claude Code/Codex/OpenCode
+#   arenita-gateways.sh arena-config
 #
 # Qué hace cada uno (ver ARENITA-GATEWAYS.md para el análisis completo):
 #   OmniRoute   http://127.0.0.1:20128/v1  (panel en /)   npm: omniroute
@@ -58,7 +60,34 @@ corriendo() { # puerto -> 0 si responde
 }
 
 iniciar() {
-  case "${1:-}" in
+  arena() {
+  asegurar_node || true
+  decir "Conectando Arena API (script oficial de platform.arena.ai)…"
+  decir "Se abre el navegador para iniciar sesión con TU cuenta. La clave queda en tu teléfono, nunca en el chat."
+  local tmp="$LOG_DIR/arena-setup.sh"
+  curl -fsSL https://platform.arena.ai/setup.sh -o "$tmp"
+  head -1 "$tmp" | grep -q '^#!' || { echo "El script de Arena no parece válido, no lo ejecuto." >&2; exit 1; }
+  bash "$tmp"
+  arena_config
+}
+
+arena_config() {
+  cat <<'EOF'
+
+== Arena API en Arenita
+OpenCode / Codex (formato OpenAI):
+  URL base: https://api.arena.ai/v1
+  Clave:    tu clave de Arena (panel platform.arena.ai)
+  Modelo:   coding-router-preview  (o el modelo que elijas en su panel)
+Claude Code (formato Anthropic):
+  ANTHROPIC_BASE_URL=https://api.arena.ai
+  ANTHROPIC_AUTH_TOKEN=<tu clave de Arena>
+Ojo: Arena API cobra créditos por uso; los créditos gratis de cuenta nueva
+no están garantizados. Revisá tu saldo en platform.arena.ai antes de usar.
+EOF
+}
+
+case "${1:-}" in
     omniroute)
       if corriendo "$OMNI_PORT"; then decir "OmniRoute ya corre en :$OMNI_PORT"; return; fi
       decir "Arrancando OmniRoute en http://127.0.0.1:$OMNI_PORT (panel) …"
@@ -115,6 +144,33 @@ diga "9.000 millones".
 EOF
 }
 
+arena() {
+  asegurar_node || true
+  decir "Conectando Arena API (script oficial de platform.arena.ai)…"
+  decir "Se abre el navegador para iniciar sesión con TU cuenta. La clave queda en tu teléfono, nunca en el chat."
+  local tmp="$LOG_DIR/arena-setup.sh"
+  curl -fsSL https://platform.arena.ai/setup.sh -o "$tmp"
+  head -1 "$tmp" | grep -q '^#!' || { echo "El script de Arena no parece válido, no lo ejecuto." >&2; exit 1; }
+  bash "$tmp"
+  arena_config
+}
+
+arena_config() {
+  cat <<'EOF'
+
+== Arena API en Arenita
+OpenCode / Codex (formato OpenAI):
+  URL base: https://api.arena.ai/v1
+  Clave:    tu clave de Arena (panel platform.arena.ai)
+  Modelo:   coding-router-preview  (o el modelo que elijas en su panel)
+Claude Code (formato Anthropic):
+  ANTHROPIC_BASE_URL=https://api.arena.ai
+  ANTHROPIC_AUTH_TOKEN=<tu clave de Arena>
+Ojo: Arena API cobra créditos por uso; los créditos gratis de cuenta nueva
+no están garantizados. Revisá tu saldo en platform.arena.ai antes de usar.
+EOF
+}
+
 case "${1:-}" in
   instalar)
     case "${2:-ambos}" in
@@ -128,5 +184,7 @@ case "${1:-}" in
   iniciar) iniciar "${2:-}" ;;
   estado) estado ;;
   config) config ;;
-  *) echo "Uso: $0 [instalar|iniciar|estado|config]" >&2; exit 1 ;;
+  arena) arena ;;
+  arena-config) arena_config ;;
+  *) echo "Uso: $0 [instalar|iniciar|estado|config|arena|arena-config]" >&2; exit 1 ;;
 esac

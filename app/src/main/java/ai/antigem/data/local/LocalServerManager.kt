@@ -146,7 +146,7 @@ object LocalServerManager {
     }
 
     /** The helper scripts shipped in assets/bin (copied from scripts/<name>.sh by copyScriptsToAssets in app/build.gradle.kts). */
-    private val BUNDLED_SCRIPTS = setOf("backup_bootstrap", "backup_chats", "restore_chats", "backup_projects", "restore_projects", "git_clone")
+    private val BUNDLED_SCRIPTS = setOf("backup_bootstrap", "backup_chats", "restore_chats", "backup_projects", "restore_projects", "git_clone", "arenita-gateways", "arenita-browser")
 
     /**
      * Puts this APK's copy of the helper script [name] in bin/ when it is missing or differs. Settings → Backups can run
@@ -252,7 +252,7 @@ object LocalServerManager {
         val currentAppUpdateTime = packageInfo?.lastUpdateTime ?: 0L
 
         val needsCopy =
-            !bridgeFile.exists() || !backupFile.exists() || !backupChatsFile.exists() || !restoreChatsFile.exists() || !backupProjectsFile.exists() || !restoreProjectsFile.exists() || !gitCloneFile.exists() || (currentAppUpdateTime > 0L && currentAppUpdateTime != lastSavedUpdate)
+            !bridgeFile.exists() || !backupFile.exists() || !backupChatsFile.exists() || !restoreChatsFile.exists() || !backupProjectsFile.exists() || !restoreProjectsFile.exists() || !gitCloneFile.exists() || !File(binDir, "arenita-gateways").exists() || (currentAppUpdateTime > 0L && currentAppUpdateTime != lastSavedUpdate)
 
         if (needsCopy) {
             try {
@@ -290,6 +290,20 @@ object LocalServerManager {
                 } catch (e: Exception) {
                     Log.w(TAG, "git_clone asset not extracted", e)
                 }
+                // Arenita: gateways de modelos gratis + navegador liviano, embebidos en la APK
+                for (name in listOf("arenita-gateways", "arenita-browser")) {
+                    try { extractAssetToBin(context, binDir, name) }
+                    catch (e: Exception) { Log.w(TAG, "$name asset not extracted", e) }
+                }
+                // copia en ~ con nombre .sh para que funcione: bash ~/arenita-gateways.sh estado
+                try {
+                    val home = LocalEnvironmentManager.getHomeDir(context)
+                    if (!home.exists()) home.mkdirs()
+                    for ((src, dst) in listOf("arenita-gateways" to "arenita-gateways.sh", "arenita-browser" to "arenita-browser.sh")) {
+                        val f = File(binDir, src)
+                        if (f.exists()) { f.copyTo(File(home, dst), overwrite = true); File(home, dst).setExecutable(true, false) }
+                    }
+                } catch (e: Exception) { Log.w(TAG, "arenita scripts home copy failed", e) }
 
                 // Also copy agy_ide_bridge to public Downloads folder for user access
                 saveBridgeToDownloads(context)

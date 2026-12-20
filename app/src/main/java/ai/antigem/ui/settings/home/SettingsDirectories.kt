@@ -76,7 +76,7 @@ internal fun SettingsDirectory(
             )
         )
         AGENTS -> listOf(
-            null to listOf(link(AGENT_SELECTION, Icons.Outlined.Tune)),
+            null to listOf(link(AGENT_SELECTION, Icons.Outlined.Tune), link(FREE_MODELS, Icons.Outlined.Hub)),
             null to agentLinks(),
             L.settings.home.shared to listOf(
                 link(GLOBAL_CONTEXT, Icons.Outlined.Subject), link(AGENT_MEMORY, Icons.Outlined.History),
