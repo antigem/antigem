@@ -300,6 +300,7 @@ private fun parseUnifiedDiff(diffText: String): List<ParsedDiffLine> {
 
     var oldLineTracker = 0
     var newLineTracker = 0
+    var inHunk = false
 
     val hunkRegex = Regex("""^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@(.*)""")
 
@@ -309,15 +310,22 @@ private fun parseUnifiedDiff(diffText: String): List<ParsedDiffLine> {
             continue
         }
 
-        if (raw.startsWith("diff --git") || raw.startsWith("index ") ||
+        if (raw.startsWith("diff --git")) {
+            inHunk = false
+            result.add(ParsedDiffLine(type = DiffLineType.Meta, text = raw))
+            continue
+        }
+
+        if (!inHunk && (raw.startsWith("index ") ||
             raw.startsWith("---") || raw.startsWith("+++") ||
-            raw.startsWith("new file mode") || raw.startsWith("deleted file mode")) {
+            raw.startsWith("new file mode") || raw.startsWith("deleted file mode"))) {
             result.add(ParsedDiffLine(type = DiffLineType.Meta, text = raw))
             continue
         }
 
         val hunkMatch = hunkRegex.find(raw)
         if (hunkMatch != null) {
+            inHunk = true
             oldLineTracker = hunkMatch.groupValues[1].toIntOrNull() ?: 1
             newLineTracker = hunkMatch.groupValues[2].toIntOrNull() ?: 1
             result.add(ParsedDiffLine(type = DiffLineType.HunkHeader, text = raw))
