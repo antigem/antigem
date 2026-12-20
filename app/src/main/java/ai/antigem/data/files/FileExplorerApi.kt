@@ -2,6 +2,7 @@ package ai.antigem.data.files
 
 import android.util.Log
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -90,7 +91,7 @@ object FileExplorerApi {
 
     /** For big uploads / downloads: auth header only, nothing that reads bodies into memory. */
     val transferClient: OkHttpClient by lazy {
-        OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector)
+        OkHttpClient.Builder().tailnetProxy()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.MINUTES)
             .writeTimeout(10, TimeUnit.MINUTES)

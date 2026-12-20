@@ -1,6 +1,7 @@
 package ai.antigem.data.voice
 
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +50,7 @@ object AgyVoiceChats {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector).connectTimeout(6, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().tailnetProxy().connectTimeout(6, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
     }
 
     private val _chats = MutableStateFlow<Map<String, List<VoiceChatRecord>>>(emptyMap())

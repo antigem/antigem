@@ -3,6 +3,7 @@ package ai.antigem.data.files
 import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -234,7 +235,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
     private data class RemoteEntry(val name: String, val path: String, val isDir: Boolean, val size: Long, val modTime: Long)
 
     private val http: OkHttpClient by lazy {
-        OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector)
+        OkHttpClient.Builder().tailnetProxy()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.MINUTES)

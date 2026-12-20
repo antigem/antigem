@@ -72,6 +72,8 @@ scripts/render_bundle/out/
 scripts/render_bundle/.work/
 # Network Interceptor engine files (built by scripts/netcap_release/netcap_release.sh, uploaded to GitHub releases)
 scripts/netcap_release/out/
+# Embedded Tailscale AAR (built by tsbridge/build-aar.sh in CI or locally)
+app/libs/tsbridge.aar
 # IDE bridge copy of /version.json (copied by the Gradle build and scripts/agy_ide_bridge_builder.sh)
 agy_ide_bridge/pkg/buildinfo/version.json
 # Security audit / fix plan (unfixed vulnerability details, keep out of git)

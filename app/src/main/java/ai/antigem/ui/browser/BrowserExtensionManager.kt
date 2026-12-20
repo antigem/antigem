@@ -1,5 +1,6 @@
 package ai.antigem.ui.browser
 
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
@@ -131,7 +132,7 @@ class BrowserExtensionManager private constructor() {
     private var packaged = false
     var lastError by androidx.compose.runtime.mutableStateOf<String?>(null)
         private set
-    private val http = OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector).readTimeout(210, TimeUnit.SECONDS).connectTimeout(3, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().tailnetProxy().readTimeout(210, TimeUnit.SECONDS).connectTimeout(3, TimeUnit.SECONDS).build()
 
     fun runtimeFile(context: Context) = File(context.filesDir, "browser-runtime/extension-host.mjs")
     fun hostPort() = ai.antigem.data.remote.AndroidLocalBridgeServer.EXTENSION_HOST_PORT

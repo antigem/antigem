@@ -333,6 +333,9 @@ dependencies {
   // Pure Java/Kotlin SSH Client (Persistent Termux SSH connection pool)
   implementation("com.github.mwiede:jsch:0.2.20")
 
+  // Embedded Tailscale (tsnet through gomobile), built by tsbridge/build-aar.sh (CI caches it)
+  implementation(files("libs/tsbridge.aar"))
+
   // On-device models (Google AI Edge LiteRT-LM, the engine of AI Edge Gallery): only its Kotlin API is packaged, the
   // native library is downloaded at runtime (see packaging.jniLibs). Same version as RuntimeVersion in the bridge's
   // pkg/localllm: change both together.

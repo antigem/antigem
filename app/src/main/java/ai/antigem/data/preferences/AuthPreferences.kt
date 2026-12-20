@@ -296,6 +296,14 @@ class AuthPreferences(private val context: Context) {
             get() = pcOverride != null || storedRemoteTunnel
             set(value) { storedRemoteTunnel = value }
 
+        /**
+         * Embedded Tailscale (`tsnet` via `tsbridge`): off by default so users who run the separate
+         * Tailscale Android app are unaffected. Only used for tailnet hosts (`*.ts.net`, 100.64/10,
+         * `fd7a:115c:a1e0::/48`).
+         */
+        @Volatile
+        var currentBuiltInTailscale: Boolean = false
+
         @Volatile
         private var storedSshPrivateKey: String = ""
 
@@ -451,6 +459,7 @@ class AuthPreferences(private val context: Context) {
 
         currentRemoteMode = syncPrefs.getBoolean("remote_mode", false)
         currentRemoteTunnel = syncPrefs.getBoolean("remote_tunnel", false)
+        currentBuiltInTailscale = syncPrefs.getBoolean("built_in_tailscale", false)
         currentSshPrivateKey = syncPrefs.getString("ssh_private_key", "") ?: ""
         currentSshKeyPassphrase = syncPrefs.getString("ssh_key_passphrase", "") ?: ""
 
@@ -910,6 +919,11 @@ class AuthPreferences(private val context: Context) {
     fun saveRemoteTunnelSync(enabled: Boolean) {
         currentRemoteTunnel = enabled
         syncPrefs.edit().putBoolean("remote_tunnel", enabled).commit()
+    }
+
+    fun saveBuiltInTailscaleSync(enabled: Boolean) {
+        currentBuiltInTailscale = enabled
+        syncPrefs.edit().putBoolean("built_in_tailscale", enabled).commit()
     }
 
     /** A port on the server that the app makes reachable on this phone's 127.0.0.1 over SSH (e.g. `npm run dev`). */

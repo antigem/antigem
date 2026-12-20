@@ -1,5 +1,6 @@
 package ai.antigem.data.voice
 
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -51,7 +52,7 @@ object AgyVoicePreview {
     private val nextSample = mutableMapOf<String, Int>()
 
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector).connectTimeout(8, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().tailnetProxy().connectTimeout(8, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build()
     }
 
     /** Plays [voice] (the next of its samples each time). */

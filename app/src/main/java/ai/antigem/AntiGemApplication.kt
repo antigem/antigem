@@ -5,6 +5,7 @@ import android.content.Context
 import ai.antigem.data.adb.AdbConnectManager
 import ai.antigem.data.updater.PluginUpdateCheckWorker
 import ai.antigem.data.updater.UpdateCheckWorker
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work.Configuration.Provider {
@@ -22,7 +23,7 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
      * default client does not send. Only requests to the bridge address get it.
      */
     override fun newImageLoader(): coil.ImageLoader {
-        val client = okhttp3.OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector)
+        val client = okhttp3.OkHttpClient.Builder().tailnetProxy()
             .addInterceptor { chain ->
                 val req = chain.request()
                 val bridge = ai.antigem.data.preferences.AuthPreferences.currentBridgeHttpUrl.toHttpUrlOrNull()
@@ -97,6 +98,8 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         if (ai.antigem.crash.CrashHandler.isCrashProcess(this)) return
         // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
         ai.antigem.data.preferences.AuthPreferences(this)
+        // in-app Tailscale (tsnet), opt-in; auto-starts only when Remote mode + Built-in Tailscale are enabled
+        ai.antigem.data.remote.tailscale.TailscaleNode.init(this)
         // Load the shared Compose state for Developer options before any screen takes a snapshot.
         ai.antigem.data.debug.DeveloperOptions.init(this)
         // whether replies show their cost (Settings → Appearance), from the prefs file just read

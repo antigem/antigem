@@ -124,3 +124,8 @@
 # and the AAR ships no keep rules.
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+
+# Embedded Tailscale (tsnet via gomobile): Go calls back into Java through JNI by name.
+-keep class go.** { *; }
+-keep class tsbridge.** { *; }
+-keep class * implements tsbridge.Platform { *; }

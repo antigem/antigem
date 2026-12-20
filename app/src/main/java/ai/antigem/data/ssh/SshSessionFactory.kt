@@ -3,6 +3,7 @@ package ai.antigem.data.ssh
 import android.content.Context
 import android.util.Log
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.TailscaleNode
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
@@ -66,6 +67,9 @@ object SshSessionFactory {
         jsch.hostKeyRepository = PinnedHostKeys(host, port)
 
         val session = jsch.getSession(user, host, port)
+        if (TailscaleNode.isEnabledFor(host)) {
+            session.setSocketFactory(TailscaleNode.createJschSocketFactory(connectTimeoutMs))
+        }
         if (pass.isNotEmpty()) session.setPassword(pass)
         session.userInfo = object : UserInfo {
             override fun getPassphrase(): String? = AuthPreferences.currentSshKeyPassphrase.ifEmpty { null }

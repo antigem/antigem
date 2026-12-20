@@ -22,7 +22,9 @@ object LocalDirectProxySelector : ProxySelector() {
 
     override fun select(uri: URI?): List<Proxy> {
         val host = uri?.host?.removePrefix("[")?.removeSuffix("]")
-        if (host != null && isLocalAddress(host)) return direct
+        if (host != null && (isLocalAddress(host) || ai.antigem.data.remote.tailscale.TailscaleNode.isEnabledFor(host))) {
+            return direct
+        }
         val system = getDefault()
         if (system == null || system === this) return direct
         return system.select(uri)

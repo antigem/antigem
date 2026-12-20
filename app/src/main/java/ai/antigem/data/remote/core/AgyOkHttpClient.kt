@@ -1,6 +1,7 @@
 package ai.antigem.data.remote.core
 
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -28,7 +29,7 @@ object AgyOkHttpClient {
         val hubIsTls = hubUrl0.startsWith("https://", ignoreCase = true)
         val hubIsRemote = !AuthPreferences.isLoopbackHost(AuthPreferences.hostOf(hubUrl0))
 
-        val builder = OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector)
+        val builder = OkHttpClient.Builder().tailnetProxy()
             .dispatcher(dispatcher)
             .connectionPool(connectionPool)
             .protocols(

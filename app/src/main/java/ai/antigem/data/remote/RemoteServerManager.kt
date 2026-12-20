@@ -5,6 +5,7 @@ import android.util.Log
 import ai.antigem.data.local.LocalServerManager
 import ai.antigem.data.local.LocalServerStatus
 import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.data.remote.tailscale.TailscaleNode
 import ai.antigem.data.ssh.SshSessionFactory
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.ChannelSftp
@@ -146,6 +147,7 @@ object RemoteServerManager {
         control?.takeIf { it.isConnected }?.let { return@withContext it }
         val t = target(ctx) ?: throw IllegalStateException(L.remote.serverManager.enterTheSshHostUserAnd)
         _ssh.value = SshState(false, L.remote.serverManager.connectingToUserHostPort(t.user, t.host, t.port))
+        TailscaleNode.ensureUp(t.host)
         val s = SshSessionFactory.open(t.host, t.port, t.user, t.pass, connectTimeoutMs = 12_000, keepAliveMs = 20_000)
         control = s
         // a paired PC: its bridge token may have changed since (read over this login)
@@ -995,6 +997,7 @@ object RemoteServerManager {
     /** One-shot checks for the Settings "Test" buttons (works before the server is started). */
     suspend fun testSsh(host: String, port: Int, user: String, pass: String): Result<String> = withContext(Dispatchers.IO) {
         try {
+            TailscaleNode.ensureUp(host)
             val s = SshSessionFactory.open(host, port, user, pass, connectTimeoutMs = 10_000)
             try {
                 val (_, out) = exec(s, "uname -srm; id -un; command -v tmux >/dev/null && echo 'tmux: yes' || echo 'tmux: no'", 10_000)

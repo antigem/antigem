@@ -35,7 +35,18 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: 'agy_ide_bridge/go.mod'
+          go-version-file: 'tsbridge/go.mod'
+
+      - name: Cache Tailscale AAR (arm64)
+        id: tsbridge-arm64-cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs/tsbridge.aar
+          key: tsbridge-arm64-${{ hashFiles('tsbridge/**') }}
+
+      - name: Build Tailscale AAR (arm64)
+        if: steps.tsbridge-arm64-cache.outputs.cache-hit != 'true'
+        run: bash tsbridge/build-aar.sh arm64
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
@@ -110,6 +121,17 @@ jobs:
       # AntiGem-v<version>-x86_64.apk, for x86_64 devices (emulators, Intel/AMD Chromebooks), with the chroot's Linux
       # bridge too; the x86_64 app's updater downloads this one. Its bridge links through the Android NDK's clang,
       # which the runner has (ANDROID_NDK_HOME).
+      - name: Cache Tailscale AAR (x86_64)
+        id: tsbridge-x86-cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs/tsbridge.aar
+          key: tsbridge-x86_64-${{ hashFiles('tsbridge/**') }}
+
+      - name: Build Tailscale AAR (x86_64)
+        if: steps.tsbridge-x86-cache.outputs.cache-hit != 'true'
+        run: bash tsbridge/build-aar.sh x86_64
+
       - name: Build x86_64 Release APK
         run: ./scripts/build_all_apks.sh --release --x86_64
 

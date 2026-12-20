@@ -83,6 +83,9 @@ import ai.antigem.data.local.LocalServerManager
 import ai.antigem.data.local.LocalServerStatus
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.RemoteServerManager
+import ai.antigem.data.remote.tailscale.TailscaleNode
+import ai.antigem.data.remote.tailscale.isTailnetHost
+import ai.antigem.data.remote.tailscale.tailnetProxy
 import ai.antigem.data.ssh.SshSessionFactory
 import ai.antigem.theme.ClaudeTerracotta
 import ai.antigem.theme.QuotaGreen
@@ -93,8 +96,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.TimeUnit
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchableSetting
@@ -121,12 +122,12 @@ private fun describeNetworkError(e: Throwable): String = when (e) {
 
 /** HTTP reachability of the hub address (any answer below 500 means something answers; 502-504 is a proxy that cannot reach the hub). */
 private suspend fun probeHub(url: String, edge: Pair<String, String>? = null): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    val client = OkHttpClient.Builder().tailnetProxy()
+        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS)
+        .build()
     try {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        edge?.let { conn.setRequestProperty(it.first, it.second) }
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        val code = try { conn.responseCode } finally { conn.disconnect() }
+        val req = Request.Builder().url(url).apply { edge?.let { header(it.first, it.second) } }.build()
+        val code = client.newCall(req).execute().use { it.code }
         when {
             code in 502..504 -> false to L.settings.serversSettings.theProxyAnsweredCodeItCannot(code)
             code in 200..499 -> true to L.settings.serversSettings.answeredHttpCode(code)
@@ -139,7 +140,7 @@ private suspend fun probeHub(url: String, edge: Pair<String, String>? = null): P
 
 /** Health + token check of the bridge, using the token typed in the field (even before it is saved). */
 private suspend fun probeBridge(base: String, token: String, edge: Pair<String, String>? = null): Pair<Boolean, String> = withContext(Dispatchers.IO) {
-    val client = OkHttpClient.Builder().proxySelector(ai.antigem.data.remote.core.LocalDirectProxySelector)
+    val client = OkHttpClient.Builder().tailnetProxy()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS)
         .build()
     try {
@@ -198,6 +199,8 @@ internal fun ServersSubScreen(
     var remote by remember { mutableStateOf(AuthPreferences.currentRemoteMode) }
     // only with remote: reach the server's bridge/hub through the SSH connection instead of a domain or open ports
     var tunnel by remember { mutableStateOf(AuthPreferences.currentRemoteMode && AuthPreferences.currentRemoteTunnel) }
+    // opt-in embedded Tailscale (tsnet) for reaching *.ts.net / 100.64/10 without the Tailscale app
+    var builtInTailscale by remember { mutableStateOf(AuthPreferences.currentBuiltInTailscale) }
     // a direct http:// address on the network: (hub, bridge, host) waiting for the user's typed OK, and the host they OK'd
     var clearTextAsk by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var clearHostAccepted by remember { mutableStateOf<String?>(AuthPreferences.hostOf(AuthPreferences.currentBridgeHttpUrl).takeIf {
@@ -279,7 +282,7 @@ internal fun ServersSubScreen(
     var profileTick by remember { mutableIntStateOf(0) }
 
     fun snapshot() = listOf(
-        remote, tunnel, phoneChroot, hubText.trim(), bridgeText.trim(), bridgeBinPath.trim(), agyBinPath.trim(), claudeBinPath.trim(), openCodeBinPath.trim(), codexBinPath.trim(),
+        remote, tunnel, builtInTailscale, phoneChroot, hubText.trim(), bridgeText.trim(), bridgeBinPath.trim(), agyBinPath.trim(), claudeBinPath.trim(), openCodeBinPath.trim(), codexBinPath.trim(),
         chrootBridgeBin.trim(), chrootAgyBin.trim(), chrootClaudeBin.trim(), chrootOpenCodeBin.trim(), chrootCodexBin.trim(),
         securityToken.trim(), sshHost.trim(), sshPort.trim(), sshUser.trim(), sshPass, sshKey.trim(), sshPassphrase,
         remoteBridgeBin.trim(), remoteAgyBin.trim(), remoteClaudeBin.trim(), remoteOpenCodeBin.trim(), remoteCodexBin.trim(), remoteInstallDir.trim(),
@@ -291,6 +294,7 @@ internal fun ServersSubScreen(
         put("hub", hubText.trim()); put("bridge", bridgeText.trim())
         if (forRemote) {
             put("tunnel", tunnel)
+            put("builtInTailscale", builtInTailscale)
             put("sshHost", sshHost.trim()); put("sshPort", sshPort.trim()); put("sshUser", sshUser.trim())
             put("edgeName", edgeName.trim())
             if (withSecrets) { put("sshPass", sshPass); put("sshKey", sshKey.trim()); put("sshPassphrase", sshPassphrase); put("edgeValue", edgeValue.trim()) }
@@ -309,6 +313,7 @@ internal fun ServersSubScreen(
     fun applyProfile(forRemote: Boolean, o: org.json.JSONObject) {
         hubText = o.optString("hub", hubText); bridgeText = o.optString("bridge", bridgeText)
         tunnel = forRemote && o.optBoolean("tunnel", false)
+        builtInTailscale = forRemote && o.optBoolean("builtInTailscale", false)
         if (forRemote) {
             sshHost = o.optString("sshHost"); sshPort = o.optString("sshPort", "22").ifBlank { "22" }
             sshUser = o.optString("sshUser")
@@ -770,7 +775,9 @@ internal fun ServersSubScreen(
                             isTestingHub = true
                             hubTestStatus = "Contacting $url…"
                             coroutineScope.launch {
-                                val (ok, msg) = probeHub(url, edgeOrNull())
+                                val prevTs = AuthPreferences.currentBuiltInTailscale
+                                AuthPreferences.currentBuiltInTailscale = builtInTailscale
+                                val (ok, msg) = try { probeHub(url, edgeOrNull()) } finally { AuthPreferences.currentBuiltInTailscale = prevTs }
                                 isTestingHub = false
                                 hubTestStatus = if (ok) "✓ Hub reachable ($msg)" else "✗ Hub: $msg"
                             }
@@ -787,7 +794,9 @@ internal fun ServersSubScreen(
                             isTestingBridge = true
                             bridgeTestStatus = "Contacting $url…"
                             coroutineScope.launch {
-                                val (ok, msg) = probeBridge(url, securityToken, edgeOrNull())
+                                val prevTs = AuthPreferences.currentBuiltInTailscale
+                                AuthPreferences.currentBuiltInTailscale = builtInTailscale
+                                val (ok, msg) = try { probeBridge(url, securityToken, edgeOrNull()) } finally { AuthPreferences.currentBuiltInTailscale = prevTs }
                                 isTestingBridge = false
                                 bridgeTestStatus = if (ok) "✓ Bridge reachable ($msg)" else "✗ Bridge: $msg"
                             }
@@ -802,6 +811,44 @@ internal fun ServersSubScreen(
         }
 
         if (remote) {
+            // ----- Embedded Tailscale (tsnet): optional private mesh without the separate Tailscale app -----
+            TailscaleSettingsCard(
+                enabled = builtInTailscale,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                subtle = subtle,
+                onToggle = { on ->
+                    builtInTailscale = on
+                    saveFeedback = null
+                    coroutineScope.launch {
+                        if (on) runCatching { TailscaleNode.start(context) }
+                        else if (!AuthPreferences.currentBuiltInTailscale) TailscaleNode.stop()
+                    }
+                },
+                onSelectPeer = { peer ->
+                    val dns = peer.dnsName.trimEnd('.')
+                    val target = dns.ifBlank { peer.ip }
+                    if (target.isNotBlank()) {
+                        sshHost = target
+                        if (!tunnel) {
+                            if (dns.isNotBlank()) {
+                                // Matches tailscale serve HTTPS endpoints (tailnet-only, keeps bridge & agy hub on 127.0.0.1)
+                                bridgeText = "https://$dns"
+                                hubText = "https://$dns:8443"
+                            } else {
+                                val bPort = runCatching { java.net.URI(AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: "").port }.getOrNull()?.takeIf { it > 0 } ?: BuildConfig.BRIDGE_PORT
+                                val hPort = runCatching { java.net.URI(AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: "").port }.getOrNull()?.takeIf { it > 0 } ?: BuildConfig.HUB_PORT
+                                bridgeText = "http://$target:$bPort"
+                                hubText = "http://$target:$hPort"
+                            }
+                        }
+                        saveFeedback = null
+                        hubTestStatus = null
+                        bridgeTestStatus = null
+                        sshTestStatus = null
+                    }
+                }
+            )
             // ----- Proxy access header: a second lock in front of the bridge and the hub (no proxy in tunnel mode) -----
             if (!tunnel) Card(Modifier.searchableSetting(
                 SettingsSection.SERVERS, L.settings.serversSettings.proxyAccessHeaderSecondLayer, hint = L.settings.serversSettings.optionalTheAppAddsThisHeader,
@@ -947,12 +994,18 @@ internal fun ServersSubScreen(
                                 sshTestStatus = L.settings.serversSettings.connectingToHost(host)
                                 val prevKey = AuthPreferences.currentSshPrivateKey
                                 val prevPass = AuthPreferences.currentSshKeyPassphrase
+                                val prevTs = AuthPreferences.currentBuiltInTailscale
                                 AuthPreferences.currentSshPrivateKey = sshKey.trim()
                                 AuthPreferences.currentSshKeyPassphrase = sshPassphrase
+                                AuthPreferences.currentBuiltInTailscale = builtInTailscale
                                 coroutineScope.launch {
-                                    val res = RemoteServerManager.testSsh(host, sshPort.toIntOrNull() ?: 22, sshUser.trim(), sshPass)
-                                    AuthPreferences.currentSshPrivateKey = prevKey
-                                    AuthPreferences.currentSshKeyPassphrase = prevPass
+                                    val res = try {
+                                        RemoteServerManager.testSsh(host, sshPort.toIntOrNull() ?: 22, sshUser.trim(), sshPass)
+                                    } finally {
+                                        AuthPreferences.currentSshPrivateKey = prevKey
+                                        AuthPreferences.currentSshKeyPassphrase = prevPass
+                                        AuthPreferences.currentBuiltInTailscale = prevTs
+                                    }
                                     isTestingSsh = false
                                     sshTestStatus = res.fold(
                                         { L.settings.serversSettings.sshWorksReplace(it.replace('\n', ' ')) },
@@ -1254,6 +1307,9 @@ internal fun ServersSubScreen(
                 val wasChroot = authPrefs.isChrootModeSync()
                 authPrefs.saveRemoteModeSync(remote)
                 authPrefs.saveRemoteTunnelSync(remote && tunnel)
+                authPrefs.saveBuiltInTailscaleSync(remote && builtInTailscale)
+                if (remote && builtInTailscale) runCatching { TailscaleNode.start(context) }
+                else TailscaleNode.stop()
                 if (!remote) {
                     if (phoneChroot) ai.antigem.data.local.chroot.ChrootManager.activeInstall(context)?.let {
                         ai.antigem.data.local.chroot.ChrootManager.activate(context, it)
@@ -1345,8 +1401,12 @@ internal fun ServersSubScreen(
                     return@Button
                 }
                 // a direct http:// address on the network sends the bridge's secret in clear text: the user confirms first
+                // (unless built-in Tailscale encrypts it inside the WireGuard tunnel to a tailnet host)
                 val clearHost = listOf(bridge, hub).firstOrNull { u ->
-                    u.startsWith("http://", ignoreCase = true) && !AuthPreferences.isLoopbackHost(AuthPreferences.hostOf(u))
+                    val h = AuthPreferences.hostOf(u)
+                    u.startsWith("http://", ignoreCase = true) &&
+                        !AuthPreferences.isLoopbackHost(h) &&
+                        !(builtInTailscale && isTailnetHost(h))
                 }?.let { AuthPreferences.hostOf(it) }
                 if (remote && !tunnel && clearHost != null && clearHostAccepted != clearHost) {
                     clearTextAsk = Triple(hub, bridge, clearHost)
