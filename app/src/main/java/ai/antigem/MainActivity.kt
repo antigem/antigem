@@ -494,6 +494,7 @@ class MainActivity : ComponentActivity() {
                                 isInstalledState = ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)
                                 hasSkippedInstaller = true
                                 when (linux) {
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.TAILSCALE -> chatViewModel.requestSettingsSection("TAILSCALE_SERVER")
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
                                     else -> Unit
@@ -526,6 +527,7 @@ class MainActivity : ComponentActivity() {
                                 hasSkippedInstaller = true
                                 ai.antigem.ui.onboarding.FirstSetup.setLinux(linux)
                                 when (linux) {
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.TAILSCALE -> chatViewModel.requestSettingsSection("TAILSCALE_SERVER")
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
                                     else -> Unit

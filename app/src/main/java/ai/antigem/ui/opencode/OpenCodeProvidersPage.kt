@@ -713,8 +713,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     Button(
                         onClick = {
                             if (code != null) ai.antigem.data.security.SecretClipboard.copy(context, "Code", code)
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                .onFailure { toast(L.opencode.providers.noBrowserToOpenThePage, ok = false) }
+                            ai.antigem.data.remote.tailscale.TailscaleOAuth.openInBrowserTab(context, a.url)
                         },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = OpenCodeAccent, contentColor = Color.White),
@@ -746,6 +745,23 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                             }
                         }, enabled = pasted.isNotBlank() && !busy, shape = RoundedCornerShape(12.dp)) { Text(L.opencode.providers.submitCode) }
                     } else if (a.returnsToLoopback && remote) {
+                        // Automatic loopback capture on the phone; manual paste below stays as fallback.
+                        LaunchedEffect(a.id, a.url, remote) {
+                            val session = ai.antigem.data.remote.tailscale.RemoteOAuthLoopback.tryBind(context, a.url)
+                                ?: return@LaunchedEffect
+                            session.use {
+                                val captured = runCatching { it.awaitCallbackUrl() }.getOrNull() ?: return@use
+                                pasted = captured
+                                busy = true
+                                backend.client.forwardOAuthCallback(captured)
+                                    .onSuccess {
+                                        toast(L.opencode.providers.sentToTheServerFinishing)
+                                        ai.antigem.data.remote.tailscale.TailscaleOAuth.returnOverBrowserTab(context)
+                                    }
+                                    .onFailure { failed = it.message }
+                                busy = false
+                            }
+                        }
                         // server mode: the browser lands on this phone's 127.0.0.1; its address goes to the server
                         Spacer(Modifier.height(12.dp))
                         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {

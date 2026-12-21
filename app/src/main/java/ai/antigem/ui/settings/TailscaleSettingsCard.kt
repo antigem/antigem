@@ -1,7 +1,9 @@
 package ai.antigem.ui.settings
 
+import ai.antigem.data.clipboard.SafeClipboard
 import ai.antigem.data.remote.tailscale.TailnetPeer
 import ai.antigem.data.remote.tailscale.TailscaleNode
+import ai.antigem.data.remote.tailscale.TailscaleOAuth
 import ai.antigem.data.remote.tailscale.TailscaleStatus
 import ai.antigem.i18n.L
 import ai.antigem.theme.ClaudeTerracotta
@@ -31,7 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.VpnLock
@@ -83,10 +87,13 @@ internal fun TailscaleSettingsCard(
     subtle: Color,
     onToggle: (Boolean) -> Unit,
     onSelectPeer: (TailnetPeer) -> Unit,
+    onOpenTailscaleServer: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by TailscaleNode.status.collectAsState()
+    val oauthSigningIn by TailscaleOAuth.signingIn.collectAsState()
+    val oauthUrl by TailscaleOAuth.authUrl.collectAsState()
     var busy by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
     var logsText by remember { mutableStateOf("") }
@@ -221,47 +228,32 @@ internal fun TailscaleSettingsCard(
                 }
 
                 Spacer(Modifier.height(10.dp))
+                if (onOpenTailscaleServer != null) {
+                    OutlinedButton(
+                        onClick = onOpenTailscaleServer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.VpnLock, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(L.settings.tailscaleServer.openFullSetup, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (status.state != TailscaleStatus.State.Running) {
                         Button(
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    try {
-                                        val url = TailscaleNode.loginUrl(context)
-                                        if (!url.isNullOrBlank()) {
-                                            Toast.makeText(
-                                                context,
-                                                L.settings.serversSettings.tailscaleOpeningSignIn,
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            }
-                                        } else if (TailscaleNode.status.value.state != TailscaleStatus.State.Running) {
-                                            Toast.makeText(
-                                                context,
-                                                L.settings.serversSettings.tailscaleNoSignInUrl,
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, e.message ?: "Tailscale error", Toast.LENGTH_LONG).show()
-                                    } finally {
-                                        busy = false
-                                    }
-                                }
-                            },
-                            enabled = !busy && status.state != TailscaleStatus.State.Unavailable,
+                            onClick = { TailscaleOAuth.startSignIn(context) },
+                            enabled = !oauthSigningIn && status.state != TailscaleStatus.State.Unavailable,
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = QuotaGreen),
                             modifier = Modifier.weight(1f)
                         ) {
-                            if (busy) {
+                            if (oauthSigningIn) {
                                 CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp, color = Color.White)
+                                Spacer(Modifier.width(6.dp))
+                            } else {
+                                Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
                             }
                             Text(L.settings.serversSettings.tailscaleSignIn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -311,6 +303,33 @@ internal fun TailscaleSettingsCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(Icons.Outlined.Terminal, L.settings.serversSettings.tailscaleLogs, modifier = Modifier.size(16.dp))
+                    }
+                }
+                if (status.state != TailscaleStatus.State.Running && (oauthSigningIn || !oauthUrl.isNullOrBlank())) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { TailscaleOAuth.reopenAuthPage(context) },
+                            enabled = !oauthUrl.isNullOrBlank(),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(L.settings.tailscaleServer.reopenOauth, fontSize = 11.5.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                oauthUrl?.let { url ->
+                                    if (SafeClipboard.copy(context, "Tailscale OAuth", url, sensitive = true)) {
+                                        Toast.makeText(context, L.settings.tailscaleServer.oauthCopied, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            enabled = !oauthUrl.isNullOrBlank(),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(L.settings.tailscaleServer.copyOauthLink, fontSize = 11.5.sp)
+                        }
                     }
                 }
 

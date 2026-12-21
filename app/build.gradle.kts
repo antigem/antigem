@@ -315,6 +315,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.okhttp.sse)
   implementation(libs.androidx.webkit)
+  implementation("androidx.browser:browser:1.8.0")
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.datastore.preferences)
 

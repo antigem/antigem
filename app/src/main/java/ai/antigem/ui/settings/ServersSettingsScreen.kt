@@ -186,6 +186,8 @@ internal fun ServersSubScreen(
     onInstallTermux: () -> Unit = {},
     /** Opens the page of the Ubuntu chroot at this path. */
     onManageChroot: (String) -> Unit = {},
+    /** Opens the dedicated Tailscale Server & OAuth screen. */
+    onOpenTailscaleServer: () -> Unit = {},
     /** Whether the page has edits not saved yet: Settings asks before they are lost (Back, the back arrow, Done). */
     onUnsavedChanged: (Boolean) -> Unit = {}
 ) {
@@ -646,7 +648,8 @@ internal fun ServersSubScreen(
                 Text(L.settings.serversSettings.yourServer, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = subtle)
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ModeOption(L.common.server, remote && !tunnel, Modifier.weight(1f)) { selectMode(true, false) }
+                    ModeOption("Tailscale", remote && builtInTailscale, Modifier.weight(1f)) { onOpenTailscaleServer() }
+                    ModeOption(L.common.server, remote && !tunnel && !builtInTailscale, Modifier.weight(1f)) { selectMode(true, false) }
                     ModeOption(L.settings.serversSettings.sshTunnel, remote && tunnel, Modifier.weight(1f)) { selectMode(true, true) }
                 }
 
@@ -847,7 +850,8 @@ internal fun ServersSubScreen(
                         bridgeTestStatus = null
                         sshTestStatus = null
                     }
-                }
+                },
+                onOpenTailscaleServer = onOpenTailscaleServer
             )
             // ----- Proxy access header: a second lock in front of the bridge and the hub (no proxy in tunnel mode) -----
             if (!tunnel) Card(Modifier.searchableSetting(

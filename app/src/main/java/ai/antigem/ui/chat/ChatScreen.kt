@@ -2139,6 +2139,31 @@ fun ChatScreen(
             var pastedCallback by remember(targetUrl) { mutableStateOf("") }
             var callbackStatus by remember(targetUrl) { mutableStateOf<String?>(null) }
             var callbackBusy by remember(targetUrl) { mutableStateOf(false) }
+            // Automatic loopback capture for remote Antigravity Google OAuth: catches http://localhost:<port>/...
+            // on the phone and forwards it to the server without forcing a manual copy-paste.
+            if (remoteSignIn) {
+                LaunchedEffect(targetUrl) {
+                    val session = ai.antigem.data.remote.tailscale.RemoteOAuthLoopback.tryBind(context, targetUrl)
+                        ?: return@LaunchedEffect
+                    session.use {
+                        val captured = runCatching { it.awaitCallbackUrl() }.getOrNull() ?: return@use
+                        pastedCallback = captured
+                        callbackBusy = true
+                        callbackStatus = L.chat.screen.sendingToTheServer
+                        viewModel.forwardLoginCallback(targetUrl, captured) { result ->
+                            callbackBusy = false
+                            result.fold(
+                                {
+                                    callbackStatus = L.chat.screen.sentFinishingSignIn
+                                    viewModel.clearPendingLoginUrl()
+                                    ai.antigem.data.remote.tailscale.TailscaleOAuth.returnOverBrowserTab(context)
+                                },
+                                { err -> callbackStatus = "✗ ${err.message}" }
+                            )
+                        }
+                    }
+                }
+            }
             AlertDialog(
                 onDismissRequest = viewModel::cancelAgyLogin,
                 title = {
@@ -2215,15 +2240,8 @@ fun ChatScreen(
                         }
                         Button(
                             onClick = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    android.util.Log.e("ChatScreen", "Failed to open browser: ${e.message}")
-                                }
-                                // a remote sign-in stays open for the paste step
+                                ai.antigem.data.remote.tailscale.TailscaleOAuth.openInBrowserTab(context, targetUrl)
+                                // a remote sign-in stays open for automatic callback / paste fallback
                                 if (!remoteSignIn) viewModel.clearPendingLoginUrl()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)

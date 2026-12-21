@@ -926,6 +926,64 @@ class AuthPreferences(private val context: Context) {
         syncPrefs.edit().putBoolean("built_in_tailscale", enabled).commit()
     }
 
+    /**
+     * Atomically applies a paired or manually configured Tailscale server to both syncPrefs and DataStore
+     * before the app reopens.
+     */
+    suspend fun applyTailscaleServer(
+        hubUrl: String,
+        bridgeUrl: String,
+        token: String,
+        sshHost: String,
+        sshPort: Int,
+        sshUser: String,
+        sshPass: String,
+        privateKey: String,
+        passphrase: String = "",
+        bridgeBin: String = "",
+        agyBin: String = "",
+        claudeBin: String = "",
+        openCodeBin: String = "",
+        codexBin: String = "",
+    ) {
+        val cleanHub = hubUrl.trim().trimEnd('/')
+        val cleanBridge = bridgeUrl.trim().trimEnd('/')
+        val cleanToken = token.trim().takeIf { it.length == TOKEN_LENGTH } ?: currentSecurityToken
+        val cleanKey = privateKey.trim()
+        currentHubUrl = cleanHub
+        currentBridgeHttpUrl = cleanBridge
+        currentSecurityToken = cleanToken
+        currentRemoteMode = true
+        currentRemoteTunnel = false
+        currentBuiltInTailscale = true
+        currentSshPrivateKey = cleanKey
+        currentSshKeyPassphrase = passphrase
+        syncPrefs.edit()
+            .putString("agy_hub_url", cleanHub)
+            .putString("agy_bridge_http_url", cleanBridge)
+            .putString("security_token", cleanToken)
+            .putBoolean("remote_mode", true)
+            .putBoolean("remote_tunnel", false)
+            .putBoolean("built_in_tailscale", true)
+            .putString("ssh_private_key", cleanKey)
+            .putString("ssh_key_passphrase", passphrase)
+            .putString("remote_bridge_bin", bridgeBin.trim())
+            .putString("remote_agy_bin", agyBin.trim())
+            .putString("remote_claude_bin", claudeBin.trim())
+            .putString("remote_opencode_bin", openCodeBin.trim())
+            .putString("remote_codex_bin", codexBin.trim())
+            .commit()
+        context.dataStore.edit { prefs ->
+            prefs[AGY_HUB_URL] = cleanHub
+            prefs[AGY_BRIDGE_HTTP_URL] = cleanBridge
+            prefs[SECURITY_TOKEN] = cleanToken
+            prefs[TERMUX_SSH_HOST] = sshHost.trim()
+            prefs[TERMUX_SSH_PORT] = sshPort.toString()
+            prefs[TERMUX_SSH_USER] = sshUser.trim()
+            prefs[TERMUX_SSH_PASS] = sshPass
+        }
+    }
+
     /** A port on the server that the app makes reachable on this phone's 127.0.0.1 over SSH (e.g. `npm run dev`). */
     data class PortForward(val serverPort: Int, val localPort: Int, val name: String, val enabled: Boolean)
 

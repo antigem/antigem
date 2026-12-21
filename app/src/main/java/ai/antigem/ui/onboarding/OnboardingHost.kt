@@ -115,7 +115,7 @@ fun OnboardingHost(
         SetupStep.PERMISSIONS -> SetupStep.WELCOME
         SetupStep.LINUX -> SetupStep.PERMISSIONS
         SetupStep.SERVER -> SetupStep.LINUX
-        SetupStep.AGENTS -> if (linux == FirstSetup.Linux.SERVER || linux == FirstSetup.Linux.PC) SetupStep.SERVER else SetupStep.LINUX
+        SetupStep.AGENTS -> if (linux == FirstSetup.Linux.TAILSCALE || linux == FirstSetup.Linux.SERVER || linux == FirstSetup.Linux.PC) SetupStep.SERVER else SetupStep.LINUX
         SetupStep.LOOK -> SetupStep.AGENTS
         SetupStep.SAFETY -> SetupStep.LOOK
         SetupStep.DONE -> SetupStep.SAFETY

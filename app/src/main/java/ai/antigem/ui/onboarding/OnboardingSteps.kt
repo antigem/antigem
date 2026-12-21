@@ -682,6 +682,7 @@ internal fun DoneStep(
             bottom = {
                 SetupPrimaryButton(
                     text = when (linux) {
+                        FirstSetup.Linux.TAILSCALE -> L.onboarding.steps.setUpTailscaleServer
                         FirstSetup.Linux.SERVER -> L.onboarding.steps.setUpServerMode
                         FirstSetup.Linux.PC -> L.settings.dialog.connectToPc
                         else -> L.onboarding.steps.startUsing
@@ -702,6 +703,7 @@ internal fun DoneStep(
                             when (linux) {
                                 FirstSetup.Linux.INSTALLED -> L.onboarding.steps.sumLinuxInstalled
                                 FirstSetup.Linux.CHROOT -> L.common.ubuntuChroot
+                                FirstSetup.Linux.TAILSCALE -> L.onboarding.steps.sumLinuxTailscale
                                 FirstSetup.Linux.SERVER -> L.onboarding.steps.sumLinuxServer
                                 FirstSetup.Linux.PC -> L.onboarding.steps.sumLinuxPc
                                 FirstSetup.Linux.SKIPPED, null -> L.onboarding.steps.sumLinuxSkipped
@@ -726,10 +728,14 @@ internal fun DoneStep(
                     SummaryRow(label, value, ok, Modifier.staggerIn(3 + i))
                 }
             }
-            if (linux == FirstSetup.Linux.SERVER || linux == FirstSetup.Linux.PC) {
+            if (linux == FirstSetup.Linux.TAILSCALE || linux == FirstSetup.Linux.SERVER || linux == FirstSetup.Linux.PC) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (linux == FirstSetup.Linux.SERVER) L.onboarding.steps.doneNextServer else L.onboarding.steps.doneNextPc,
+                    when (linux) {
+                        FirstSetup.Linux.TAILSCALE -> L.onboarding.steps.doneNextTailscale
+                        FirstSetup.Linux.SERVER -> L.onboarding.steps.doneNextServer
+                        else -> L.onboarding.steps.doneNextPc
+                    },
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
                     color = AppColors.textSecondary,

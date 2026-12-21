@@ -74,3 +74,17 @@ jobs:
           name: antigem-debug-${{ inputs.abi || 'arm64' }}
           path: output/*.apk
           if-no-files-found: error
+
+      - name: Build Linux Bridge Binaries
+        run: |
+          mkdir -p output
+          cd agy_ide_bridge
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../output/agy_ide_bridge_linux_amd64 .
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../output/agy_ide_bridge_linux_arm64 .
+
+      - name: Upload Linux Bridge Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: agy-ide-bridge-linux
+          path: output/agy_ide_bridge_linux_*
+          if-no-files-found: error

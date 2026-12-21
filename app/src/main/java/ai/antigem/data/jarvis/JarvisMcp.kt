@@ -1135,6 +1135,7 @@ object JarvisMcp {
                 "plugins" -> ai.antigem.ui.settings.SettingsSection.WEBVIEW_EXTENSIONS
                 "permissions", "approvals" -> ai.antigem.ui.settings.SettingsSection.COMMANDS
                 "server", "remote" -> ai.antigem.ui.settings.SettingsSection.SERVERS
+                "tailscale" -> ai.antigem.ui.settings.SettingsSection.TAILSCALE_SERVER
                 else -> null
             }
             ?: return error("No settings page \"$want\". Pages: ${all.filter { it != ai.antigem.ui.settings.SettingsSection.MAIN }.joinToString { it.name.lowercase() }}")

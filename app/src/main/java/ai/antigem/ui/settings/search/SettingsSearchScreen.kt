@@ -174,6 +174,7 @@ private fun topIcon(section: SettingsSection): Pair<ImageVector, Color> {
         SettingsSection.DATA_PROTECTION -> Icons.Outlined.Security to c.success
         SettingsSection.PROJECT_CHECKPOINTS -> Icons.Outlined.History to c.info
         SettingsSection.CONNECT_PC -> Icons.Outlined.Computer to c.accentTeal
+        SettingsSection.TAILSCALE_SERVER -> Icons.Outlined.VpnLock to ai.antigem.theme.QuotaGreen
         SettingsSection.STEM_RENDERING -> Icons.Outlined.Science to c.accentTeal
         SettingsSection.DIAGNOSTICS -> Icons.Outlined.Speed to c.success
         SettingsSection.TERMUX_SUPPORT -> Icons.Outlined.Cable to c.accentIndigo

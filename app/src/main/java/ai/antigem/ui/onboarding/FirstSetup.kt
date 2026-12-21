@@ -28,7 +28,7 @@ object FirstSetup {
     private const val KEY_MENU_TIP = "menu_tip"
 
     /** How the agents get a place to run: picked on the Linux step. */
-    enum class Linux { INSTALLED, CHROOT, SERVER, PC, SKIPPED }
+    enum class Linux { INSTALLED, CHROOT, TAILSCALE, SERVER, PC, SKIPPED }
 
     enum class Safety { PASSED, SKIPPED }
 

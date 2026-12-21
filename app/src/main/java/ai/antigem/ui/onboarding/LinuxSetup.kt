@@ -72,6 +72,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -473,6 +474,7 @@ internal fun ServerOrPcStep(
         bottom = {
             SetupPrimaryButton(
                 text = when (choice) {
+                    FirstSetup.Linux.TAILSCALE -> L.agents.setupUi.continueWithValue(L.onboarding.linuxSetup.tailscaleServerTitle)
                     FirstSetup.Linux.SERVER -> L.agents.setupUi.continueWithValue(L.onboarding.linuxSetup.serverModeTitle)
                     FirstSetup.Linux.PC -> L.agents.setupUi.continueWithValue(L.settings.dialog.connectToPc)
                     else -> L.onboarding.linuxSetup.pickOne
@@ -485,13 +487,22 @@ internal fun ServerOrPcStep(
     ) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ChoiceCard(
+                icon = Icons.Outlined.VpnLock,
+                title = L.onboarding.linuxSetup.tailscaleServerTitle,
+                tag = L.common.recommended,
+                description = L.onboarding.linuxSetup.tailscaleServerText,
+                selected = choice == FirstSetup.Linux.TAILSCALE,
+                onClick = { choice = FirstSetup.Linux.TAILSCALE },
+                modifier = Modifier.staggerIn(2)
+            )
+            ChoiceCard(
                 icon = Icons.Outlined.Dns,
                 title = L.onboarding.linuxSetup.serverModeTitle,
                 tag = null,
                 description = L.onboarding.linuxSetup.serverModeText,
                 selected = choice == FirstSetup.Linux.SERVER,
                 onClick = { choice = FirstSetup.Linux.SERVER },
-                modifier = Modifier.staggerIn(2)
+                modifier = Modifier.staggerIn(3)
             )
             ChoiceCard(
                 icon = Icons.Outlined.Computer,
@@ -500,7 +511,7 @@ internal fun ServerOrPcStep(
                 description = L.onboarding.linuxSetup.pcText,
                 selected = choice == FirstSetup.Linux.PC,
                 onClick = { choice = FirstSetup.Linux.PC },
-                modifier = Modifier.staggerIn(3)
+                modifier = Modifier.staggerIn(4)
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -510,11 +521,11 @@ internal fun ServerOrPcStep(
             lineHeight = 17.sp,
             textAlign = TextAlign.Center,
             color = AppColors.textSecondary,
-            modifier = Modifier.staggerIn(4)
+            modifier = Modifier.staggerIn(5)
         )
         if (unsupported) {
             Spacer(Modifier.height(18.dp))
-            SetupCard(Modifier.staggerIn(5), tint = AppColors.warning) {
+            SetupCard(Modifier.staggerIn(6), tint = AppColors.warning) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = AppColors.warning, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))

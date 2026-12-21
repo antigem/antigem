@@ -135,6 +135,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     STEM_RENDERING({ L.settings.dialog.stemDiagrams }, { L.settings.dialog.chemistryGraphsGeometrySimulations }),
     SERVERS({ L.settings.dialog.whereAgentsRun }, { L.settings.dialog.thisPhoneAntigemOrUbuntuChroot }),
     CONNECT_PC({ L.settings.dialog.connectToPc }, { L.settings.dialog.useTheAgentsOnYourPc }),
+    TAILSCALE_SERVER({ L.settings.dialog.tailscaleServer }, { L.settings.dialog.tailscaleServerSubtitle }),
     WEBVIEW_EXTENSIONS({ L.settings.dialog.customAntigemPlugins }, { L.settings.dialog.installAndManagePluginsMcpTools }),
     SLASH_COMMANDS({ L.settings.dialog.slashCommands }, { L.settings.dialog.yourOwnCommandsAndWhatThey }),
     MCP({ L.settings.dialog.mcpServers }, { L.settings.dialog.modelContextProtocolToolsIntegrations }),
@@ -862,10 +863,24 @@ fun SettingsDialog(
                                 currentSection = SettingsSection.UBUNTU_CHROOT
                             }
                         },
+                        onOpenTailscaleServer = {
+                            leave { currentSection = SettingsSection.TAILSCALE_SERVER }
+                        },
                         onUnsavedChanged = { serversUnsaved = it }
                     )
 
                     SettingsSection.CONNECT_PC -> ai.antigem.ui.pc.ConnectPcScreen(cardBg = cardBg, cardBorder = cardBorder)
+
+                    SettingsSection.TAILSCALE_SERVER -> TailscaleServerScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        agyStatus = agyStatus,
+                        agyAuth = agyAuth,
+                        isBridgeOnline = isBridgeOnline,
+                        isHubOnline = isServerOnline,
+                        claude = claude,
+                        onOpenSection = { target -> currentSection = target }
+                    )
 
                     SettingsSection.WEBVIEW_EXTENSIONS -> WebViewExtensionsScreen(onChanged = onRefreshMcpServers)
 
@@ -1326,6 +1341,20 @@ private fun MainSettingsMenu(
     val pcRow = row(SettingsSection.CONNECT_PC, Icons.Outlined.Computer, c.accentTeal,
         when { !pcEnabled -> L.common.off; pcInUse != null -> pcInUse.name; else -> L.common.on },
         if (pcInUse != null) QuotaGreen else null)
+    val tailscaleStatus by ai.antigem.data.remote.tailscale.TailscaleNode.status.collectAsState()
+    val tailscaleActive = ai.antigem.data.preferences.AuthPreferences.currentRemoteMode &&
+        ai.antigem.data.preferences.AuthPreferences.currentBuiltInTailscale
+    val tailscaleHost = ai.antigem.data.preferences.AuthPreferences.hostOf(
+        ai.antigem.data.preferences.AuthPreferences.currentBridgeHttpUrl
+    ).takeIf { tailscaleActive && it.isNotBlank() }
+    val tailscaleValue = when {
+        tailscaleHost != null -> tailscaleHost
+        tailscaleStatus.state == ai.antigem.data.remote.tailscale.TailscaleStatus.State.Running -> L.common.on
+        tailscaleStatus.state == ai.antigem.data.remote.tailscale.TailscaleStatus.State.NeedsLogin -> L.settings.serversSettings.tailscaleSignIn
+        else -> L.common.off
+    }
+    val tailscaleColor = if (tailscaleActive && serverColor == QuotaGreen) QuotaGreen else null
+    val tailscaleRow = row(SettingsSection.TAILSCALE_SERVER, Icons.Outlined.VpnLock, QuotaGreen, tailscaleValue, tailscaleColor)
 
     // STEM & diagrams: whether the render bundle is installed
     val stemContext = LocalContext.current
@@ -1381,6 +1410,7 @@ private fun MainSettingsMenu(
                         ai.antigem.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
                         else -> "AntiGem"
                     } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
+                tailscaleRow,
                 pcRow
             ),
             listOfNotNull(
