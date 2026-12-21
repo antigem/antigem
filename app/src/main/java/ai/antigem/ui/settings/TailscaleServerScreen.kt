@@ -203,7 +203,7 @@ internal fun TailscaleServerScreen(
     var showClaudeLogin by remember { mutableStateOf(false) }
 
     // Manual fallback fields
-    var manualBridgeUrl by remember { mutableStateOf(if (serverAddress.isNotBlank()) "https://$serverAddress" else "") }
+    var manualBridgeUrl by remember { mutableStateOf(if (serverAddress.isNotBlank()) "https://$serverAddress:9443" else "") }
     var manualHubUrl by remember { mutableStateOf(if (serverAddress.isNotBlank()) "http://$serverAddress:8443" else "") }
     var manualSshUser by remember { mutableStateOf("ubuntu") }
     var manualSshPort by remember { mutableStateOf("22") }
@@ -355,7 +355,7 @@ internal fun TailscaleServerScreen(
         if (dns.isBlank()) return
         serverAddress = dns
         if (peer.dnsName.isNotBlank()) {
-            manualBridgeUrl = "https://$dns"
+            manualBridgeUrl = "https://$dns:9443"
             manualHubUrl = "http://$dns:8443"
         } else {
             manualBridgeUrl = "http://$dns:${BuildConfig.BRIDGE_PORT}"
@@ -752,7 +752,7 @@ internal fun TailscaleServerScreen(
                         serverAddress = it
                         val host = TailscaleServerManager.normalizeHost(it)
                         if (host.endsWith(".ts.net", true)) {
-                            manualBridgeUrl = "https://$host"
+                            manualBridgeUrl = "https://$host:9443"
                             manualHubUrl = "http://$host:8443"
                         }
                         connectMessage = null
@@ -839,7 +839,7 @@ internal fun TailscaleServerScreen(
                         value = manualBridgeUrl,
                         onValueChange = { manualBridgeUrl = it; testStatus = null },
                         label = { Text(L.settings.serversSettings.ideBridgeAddress) },
-                        placeholder = { Text("https://my-server.tail1234.ts.net") },
+                        placeholder = { Text("https://my-server.tail1234.ts.net:9443") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),

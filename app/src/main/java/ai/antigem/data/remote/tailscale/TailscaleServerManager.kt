@@ -213,7 +213,8 @@ object TailscaleServerManager {
         init(context)
         val host = normalizeHost(rawHostOrUrl)
         if (host.isBlank()) throw IOException("Enter or select your Tailscale server first.")
-        val base = "https://$host"
+        val base9443 = "https://$host:9443"
+        val base443 = "https://$host"
 
         val prevTs = AuthPreferences.currentBuiltInTailscale
         AuthPreferences.currentBuiltInTailscale = true
@@ -221,11 +222,15 @@ object TailscaleServerManager {
             TailscaleNode.start(context)
             TailscaleNode.ensureUp(host)
 
-            // Reuse existing saved credentials when the bridge already accepts our token.
-            _servers.value.firstOrNull { it.id.equals(base, ignoreCase = true) && it.token.length == AuthPreferences.TOKEN_LENGTH }?.let { saved ->
+            // Reuse existing saved credentials when the bridge on :9443 already accepts our token.
+            _servers.value.firstOrNull {
+                (it.dnsName.equals(host, ignoreCase = true) || it.id.equals(base9443, ignoreCase = true) || it.id.equals(base443, ignoreCase = true)) &&
+                    it.token.length == AuthPreferences.TOKEN_LENGTH
+            }?.let { saved ->
+                val candidateBridge = if (saved.bridgeUrl.contains(":9443")) saved.bridgeUrl else base9443
                 val ok = runCatching {
                     val req = Request.Builder()
-                        .url("${saved.bridgeUrl.trimEnd('/')}/api/server/info")
+                        .url("${candidateBridge.trimEnd('/')}/api/server/info")
                         .header(AuthPreferences.buildFramedHeader(saved.token), "true")
                         .get()
                         .build()
@@ -235,9 +240,14 @@ object TailscaleServerManager {
                     val fixedHub = if (saved.hubUrl.startsWith("https://", ignoreCase = true)) {
                         "http://" + saved.hubUrl.substring(8)
                     } else {
-                        saved.hubUrl
+                        saved.hubUrl.ifBlank { "http://$host:8443" }
                     }
-                    val updated = saved.copy(hubUrl = fixedHub, lastUsedAt = System.currentTimeMillis())
+                    val updated = saved.copy(
+                        id = base9443,
+                        bridgeUrl = candidateBridge,
+                        hubUrl = fixedHub,
+                        lastUsedAt = System.currentTimeMillis(),
+                    )
                     saveServer(updated)
                     return@withContext TailscalePairResult.Paired(updated)
                 }
@@ -252,10 +262,14 @@ object TailscaleServerManager {
             val deadline = System.currentTimeMillis() + waitForDoorMs
             var doorNotFoundCount = 0
 
+            val pairBases = listOf(base9443, base443)
+            var attemptIdx = 0
             while (true) {
+                val targetBase = pairBases[attemptIdx % pairBases.size]
+                attemptIdx++
                 try {
                     val req = Request.Builder()
-                        .url("$base$PAIR_PATH")
+                        .url("$targetBase$PAIR_PATH")
                         .post(bodyJson.toRequestBody(JSON_TYPE))
                         .build()
                     http.newCall(req).execute().use { resp ->
@@ -272,14 +286,14 @@ object TailscaleServerManager {
                                 val token = json.optString("token").ifBlank {
                                     throw IOException("Server did not return a bridge token.")
                                 }
-                                val bridgeUrl = json.optString("bridgeUrl").ifBlank { "https://$dns" }
+                                val bridgeUrl = json.optString("bridgeUrl").ifBlank { "https://$dns:9443" }
                                 val hubUrl = json.optString("hubUrl").ifBlank { "http://$dns:8443" }
                                 val chosenKey = chooseHostKey(json.optJSONArray("hostKeys"))
                                 if (chosenKey != null) {
                                     SshSessionFactory.pinHostKey(sshHost, sshPort, chosenKey.second)
                                 }
                                 val server = SavedTailscaleServer(
-                                    id = "https://$dns",
+                                    id = bridgeUrl.trimEnd('/'),
                                     name = json.optString("serverName").ifBlank { dns.substringBefore('.') },
                                     dnsName = dns,
                                     bridgeUrl = bridgeUrl,

@@ -7,9 +7,10 @@
 #   --user NAME        Linux user to run agy_ide_bridge as (default: SUDO_USER, else root)
 #   --bridge-port N    Local bridge port on 127.0.0.1 (default: 1238 for debug; 1236 for release)
 #   --hub-port N       Local AGY hub port on 127.0.0.1 (default: 1239 for debug; 1237 for release)
+#   --https-port N     Tailscale Serve HTTPS port for bridge (default: 9443 so :443 stays free for Hermes/other apps)
 #   --ssh-port N       SSH port advertised during pairing (default: auto-detected or 22)
-#   --new-token        Regenerate the 12-char bridge security token
-#   --off              Remove Tailscale Serve rules and stop the bridge/pairing units
+#   --new-token        Regenerate the 12-char bridge security token (otherwise existing token is kept)
+#   --off              Remove AntiGem Tailscale Serve rules and stop the bridge/pairing units
 set -euo pipefail
 
 ANTIGEM_SERVER_RAW="${ANTIGEM_SERVER_RAW:-https://raw.githubusercontent.com/traveler3022/antigem/feat/embedded-tailscale/server}"
@@ -23,7 +24,7 @@ fail() { printf '\n\033[1;31mStopped:\033[0m %s\n' "$*" >&2; exit 1; }
 
 BRIDGE_PORT=1238
 HUB_PORT=1239
-BRIDGE_HTTPS_PORT=443
+BRIDGE_HTTPS_PORT=9443
 HUB_TCP_PORT=8443
 SSH_PORT=""
 RUN_USER=""
@@ -36,6 +37,7 @@ while [[ $# -gt 0 ]]; do
     --user)        RUN_USER="${2:-}"; shift 2 ;;
     --bridge-port) BRIDGE_PORT="${2:-}"; shift 2 ;;
     --hub-port)    HUB_PORT="${2:-}"; shift 2 ;;
+    --https-port)  BRIDGE_HTTPS_PORT="${2:-}"; shift 2 ;;
     --ssh-port)    SSH_PORT="${2:-}"; shift 2 ;;
     --new-token)   NEW_TOKEN=1; shift ;;
     --off)         OFF_MODE=1; shift ;;
@@ -48,11 +50,12 @@ done
 if [[ "$OFF_MODE" -eq 1 ]]; then
   systemctl stop antigem-tailscale-pair 2>/dev/null || true
   systemctl disable --now antigem-bridge 2>/dev/null || true
-  tailscale serve --set-path /antigem-tailscale-pair off 2>/dev/null || true
+  tailscale serve --https=443 --set-path /antigem-tailscale-pair off 2>/dev/null || true
+  tailscale serve --https="$BRIDGE_HTTPS_PORT" --set-path /antigem-tailscale-pair off 2>/dev/null || true
   tailscale serve --https="$BRIDGE_HTTPS_PORT" off 2>/dev/null || true
   tailscale serve --https="$HUB_TCP_PORT" off 2>/dev/null || true
   tailscale serve --tcp="$HUB_TCP_PORT" off 2>/dev/null || true
-  echo "AntiGem Tailscale Serve rules and services removed."
+  echo "AntiGem Tailscale Serve rules and services removed (:443 left untouched)."
   exit 0
 fi
 
@@ -156,27 +159,34 @@ find_bin() {
   done
   command -v "$name" 2>/dev/null || true
 }
-AGY_BIN="$(find_bin agy "$RUN_HOME/.local/bin/agy" "$RUN_HOME/.gemini/bin/agy" "$RUN_HOME/.antigravity/bin/agy" /usr/local/bin/agy /usr/bin/agy /root/.local/bin/agy)"
-# agy_ide_bridge patches the agy binary in-place (O_RDWR) with its 20-byte CSRF header.
-# If agy lives in /usr/local/bin or /root/.local/bin (owned by root), copy it into $RUN_HOME/.local/bin
-# owned by $RUN_USER so antigem-bridge can patch and launch agy --hub without permission denied.
-if [[ -n "$AGY_BIN" && "$RUN_USER" != "root" ]]; then
-  REAL_AGY="$(readlink -f "$AGY_BIN" 2>/dev/null || echo "$AGY_BIN")"
-  CAN_WRITE=0
-  if command -v runuser >/dev/null 2>&1; then
-    runuser -u "$RUN_USER" -- test -r "$REAL_AGY" -a -w "$REAL_AGY" 2>/dev/null && CAN_WRITE=1 || true
-  else
-    su -s /bin/sh "$RUN_USER" -c "test -r '$REAL_AGY' -a -w '$REAL_AGY'" 2>/dev/null && CAN_WRITE=1 || true
-  fi
-  if [[ "$CAN_WRITE" -ne 1 && -f "$REAL_AGY" ]]; then
-    say "Copying agy to $RUN_HOME/.local/bin/agy (writable by $RUN_USER for bridge CSRF header patch)…"
-    install -d -m 755 -o "$RUN_USER" -g "$RUN_GID" "$RUN_HOME/.local/bin"
-    install -m 755 -o "$RUN_USER" -g "$RUN_GID" "$REAL_AGY" "$RUN_HOME/.local/bin/agy"
-    REAL_DIR="$(dirname "$REAL_AGY")"
-    if [[ -f "$REAL_DIR/agy.va39" ]]; then
-      install -m 755 -o "$RUN_USER" -g "$RUN_GID" "$REAL_DIR/agy.va39" "$RUN_HOME/.local/bin/agy.va39"
+# Stop antigem-bridge before touching binaries so dedicated ~/.antigem/agy is never busy (ETXTBSY).
+systemctl stop antigem-bridge 2>/dev/null || true
+
+AGY_SRC="$(find_bin agy "$RUN_HOME/.local/bin/agy" "$RUN_HOME/.gemini/bin/agy" "$RUN_HOME/.antigravity/bin/agy" /usr/local/bin/agy /usr/bin/agy /root/.local/bin/agy)"
+AGY_BIN=""
+# Stage a dedicated copy of agy in $BRIDGE_DIR/agy (~/.antigem/agy) owned by $RUN_USER.
+# agy_ide_bridge patches its --bin in-place (O_RDWR) with the 20-byte CSRF header; using a dedicated
+# copy avoids both "permission denied" (root-owned /usr/local/bin/agy) and "text file busy" (ETXTBSY
+# when another agy process such as `agy remote-control serve` is already running on the server).
+if [[ -n "$AGY_SRC" ]]; then
+  REAL_AGY="$(readlink -f "$AGY_SRC" 2>/dev/null || echo "$AGY_SRC")"
+  if [[ -f "$REAL_AGY" ]]; then
+    DEDICATED_AGY="$BRIDGE_DIR/agy"
+    if [[ "$REAL_AGY" != "$DEDICATED_AGY" ]]; then
+      say "Staging dedicated agy binary at $DEDICATED_AGY (avoids ETXTBSY / permission conflicts)…"
+      cp -f "$REAL_AGY" "$BRIDGE_DIR/.agy.tmp"
+      chown "$RUN_USER:$RUN_GID" "$BRIDGE_DIR/.agy.tmp"
+      chmod 755 "$BRIDGE_DIR/.agy.tmp"
+      mv -f "$BRIDGE_DIR/.agy.tmp" "$DEDICATED_AGY"
+      REAL_DIR="$(dirname "$REAL_AGY")"
+      if [[ -f "$REAL_DIR/agy.va39" ]]; then
+        cp -f "$REAL_DIR/agy.va39" "$BRIDGE_DIR/.agy.va39.tmp"
+        chown "$RUN_USER:$RUN_GID" "$BRIDGE_DIR/.agy.va39.tmp"
+        chmod 755 "$BRIDGE_DIR/.agy.va39.tmp"
+        mv -f "$BRIDGE_DIR/.agy.va39.tmp" "$BRIDGE_DIR/agy.va39"
+      fi
     fi
-    AGY_BIN="$RUN_HOME/.local/bin/agy"
+    AGY_BIN="$DEDICATED_AGY"
   fi
 fi
 CLAUDE_BIN="$(find_bin claude "$RUN_HOME/.local/bin/claude" /usr/local/bin/claude /usr/bin/claude)"
@@ -228,20 +238,46 @@ done
   fail "antigem-bridge did not answer on 127.0.0.1:${BRIDGE_PORT}/api/health."
 }
 
-# --- 6. Tailscale Serve (tailnet-only HTTPS for bridge, raw TCP for HTTP/2 h2c AGY Hub) --------
-say "Configuring Tailscale Serve (tailnet-only)…"
+# --- 6. Tailscale Serve (coexists cleanly with Hermes Pocket on :443!) --------------------------
+# AntiGem uses :9443 (HTTPS) for Bridge and :8443 (raw TCP) for HTTP/2 h2c AGY Hub, leaving :443 `/`
+# completely free for Hermes Pocket (127.0.0.1:9120) or other services on the same server.
+say "Configuring Tailscale Serve (Bridge on :${BRIDGE_HTTPS_PORT}, Hub on :${HUB_TCP_PORT}; :443 left free for Hermes)…"
+
+# Clean up any legacy AntiGem rule that previously hijacked :443 `/` (and restore Hermes :9120 if it is running).
+SERVE_JSON="$(tailscale serve status --json 2>/dev/null || echo '{}')"
+if [[ "$BRIDGE_HTTPS_PORT" != "443" ]] && python3 - "$SERVE_JSON" "$BRIDGE_PORT" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1] or "{}")
+bp = sys.argv[2]
+for _, w in (d.get("Web") or {}).items():
+    p = ((w.get("Handlers") or {}).get("/") or {}).get("Proxy", "")
+    if p in (f"http://127.0.0.1:{bp}", "http://127.0.0.1:1238", "http://127.0.0.1:1236"):
+        sys.exit(0)
+sys.exit(1)
+PY
+then
+  tailscale serve --https=443 --set-path / off 2>/dev/null || tailscale serve --https=443 off 2>/dev/null || true
+  if (exec 3<>"/dev/tcp/127.0.0.1/9120") 2>/dev/null; then
+    say "Restoring Hermes Gateway on :443 (http://127.0.0.1:9120)…"
+    tailscale serve --bg --https=443 "http://127.0.0.1:9120" 2>/dev/null || true
+  fi
+fi
+
 tailscale serve --bg --https="$BRIDGE_HTTPS_PORT" "http://127.0.0.1:${BRIDGE_PORT}"
-# Remove any previous HTTPS proxy on :8443 (HTTP/1.1 reverse proxy breaks native HTTP/2 h2c gRPC to agy --hub)
 tailscale serve --https="$HUB_TCP_PORT" off 2>/dev/null || true
 tailscale serve --bg --tcp="$HUB_TCP_PORT" "tcp://127.0.0.1:${HUB_PORT}"
 
-BRIDGE_URL="https://${DNS_NAME}"
+if [[ "$BRIDGE_HTTPS_PORT" == "443" ]]; then
+  BRIDGE_URL="https://${DNS_NAME}"
+else
+  BRIDGE_URL="https://${DNS_NAME}:${BRIDGE_HTTPS_PORT}"
+fi
 HUB_URL="http://${DNS_NAME}:${HUB_TCP_PORT}"
 
 HUB_STATE="missing (install agy on server or in Settings → Antigravity → Account & CLI)"
 if [[ -n "$AGY_BIN" ]]; then
   HUB_STATE="starting"
-  for _ in $(seq 1 15); do
+  for _ in $(seq 1 20); do
     if (exec 3<>"/dev/tcp/127.0.0.1/${HUB_PORT}") 2>/dev/null; then
       HUB_STATE="online (127.0.0.1:${HUB_PORT})"
       break
@@ -301,7 +337,8 @@ After=network.target tailscaled.service antigem-bridge.service
 
 [Service]
 ExecStart=$PY_BIN -I $PAIR_DIR/pair.py $PAIR_DIR/pair.sock $PAIR_DIR/meta.json $PAIR_DIR/owner $RUN_USER $PAIR_SECONDS
-ExecStopPost=-+$TAILSCALE_BIN serve --set-path $PAIR_PATH off
+ExecStopPost=-+$TAILSCALE_BIN serve --https=443 --set-path $PAIR_PATH off
+ExecStopPost=-+$TAILSCALE_BIN serve --https=$BRIDGE_HTTPS_PORT --set-path $PAIR_PATH off
 RuntimeMaxSec=$((PAIR_SECONDS + 60))
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -314,8 +351,9 @@ EOF
         [[ -S "$PAIR_DIR/pair.sock" ]] && break
         sleep 0.5
       done
-      if [[ -S "$PAIR_DIR/pair.sock" ]] && "$TAILSCALE_BIN" serve --bg --set-path "$PAIR_PATH" "unix:$PAIR_DIR/pair.sock" >/dev/null 2>&1; then
-        PAIR_OK=1
+      if [[ -S "$PAIR_DIR/pair.sock" ]]; then
+        "$TAILSCALE_BIN" serve --bg --https="$BRIDGE_HTTPS_PORT" --set-path "$PAIR_PATH" "unix:$PAIR_DIR/pair.sock" >/dev/null 2>&1 && PAIR_OK=1 || true
+        "$TAILSCALE_BIN" serve --bg --https=443 --set-path "$PAIR_PATH" "unix:$PAIR_DIR/pair.sock" >/dev/null 2>&1 && PAIR_OK=1 || true
       fi
     fi
   fi

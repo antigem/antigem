@@ -835,8 +835,8 @@ internal fun ServersSubScreen(
                         sshHost = target
                         if (!tunnel) {
                             if (dns.isNotBlank()) {
-                                // Matches tailscale serve endpoints (tailnet-only: HTTPS bridge on :443, TCP h2c hub on :8443)
-                                bridgeText = "https://$dns"
+                                // Matches tailscale serve endpoints (tailnet-only: HTTPS bridge on :9443, TCP h2c hub on :8443; :443 stays free for Hermes)
+                                bridgeText = "https://$dns:9443"
                                 hubText = "http://$dns:8443"
                             } else {
                                 val bPort = runCatching { java.net.URI(AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: "").port }.getOrNull()?.takeIf { it > 0 } ?: BuildConfig.BRIDGE_PORT
