@@ -126,7 +126,14 @@ private suspend fun probeHub(url: String, edge: Pair<String, String>? = null): P
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS)
         .build()
     try {
-        val req = Request.Builder().url(url).apply { edge?.let { header(it.first, it.second) } }.build()
+        val req = Request.Builder().url(url).apply {
+            if (url.startsWith("http://", ignoreCase = true) &&
+                ai.antigem.data.remote.tailscale.isTailnetHost(AuthPreferences.hostOf(url))
+            ) {
+                header("Host", "127.0.0.1")
+            }
+            edge?.let { header(it.first, it.second) }
+        }.build()
         val code = client.newCall(req).execute().use { it.code }
         when {
             code in 502..504 -> false to L.settings.serversSettings.theProxyAnsweredCodeItCannot(code)

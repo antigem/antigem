@@ -51,10 +51,14 @@ object AgyOkHttpClient {
                 val hubUrl = AuthPreferences.currentHubUrl
                 val token = resolveCsrfToken()
 
+                val reqUrl = chain.request().url
                 val requestBuilder = chain.request().newBuilder()
                     .header("User-Agent", "antiGem-Android-Native")
                     .header("X-Grpc-Web", "1")
                     .header(AuthPreferences.currentFramedHeader, token.ifBlank { "true" })
+                if (reqUrl.scheme == "http" && ai.antigem.data.remote.tailscale.isTailnetHost(reqUrl.host)) {
+                    requestBuilder.header("Host", "127.0.0.1")
+                }
                 // Connect to PC: VS Code runs the standard agy (not patched like this app's), which reads the usual header
                 if (AuthPreferences.pcOverride != null && token.isNotBlank()) requestBuilder.header("x-codeium-csrf-token", token)
                 AuthPreferences.edgeHeader()?.let { (n, v) -> requestBuilder.header(n, v) }

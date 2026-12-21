@@ -132,6 +132,7 @@ private suspend fun probeUrlOverTailnet(url: String, token: String? = null): Pai
     try {
         val req = Request.Builder().url(url).apply {
             if (!token.isNullOrBlank()) header(AuthPreferences.buildFramedHeader(token), "true")
+            else if (url.startsWith("http://", ignoreCase = true)) header("Host", "127.0.0.1")
         }.get().build()
         client.newCall(req).execute().use { resp ->
             when {

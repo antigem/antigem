@@ -196,7 +196,14 @@ internal class HubWebSocket(hubHttpUrl: String, private val client: OkHttpClient
         }
         val request = Request.Builder().url(url)
             .header("User-Agent", "antiGem-Android-Native")
-            .apply { AuthPreferences.edgeHeader()?.let { (n, v) -> header(n, v) } }
+            .apply {
+                if (url.startsWith("ws://", ignoreCase = true) &&
+                    ai.antigem.data.remote.tailscale.isTailnetHost(AuthPreferences.hostOf(url))
+                ) {
+                    header("Host", "127.0.0.1")
+                }
+                AuthPreferences.edgeHeader()?.let { (n, v) -> header(n, v) }
+            }
             .build()
         // spaced out after failed dials (the callers wait on [dial])
         timer.schedule({ conn.socket = client.newWebSocket(request, listener) }, delayMs, TimeUnit.MILLISECONDS)

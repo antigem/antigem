@@ -15,6 +15,7 @@
 local.properties
 *.jks
 *.keystore
+!app/debug.keystore
 release.jks
 
 # Go Daemon & Bridge Build Outputs
