@@ -4,11 +4,14 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,26 +20,93 @@ import (
 )
 
 const (
-	Prefix        = "x-ag"
-	Suffix        = "_9qx"
-	TokenLen      = 12
-	HeaderLen     = 20
-	DefaultHeader = "x-codeium-csrf-token"
-	charset       = "0123456789abcdefghijklmnopqrstuvwxyz"
+	Prefix            = "x-ag"
+	Suffix            = "_9qx"
+	TokenLen          = 12
+	BearerTokenBytes  = 32
+	BearerTokenHexLen = BearerTokenBytes * 2
+	HeaderLen         = 20
+	DefaultHeader     = "x-codeium-csrf-token"
+	charset           = "0123456789abcdefghijklmnopqrstuvwxyz"
 )
 
-// GenerateToken generates a cryptographically secure 12-character alphanumeric token.
+// GenerateToken generates a cryptographically secure 12-character alphanumeric token
+// used solely for patching the fixed-length CSRF header inside the external agy binary.
 func GenerateToken() string {
 	b := make([]byte, TokenLen)
 	for i := 0; i < TokenLen; i++ {
 		num, err := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
 		if err != nil {
-			b[i] = charset[(time.Now().UnixNano()+int64(i))%int64(len(charset))]
-		} else {
-			b[i] = charset[num.Int64()]
+			panic(fmt.Errorf("crypto/rand unavailable: %w", err))
 		}
+		b[i] = charset[num.Int64()]
 	}
 	return string(b)
+}
+
+// GenerateBearerToken generates a cryptographically secure 32-byte random token encoded as 64 hex chars.
+func GenerateBearerToken() (string, error) {
+	raw := make([]byte, BearerTokenBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("failed to generate bearer token: %w", err)
+	}
+	return hex.EncodeToString(raw), nil
+}
+
+// getBearerTokenFilePath returns ~/.antigem_bridge/bearer_token.txt
+func getBearerTokenFilePath() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		home = "/data/data/com.termux/files/home"
+	}
+	return filepath.Join(home, ".antigem_bridge", "bearer_token.txt")
+}
+
+// ResolveBearerToken determines the active 32-byte Bearer token from CLI/env, file, or fresh generation.
+func ResolveBearerToken(cliToken string) (string, error) {
+	cliToken = strings.TrimSpace(cliToken)
+	tokenFile := getBearerTokenFilePath()
+	_ = os.MkdirAll(filepath.Dir(tokenFile), 0700)
+	_ = os.Chmod(filepath.Dir(tokenFile), 0700)
+
+	if len(cliToken) >= BearerTokenHexLen {
+		writeTokenFile(tokenFile, cliToken)
+		return cliToken, nil
+	}
+	if data, err := os.ReadFile(tokenFile); err == nil {
+		saved := strings.TrimSpace(string(data))
+		if len(saved) >= BearerTokenHexLen {
+			return saved, nil
+		}
+	}
+	newToken, err := GenerateBearerToken()
+	if err != nil {
+		return "", err
+	}
+	writeTokenFile(tokenFile, newToken)
+	return newToken, nil
+}
+
+// CheckAllowedOrigin permits empty Origin (native/CLI clients), loopback origins,
+// and origins explicitly listed in ANTIGEM_ALLOWED_ORIGINS (comma-separated).
+func CheckAllowedOrigin(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	if raw := os.Getenv("ANTIGEM_ALLOWED_ORIGINS"); raw != "" {
+		for _, allowed := range strings.Split(raw, ",") {
+			if strings.EqualFold(strings.TrimSpace(allowed), origin) {
+				return true
+			}
+		}
+	}
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 // BuildFramedHeader constructs the 20-byte HTTP header name from a 12-byte token.
@@ -350,31 +420,51 @@ func UnpatchAgyHeader(binaryPath string) (string, time.Duration, error) {
 	return DefaultHeader, time.Since(t0), nil
 }
 
-// AuthMiddleware enforces the 20-byte framed token header on API endpoints.
+// AuthMiddleware accepts Authorization: Bearer <token> (constant-time) or, for a 12-char token,
+// the framed secret header the app and the patched agy binary already send. Fails closed when empty.
 func AuthMiddleware(token string, next http.Handler) http.Handler {
-	expectedHeaderName := http.CanonicalHeaderKey(BuildFramedHeader(token))
-	rawHeaderName := BuildFramedHeader(token)
+	return authMiddleware(token, token, next)
+}
+
+// AuthMiddlewareDual accepts the 32-byte Bearer token or the framed secret header built from
+// framedToken, so existing app/binary clients keep working while new clients use Bearer.
+func AuthMiddlewareDual(bearerToken, framedToken string, next http.Handler) http.Handler {
+	return authMiddleware(bearerToken, framedToken, next)
+}
+
+func authMiddleware(bearerToken, framedToken string, next http.Handler) http.Handler {
+	expectedToken := []byte(strings.TrimSpace(bearerToken))
+	framedHeader := ""
+	if len(strings.TrimSpace(framedToken)) == TokenLen {
+		framedHeader = BuildFramedHeader(strings.TrimSpace(framedToken))
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Allow health/ping endpoints without auth: exact paths only, and never a WebSocket upgrade (a WebSocket on an
-		// exempt path would skip the token)
+		// Allow health/ping endpoints without auth: exact paths only, and never a WebSocket upgrade.
 		path := r.URL.Path
 		if (path == "/api/health" || path == "/health" || path == "/ping") && r.Header.Get("Upgrade") == "" {
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		// 1. Check framed header presence (canonical or raw)
-		if r.Header.Get(expectedHeaderName) != "" || r.Header.Get(rawHeaderName) != "" {
-			next.ServeHTTP(w, r)
-			return
+		// Framed secret header (existing clients): the header name itself is the secret.
+		if framedHeader != "" {
+			for k, v := range r.Header {
+				if strings.EqualFold(k, framedHeader) && len(v) > 0 && v[0] != "" {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
 		}
-
-		// 2. Case-insensitive header loop fallback
-		for k, v := range r.Header {
-			if strings.EqualFold(k, rawHeaderName) && len(v) > 0 && v[0] != "" {
-				next.ServeHTTP(w, r)
-				return
+		// Fail closed if the server has no configured token.
+		if len(expectedToken) > 0 {
+			authz := strings.TrimSpace(r.Header.Get("Authorization"))
+			if strings.HasPrefix(authz, "Bearer ") || strings.HasPrefix(authz, "bearer ") {
+				presented := []byte(strings.TrimSpace(authz[7:]))
+				if subtle.ConstantTimeCompare(presented, expectedToken) == 1 {
+					next.ServeHTTP(w, r)
+					return
+				}
 			}
 		}
 
@@ -385,14 +475,14 @@ func AuthMiddleware(token string, next http.Handler) http.Handler {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Retry-After", "300")
 			w.WriteHeader(http.StatusTooManyRequests)
-			w.Write([]byte(`{"error":"too_many_attempts","message":"Too many unauthorized requests. Try again later."}`))
+			_, _ = w.Write([]byte(`{"error":"too_many_attempts","message":"Too many unauthorized requests. Try again later."}`))
 			return
 		}
 		authFailures.fail(ip)
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write([]byte(`{"error":"unauthorized","message":"Missing or invalid AntiGem security token header"}`))
+		_, _ = w.Write([]byte(`{"error":"unauthorized","message":"Missing or invalid Bearer token"}`))
 	})
 }
 

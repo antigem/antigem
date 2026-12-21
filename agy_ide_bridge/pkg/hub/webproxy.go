@@ -571,8 +571,7 @@ func hideCsrf(resp *http.Response, header, csrf string) error {
 var webUpgrader = websocket.Upgrader{
 	ReadBufferSize:  32 << 10,
 	WriteBufferSize: 32 << 10,
-	// the Origin was checked in serveProxy
-	CheckOrigin: func(*http.Request) bool { return true },
+	CheckOrigin: security.CheckAllowedOrigin,
 }
 
 // serveSocket relays a WebSocket (the web UI's /connect-websocket, voice) to the hub. Frames from the browser that

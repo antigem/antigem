@@ -106,10 +106,11 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.jks")
-            storePassword = "123456"
-            keyAlias = "antigem"
-            keyPassword = "123456"
+            val ksPath = System.getenv("ANTIGEM_KEYSTORE_PATH") ?: (findProperty("ANTIGEM_KEYSTORE_PATH") as String?) ?: "release.jks"
+            storeFile = file(ksPath)
+            storePassword = System.getenv("ANTIGEM_KEYSTORE_PASSWORD") ?: (findProperty("ANTIGEM_KEYSTORE_PASSWORD") as String?)
+            keyAlias = System.getenv("ANTIGEM_KEY_ALIAS") ?: (findProperty("ANTIGEM_KEY_ALIAS") as String?)
+            keyPassword = System.getenv("ANTIGEM_KEY_PASSWORD") ?: (findProperty("ANTIGEM_KEY_PASSWORD") as String?)
         }
     }
 

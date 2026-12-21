@@ -16,7 +16,9 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Embedded Local Bridge Server providing JSON-RPC 2.0 MCP and REST APIs
@@ -55,19 +57,25 @@ class AndroidLocalBridgeServer private constructor() {
         fun isDeveloperMcpName(name: String) = name == DEVELOPER_MCP_NAME || name == LEGACY_DEVELOPER_MCP_NAME
         private const val TAG = "AndroidBridgeServer"
         private const val MAX_HEADER_BYTES = 64 * 1024
-        /** Uploads arrive as base64 in JSON: allow large bodies, but not unbounded ones. */
-        private const val MAX_BODY_BYTES = 512L * 1024 * 1024
+        /** Uploads arrive as base64 in JSON: keep bounded to avoid OOM on mobile devices. */
+        private const val MAX_BODY_BYTES = 128L * 1024 * 1024
         /** Differs from the old com.termux build's port so both apps can run together. */
         val DEFAULT_PORT = ai.antigem.BuildConfig.BROWSER_MCP_PORT
         val EXTENSION_HOST_PORT = DEFAULT_PORT + 100
         val instance: AndroidLocalBridgeServer by lazy { AndroidLocalBridgeServer() }
     }
 
-    private var serverSocket: ServerSocket? = null
-    private var isRunning = false
+    @Volatile private var serverSocket: ServerSocket? = null
+    @Volatile private var isRunning = false
     private val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    // one thread per open request: Flow calls wait up to ~50 s each, so a fixed pool would make parallel calls queue
-    private val clientThreadPool = Executors.newCachedThreadPool()
+    private val clientThreadPool = ThreadPoolExecutor(
+        4,
+        32,
+        60L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(64),
+        ThreadPoolExecutor.AbortPolicy()
+    )
     /** Times of the wrong-key requests in the last minute (see the key check in handleClient). */
     private val authFailures = ArrayDeque<Long>()
     private val AUTH_FAILURES_PER_MINUTE = 20
@@ -100,7 +108,8 @@ class AndroidLocalBridgeServer private constructor() {
                         currentPort++
                     }
                 }
-                serverSocket = socket ?: ServerSocket(0, 50, bindAddr).also { boundPort = it.localPort }
+                val activeSocket = socket ?: ServerSocket(0, 50, bindAddr).also { boundPort = it.localPort }
+                serverSocket = activeSocket
                 ai.antigem.data.security.LocalPorts.add(boundPort)
                 isRunning = true
                 Log.i(TAG, "Bridge MCP / REST Server running on http://127.0.0.1:$boundPort")
@@ -109,10 +118,12 @@ class AndroidLocalBridgeServer private constructor() {
                 // rish reads the port from a file: rewrite it when it isn't the default one
                 appContext?.let { ctx -> runCatching { ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(ctx) } }
 
-                while (isRunning && !serverSocket!!.isClosed) {
-                    val client = serverSocket!!.accept()
-                    clientThreadPool.execute {
-                        handleClient(client)
+                while (isRunning && !activeSocket.isClosed) {
+                    val client = activeSocket.accept()
+                    try {
+                        clientThreadPool.execute { handleClient(client) }
+                    } catch (_: java.util.concurrent.RejectedExecutionException) {
+                        runCatching { client.close() }
                     }
                 }
             } catch (e: Exception) {
@@ -177,7 +188,7 @@ class AndroidLocalBridgeServer private constructor() {
             headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true -> readChunked(input)
             else -> {
                 val length = headers["content-length"]?.toLongOrNull() ?: 0L
-                if (length > MAX_BODY_BYTES) throw java.io.IOException("request body too large ($length bytes)")
+                if (length < 0L || length > MAX_BODY_BYTES) throw java.io.IOException("invalid request body length ($length bytes)")
                 readExactly(input, length.toInt())
             }
         }
@@ -211,6 +222,7 @@ class AndroidLocalBridgeServer private constructor() {
         while (true) {
             val size = readAsciiLine(input).substringBefore(';').trim().toLongOrNull(16)
                 ?: throw java.io.IOException("invalid chunk size")
+            if (size < 0L) throw java.io.IOException("negative chunk size")
             if (size == 0L) {
                 // optional trailer headers up to the blank line
                 while (readAsciiLine(input).isNotEmpty()) Unit
@@ -1115,7 +1127,7 @@ class AndroidLocalBridgeServer private constructor() {
                         }
                         sendResponse(out, 200, "application/json", json.toString())
                     } else {
-                        sendResponse(out, 500, "application/json", "{\"error\": \"${res.exceptionOrNull()?.message}\"}")
+                        sendResponse(out, 500, "application/json", JSONObject().put("error", res.exceptionOrNull()?.message ?: "Unknown error").toString())
                     }
                 } else {
                     val res = tBridge.getLastExecution(sessionId, lines)
@@ -1126,7 +1138,7 @@ class AndroidLocalBridgeServer private constructor() {
                         }
                         sendResponse(out, 200, "application/json", json.toString())
                     } else {
-                        sendResponse(out, 500, "application/json", "{\"error\": \"${res.exceptionOrNull()?.message}\"}")
+                        sendResponse(out, 500, "application/json", JSONObject().put("error", res.exceptionOrNull()?.message ?: "Unknown error").toString())
                     }
                 }
             }
@@ -1134,10 +1146,11 @@ class AndroidLocalBridgeServer private constructor() {
                 val workingDir = bodyJson.optString("working_dir").ifBlank { null }
                 val forceShell = bodyJson.optString("force_shell").ifBlank { null }
                 val res = tBridge.createSession(workingDir, forceShell)
-                if (res.isSuccess) {
-                    sendResponse(out, 200, "application/json", res.getOrNull()!!.toJsonObject().toString())
+                val created = res.getOrNull()
+                if (res.isSuccess && created != null) {
+                    sendResponse(out, 200, "application/json", created.toJsonObject().toString())
                 } else {
-                    sendResponse(out, 500, "application/json", "{\"error\": \"${res.exceptionOrNull()?.message}\"}")
+                    sendResponse(out, 500, "application/json", JSONObject().put("error", res.exceptionOrNull()?.message ?: "Failed to create session").toString())
                 }
             }
             else -> {

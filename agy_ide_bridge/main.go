@@ -465,6 +465,10 @@ func run(options devicelink.Options, args []string) int {
 
 	secToken := security.ResolveToken(cliToken)
 	framedHeader := security.BuildFramedHeader(secToken)
+	bearerToken, bearerErr := security.ResolveBearerToken(os.Getenv("ANTIGEM_BEARER_TOKEN"))
+	if bearerErr != nil {
+		log.Fatalf("Failed to initialize Bearer auth token: %v", bearerErr)
+	}
 
 	resolvedAgyBin, err := hub.ResolveAgyBinaryInteractive(customAgyBin, forceStart || skipHub)
 	if customAgyBin != "" && err != nil {
@@ -814,15 +818,22 @@ func run(options devicelink.Options, args []string) int {
 	})
 
 	corsHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-		// "*" lets any request header through without ever naming the secret one
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, *")
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
+		if origin != "" {
+			if !security.CheckAllowedOrigin(r) {
+				http.Error(w, "Origin not allowed", http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, *") // "*" never names the secret header; origin is already restricted above
+		}
 		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		security.AuthMiddleware(secToken, mux).ServeHTTP(w, r)
+		security.AuthMiddlewareDual(bearerToken, secToken, mux).ServeHTTP(w, r)
 	})
 
 	// Global Panic Recovery & Error Logging Middleware:
@@ -845,7 +856,7 @@ func run(options devicelink.Options, args []string) int {
 		// JSON and other non-upload bodies: never more than 256 MB in memory (uploads stream to disk and keep no cap)
 		if r.Body != nil && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&
 			!strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
-			r.Body = http.MaxBytesReader(w, r.Body, 256<<20)
+			r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
 		}
 		// raw uploads (Files screen) can be gigabytes: never read them into memory for logging
 		if r.Body != nil && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&
