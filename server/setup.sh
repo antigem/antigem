@@ -24,7 +24,7 @@ fail() { printf '\n\033[1;31mStopped:\033[0m %s\n' "$*" >&2; exit 1; }
 BRIDGE_PORT=1238
 HUB_PORT=1239
 BRIDGE_HTTPS_PORT=443
-HUB_HTTPS_PORT=8443
+HUB_TCP_PORT=8443
 SSH_PORT=""
 RUN_USER=""
 NEW_TOKEN=0
@@ -50,7 +50,8 @@ if [[ "$OFF_MODE" -eq 1 ]]; then
   systemctl disable --now antigem-bridge 2>/dev/null || true
   tailscale serve --set-path /antigem-tailscale-pair off 2>/dev/null || true
   tailscale serve --https="$BRIDGE_HTTPS_PORT" off 2>/dev/null || true
-  tailscale serve --https="$HUB_HTTPS_PORT" off 2>/dev/null || true
+  tailscale serve --https="$HUB_TCP_PORT" off 2>/dev/null || true
+  tailscale serve --tcp="$HUB_TCP_PORT" off 2>/dev/null || true
   echo "AntiGem Tailscale Serve rules and services removed."
   exit 0
 fi
@@ -155,7 +156,29 @@ find_bin() {
   done
   command -v "$name" 2>/dev/null || true
 }
-AGY_BIN="$(find_bin agy "$RUN_HOME/.local/bin/agy" "$RUN_HOME/.gemini/bin/agy" "$RUN_HOME/.antigravity/bin/agy" /usr/local/bin/agy /usr/bin/agy)"
+AGY_BIN="$(find_bin agy "$RUN_HOME/.local/bin/agy" "$RUN_HOME/.gemini/bin/agy" "$RUN_HOME/.antigravity/bin/agy" /usr/local/bin/agy /usr/bin/agy /root/.local/bin/agy)"
+# agy_ide_bridge patches the agy binary in-place (O_RDWR) with its 20-byte CSRF header.
+# If agy lives in /usr/local/bin or /root/.local/bin (owned by root), copy it into $RUN_HOME/.local/bin
+# owned by $RUN_USER so antigem-bridge can patch and launch agy --hub without permission denied.
+if [[ -n "$AGY_BIN" && "$RUN_USER" != "root" ]]; then
+  REAL_AGY="$(readlink -f "$AGY_BIN" 2>/dev/null || echo "$AGY_BIN")"
+  CAN_WRITE=0
+  if command -v runuser >/dev/null 2>&1; then
+    runuser -u "$RUN_USER" -- test -r "$REAL_AGY" -a -w "$REAL_AGY" 2>/dev/null && CAN_WRITE=1 || true
+  else
+    su -s /bin/sh "$RUN_USER" -c "test -r '$REAL_AGY' -a -w '$REAL_AGY'" 2>/dev/null && CAN_WRITE=1 || true
+  fi
+  if [[ "$CAN_WRITE" -ne 1 && -f "$REAL_AGY" ]]; then
+    say "Copying agy to $RUN_HOME/.local/bin/agy (writable by $RUN_USER for bridge CSRF header patch)…"
+    install -d -m 755 -o "$RUN_USER" -g "$RUN_GID" "$RUN_HOME/.local/bin"
+    install -m 755 -o "$RUN_USER" -g "$RUN_GID" "$REAL_AGY" "$RUN_HOME/.local/bin/agy"
+    REAL_DIR="$(dirname "$REAL_AGY")"
+    if [[ -f "$REAL_DIR/agy.va39" ]]; then
+      install -m 755 -o "$RUN_USER" -g "$RUN_GID" "$REAL_DIR/agy.va39" "$RUN_HOME/.local/bin/agy.va39"
+    fi
+    AGY_BIN="$RUN_HOME/.local/bin/agy"
+  fi
+fi
 CLAUDE_BIN="$(find_bin claude "$RUN_HOME/.local/bin/claude" /usr/local/bin/claude /usr/bin/claude)"
 OPENCODE_BIN="$(find_bin opencode "$RUN_HOME/.opencode/bin/opencode" "$RUN_HOME/.local/bin/opencode" /usr/local/bin/opencode)"
 CODEX_BIN="$(find_bin codex "$RUN_HOME/.local/bin/codex" /usr/local/bin/codex /usr/bin/codex)"
@@ -205,13 +228,27 @@ done
   fail "antigem-bridge did not answer on 127.0.0.1:${BRIDGE_PORT}/api/health."
 }
 
-# --- 6. Tailscale Serve (tailnet-only HTTPS) ----------------------------------------------------
-say "Configuring Tailscale Serve (tailnet-only HTTPS)…"
+# --- 6. Tailscale Serve (tailnet-only HTTPS for bridge, raw TCP for HTTP/2 h2c AGY Hub) --------
+say "Configuring Tailscale Serve (tailnet-only)…"
 tailscale serve --bg --https="$BRIDGE_HTTPS_PORT" "http://127.0.0.1:${BRIDGE_PORT}"
-tailscale serve --bg --https="$HUB_HTTPS_PORT" "http://127.0.0.1:${HUB_PORT}"
+# Remove any previous HTTPS proxy on :8443 (HTTP/1.1 reverse proxy breaks native HTTP/2 h2c gRPC to agy --hub)
+tailscale serve --https="$HUB_TCP_PORT" off 2>/dev/null || true
+tailscale serve --bg --tcp="$HUB_TCP_PORT" "tcp://127.0.0.1:${HUB_PORT}"
 
 BRIDGE_URL="https://${DNS_NAME}"
-HUB_URL="https://${DNS_NAME}:${HUB_HTTPS_PORT}"
+HUB_URL="http://${DNS_NAME}:${HUB_TCP_PORT}"
+
+HUB_STATE="missing (install agy on server or in Settings → Antigravity → Account & CLI)"
+if [[ -n "$AGY_BIN" ]]; then
+  HUB_STATE="starting"
+  for _ in $(seq 1 15); do
+    if (exec 3<>"/dev/tcp/127.0.0.1/${HUB_PORT}") 2>/dev/null; then
+      HUB_STATE="online (127.0.0.1:${HUB_PORT})"
+      break
+    fi
+    sleep 1
+  done
+fi
 
 # --- 7. One-shot 15-minute pairing door ---------------------------------------------------------
 PAIR_OK=0
@@ -300,6 +337,7 @@ echo "  IDE Bridge: $BRIDGE_URL"
 echo "  AGY Hub:    $HUB_URL"
 echo "  SSH Host:   $DNS_NAME (port $SSH_PORT, user $RUN_USER)"
 echo "  Token:      $TOKEN"
+echo "  AGY Hub:    $HUB_STATE"
 echo "  agy:        ${AGY_BIN:-MISSING}"
 echo "  claude:     ${CLAUDE_BIN:-MISSING}"
 echo "  opencode:   ${OPENCODE_BIN:-MISSING}"

@@ -20,6 +20,7 @@ while [[ $# -gt 0 ]]; do
     --off)
       sudo tailscale serve --https="$BRIDGE_HTTPS_PORT" off || true
       sudo tailscale serve --https="$HUB_HTTPS_PORT" off || true
+      sudo tailscale serve --tcp="$HUB_HTTPS_PORT" off || true
       echo "Tailscale Serve rules removed."
       exit 0
       ;;
@@ -44,7 +45,8 @@ if tailscale funnel status 2>/dev/null | grep -qi "funnel on"; then
 fi
 
 sudo tailscale serve --bg --https="$BRIDGE_HTTPS_PORT" "http://127.0.0.1:${BRIDGE_PORT}"
-sudo tailscale serve --bg --https="$HUB_HTTPS_PORT" "http://127.0.0.1:${HUB_PORT}"
+sudo tailscale serve --https="$HUB_HTTPS_PORT" off 2>/dev/null || true
+sudo tailscale serve --bg --tcp="$HUB_HTTPS_PORT" "tcp://127.0.0.1:${HUB_PORT}"
 
 echo ""
 echo "=== Tailscale Serve configured (tailnet-only) ==="
@@ -56,7 +58,7 @@ if [[ "$BRIDGE_HTTPS_PORT" == "443" ]]; then
 else
   echo "  IDE Bridge: https://${DNS}:${BRIDGE_HTTPS_PORT}"
 fi
-echo "  AGY Hub:    https://${DNS}:${HUB_HTTPS_PORT}"
+echo "  AGY Hub:    http://${DNS}:${HUB_HTTPS_PORT}"
 echo "  SSH Host:   ${DNS}"
 echo "  SSH User:   $(id -un)"
 echo ""

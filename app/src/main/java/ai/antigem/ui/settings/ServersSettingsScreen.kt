@@ -835,9 +835,9 @@ internal fun ServersSubScreen(
                         sshHost = target
                         if (!tunnel) {
                             if (dns.isNotBlank()) {
-                                // Matches tailscale serve HTTPS endpoints (tailnet-only, keeps bridge & agy hub on 127.0.0.1)
+                                // Matches tailscale serve endpoints (tailnet-only: HTTPS bridge on :443, TCP h2c hub on :8443)
                                 bridgeText = "https://$dns"
-                                hubText = "https://$dns:8443"
+                                hubText = "http://$dns:8443"
                             } else {
                                 val bPort = runCatching { java.net.URI(AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: "").port }.getOrNull()?.takeIf { it > 0 } ?: BuildConfig.BRIDGE_PORT
                                 val hPort = runCatching { java.net.URI(AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: "").port }.getOrNull()?.takeIf { it > 0 } ?: BuildConfig.HUB_PORT
@@ -1344,7 +1344,9 @@ internal fun ServersSubScreen(
         }
 
         clearTextAsk?.let { (askHub, askBridge, host) ->
-            val tailscale = Regex("^100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.").containsMatchIn(host)
+            val tailscale = builtInTailscale ||
+                host.endsWith(".ts.net", ignoreCase = true) ||
+                Regex("^100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.").containsMatchIn(host)
             var typed by remember(host) { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { clearTextAsk = null },

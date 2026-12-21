@@ -232,7 +232,12 @@ object TailscaleServerManager {
                     http.newCall(req).execute().use { it.code == 200 }
                 }.getOrDefault(false)
                 if (ok) {
-                    val updated = saved.copy(lastUsedAt = System.currentTimeMillis())
+                    val fixedHub = if (saved.hubUrl.startsWith("https://", ignoreCase = true)) {
+                        "http://" + saved.hubUrl.substring(8)
+                    } else {
+                        saved.hubUrl
+                    }
+                    val updated = saved.copy(hubUrl = fixedHub, lastUsedAt = System.currentTimeMillis())
                     saveServer(updated)
                     return@withContext TailscalePairResult.Paired(updated)
                 }
@@ -268,7 +273,7 @@ object TailscaleServerManager {
                                     throw IOException("Server did not return a bridge token.")
                                 }
                                 val bridgeUrl = json.optString("bridgeUrl").ifBlank { "https://$dns" }
-                                val hubUrl = json.optString("hubUrl").ifBlank { "https://$dns:8443" }
+                                val hubUrl = json.optString("hubUrl").ifBlank { "http://$dns:8443" }
                                 val chosenKey = chooseHostKey(json.optJSONArray("hostKeys"))
                                 if (chosenKey != null) {
                                     SshSessionFactory.pinHostKey(sshHost, sshPort, chosenKey.second)

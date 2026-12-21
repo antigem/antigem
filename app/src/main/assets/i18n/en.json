@@ -8107,7 +8107,7 @@
     "settings.serversSettings.tailscaleRefresh": "Refresh",
     "settings.serversSettings.tailscaleLogs": "Tailscale logs",
     "settings.serversSettings.tailscaleDevices": "Devices in your tailnet",
-    "settings.serversSettings.tailscaleTapDeviceHint": "Tap a server to fill SSH and its Tailscale Serve HTTPS addresses (bridge on :443, hub on :8443).",
+    "settings.serversSettings.tailscaleTapDeviceHint": "Tap a server to fill SSH and its Tailscale Serve addresses (HTTPS bridge on :443, TCP hub on :8443).",
     "settings.serversSettings.tailscaleNoDevices": "No other devices found yet in this tailnet.",
     "settings.serversSettings.tailscaleNeedsApproval": "Approve this device in the Tailscale admin console (Machines).",
     "settings.serversSettings.tailscaleUnavailable": "Built-in Tailscale is unavailable in this build or on this CPU architecture.",
