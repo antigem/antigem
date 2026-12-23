@@ -2186,6 +2186,13 @@ object LocalEnvironmentManager {
         val runtimeFiles = termuxFilesDir(context).path
         val pathExports = termuxPathExports(runtimeFiles)
 
+        // Use the mirror picked in first setup before any pkg command runs.
+        runCatching {
+            TermuxMirrorManager.applySelected(context, prefixDir)?.let { mirror ->
+                log("Termux package mirror: ${mirror.name} (${mirror.main})")
+            }
+        }.onFailure { Log.w(TAG, "Could not apply the Termux mirror: ${it.message}") }
+
         // Preserve the legacy Bash defaults for archive restores. Fresh installs keep upstream Bash.
         val bashrc = File(homeDir, ".bashrc")
         if (restoring && !bashrc.exists()) {

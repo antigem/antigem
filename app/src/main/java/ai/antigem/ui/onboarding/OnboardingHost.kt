@@ -51,17 +51,25 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
 
 /**
- * The setup's pages in order. [number]: its place in "Step x of 5" (0: not counted). The server / PC page is part of
+ * The setup's pages in order. [number]: its place in "Step x of 6" (0: not counted). The server / PC page is part of
  * the Linux step (it is the other answer to "where do the agents run").
  */
-enum class SetupStep(val number: Int) { WELCOME(0), PERMISSIONS(1), LINUX(2), SERVER(2), AGENTS(3), LOOK(4), SAFETY(5), DONE(0) }
+enum class SetupStep(val number: Int) { WELCOME(0), PERMISSIONS(1), LINUX(2), SERVER(2), MIRROR(3), AGENTS(4), LOOK(5), SAFETY(6), DONE(0) }
 
-private const val TOTAL_STEPS = 5
+private const val TOTAL_STEPS = 6
+
+/** The Termux mirror page is only part of the setup when the local Termux environment was installed. */
+private fun includesMirrorStep(linux: FirstSetup.Linux?): Boolean =
+    linux == FirstSetup.Linux.INSTALLED
+
+private fun SetupStep.displayNumber(includeMirror: Boolean): Int =
+    if (number == 0) 0 else if (!includeMirror && ordinal > SetupStep.MIRROR.ordinal) number - 1 else number
 
 /**
  * The first-launch setup, one full screen with one page at a time (never dialogs on top of each other):
- * Welcome (with the language button) → 1 Permissions → 2 Linux environment (or a server / PC) → 3 Agents →
- * 4 Make it yours (theme, Gemmy, Terminal icon) → 5 Stay safe (the security check) → You're all set.
+ * Welcome (with the language button) → 1 Permissions → 2 Linux environment (or a server / PC) →
+ * 3 Termux mirror (only after installing the local environment) → 4 Agents → 5 Make it yours (theme, Gemmy, Terminal
+ * icon) → 6 Stay safe (the security check) → You're all set.
  *
  * Pages slide in the direction of travel (back slides the other way); the bar on top fills as steps are done. Back
  * goes to the page before, except while installing (nothing can leave an install halfway) and in the security quiz.
@@ -115,7 +123,12 @@ fun OnboardingHost(
         SetupStep.PERMISSIONS -> SetupStep.WELCOME
         SetupStep.LINUX -> SetupStep.PERMISSIONS
         SetupStep.SERVER -> SetupStep.LINUX
-        SetupStep.AGENTS -> if (linux == FirstSetup.Linux.SERVER || linux == FirstSetup.Linux.PC) SetupStep.SERVER else SetupStep.LINUX
+        SetupStep.MIRROR -> SetupStep.LINUX
+        SetupStep.AGENTS -> when (linux) {
+            FirstSetup.Linux.SERVER, FirstSetup.Linux.PC -> SetupStep.SERVER
+            FirstSetup.Linux.INSTALLED -> SetupStep.MIRROR
+            else -> SetupStep.LINUX
+        }
         SetupStep.LOOK -> SetupStep.AGENTS
         SetupStep.SAFETY -> SetupStep.LOOK
         SetupStep.DONE -> SetupStep.SAFETY
@@ -145,6 +158,9 @@ fun OnboardingHost(
         }
     }
 
+    val includeMirror = includesMirrorStep(linux)
+    val totalSteps = if (includeMirror) TOTAL_STEPS else TOTAL_STEPS - 1
+
     EtaSurface(LocalChatScheme.current) {
         // Keep the completed welcome scene available through the sheet's exit, without
         // recording the scrim, the language sheet or its controls into their own source.
@@ -167,7 +183,7 @@ fun OnboardingHost(
                     enter = fadeIn(tween(300)) + expandVertically(tween(300, easing = EnterEasing)),
                     exit = fadeOut(tween(200)) + shrinkVertically(tween(260, easing = ExitEasing))
                 ) {
-                    SetupStepBar(step = if (step == SetupStep.DONE) TOTAL_STEPS else step.number, total = TOTAL_STEPS, onBack = back)
+                    SetupStepBar(step = if (step == SetupStep.DONE) totalSteps else step.displayNumber(includeMirror), total = totalSteps, onBack = back)
                 }
                 val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                 AnimatedContent(
@@ -182,7 +198,8 @@ fun OnboardingHost(
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) { shown ->
                     // TalkBack says which page this is when it slides in
-                    val pane = if (shown.number > 0) L.onboarding.host.stepOfTotal(shown.number, TOTAL_STEPS) + " · " + titleOf(shown) else titleOf(shown)
+                    val shownNumber = shown.displayNumber(includeMirror)
+                    val pane = if (shownNumber > 0) L.onboarding.host.stepOfTotal(shownNumber, totalSteps) + " · " + titleOf(shown) else titleOf(shown)
                     Box(Modifier.fillMaxSize().semantics { paneTitle = pane }) {
                         when (shown) {
                             SetupStep.WELCOME -> WelcomeStep(
@@ -202,7 +219,10 @@ fun OnboardingHost(
                             SetupStep.LINUX -> LinuxSetupStep(
                                 authPreferences = prefs,
                                 standalone = false,
-                                onDone = { setLinux(it); go(SetupStep.AGENTS) },
+                                onDone = { result ->
+                                    setLinux(result)
+                                    go(if (result == FirstSetup.Linux.INSTALLED) SetupStep.MIRROR else SetupStep.AGENTS)
+                                },
                                 onServerOrPc = { go(SetupStep.SERVER) },
                                 onSkip = { setLinux(FirstSetup.Linux.SKIPPED); go(SetupStep.AGENTS) },
                                 onInstallingChange = { installing = it }
@@ -212,6 +232,11 @@ fun OnboardingHost(
                                 unsupported = unsupported,
                                 onChoose = { setLinux(it); go(SetupStep.AGENTS) },
                                 onSkip = { setLinux(FirstSetup.Linux.SKIPPED); go(SetupStep.AGENTS) }
+                            )
+
+                            SetupStep.MIRROR -> MirrorStep(
+                                onApplied = { go(SetupStep.AGENTS) },
+                                onSkip = { go(SetupStep.AGENTS) }
                             )
 
                             SetupStep.AGENTS -> AgentsStep(
@@ -277,6 +302,7 @@ fun OnboardingHost(
 
 private fun titleOf(step: SetupStep): String = when (step) {
     SetupStep.PERMISSIONS -> L.common.permissions
+    SetupStep.MIRROR -> L.onboarding.mirror.title
     SetupStep.LINUX -> L.onboarding.host.titleLinux
     SetupStep.SERVER -> L.onboarding.host.titleServer
     SetupStep.AGENTS -> L.onboarding.host.titleAgents
@@ -295,6 +321,7 @@ private fun resumeStep(context: android.content.Context): SetupStep {
     return when {
         saved.ordinal > SetupStep.PERMISSIONS.ordinal && !PermissionUtils.hasNotificationPermission(context) -> SetupStep.PERMISSIONS
         saved.ordinal > SetupStep.SERVER.ordinal && FirstSetup.linux == null -> SetupStep.LINUX
+        saved == SetupStep.MIRROR && FirstSetup.linux != FirstSetup.Linux.INSTALLED -> SetupStep.AGENTS
         saved.ordinal > SetupStep.AGENTS.ordinal && FirstSetup.agents.isEmpty() -> SetupStep.AGENTS
         saved == SetupStep.DONE && FirstSetup.safety == null -> SetupStep.SAFETY
         else -> saved

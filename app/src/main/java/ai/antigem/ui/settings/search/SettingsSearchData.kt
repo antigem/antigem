@@ -102,7 +102,7 @@ internal object SettingsSearchData {
             if (BuildConfig.IS_ALPHA && (f[0] == "UPDATES/settings.updateSettings.getBetaUpdates2" ||
                     f[0] == "DEVELOPER/settings.developer.alwaysBeta")) continue
             val section = GeneratedSettingsIndex.section(i)
-            if (f[0] == "TERMINAL/settings.terminal.updateLinux" && !localTermux) continue
+            if (f[0] in setOf("TERMINAL/settings.terminal.updateLinux", "TERMINAL/settings.terminal.termuxMirror") && !localTermux) continue
             if (!available(section) || (chroot && section.termuxOnly) ||
                 (pcActive && section == SettingsSection.SERVERS)) continue
             val page = f.getOrNull(1)?.takeIf { it.isNotEmpty() }

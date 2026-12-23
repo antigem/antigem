@@ -222,9 +222,10 @@ internal fun SetupTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
     icon: ImageVector? = null,
-    destructive: Boolean = false
+    destructive: Boolean = false,
+    enabled: Boolean = true
 ) {
-    SetupAction(text, onClick, modifier, icon, primary = false, destructive = destructive)
+    SetupAction(text, onClick, modifier, icon, primary = false, destructive = destructive, enabled = enabled)
 }
 
 @Composable

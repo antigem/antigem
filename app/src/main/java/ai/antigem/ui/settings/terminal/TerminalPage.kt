@@ -50,6 +50,7 @@ internal fun TerminalPage(
                     }
                 }
                 TermuxUpdateAction(prefs)
+                TermuxMirrorAction(prefs)
                 DirectoryLinks(
                     TERMINAL_CONNECTION to Icons.Outlined.Dns,
                     TERMINAL_TEXT to Icons.Outlined.TextFields,
