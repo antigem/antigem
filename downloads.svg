@@ -18,47 +18,47 @@
             }
            </style>
 <rect class="bg" width="100%" height="100%" rx="14"/>
-<text x="30" y="43" class="heading" text-anchor="start">333,763 total release downloads</text>
-<text x="870" y="43" class="muted" text-anchor="end">22 Dec 2026 UTC</text>
-<text x="114" y="83" class="muted" text-anchor="end">333,763</text>
+<text x="30" y="43" class="heading" text-anchor="start">347,230 total release downloads</text>
+<text x="870" y="43" class="muted" text-anchor="end">23 Dec 2026 UTC</text>
+<text x="114" y="83" class="muted" text-anchor="end">347,230</text>
 <rect class="track" x="130" y="78" width="738" height="1"/>
 <text x="114" y="203" class="muted" text-anchor="end">321,602</text>
 <rect class="track" x="130" y="198" width="738" height="1"/>
-<polyline class="trend" points="130.0,198.0 868.0,78.0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<polyline class="trend" points="130.0,198.0 499.0,141.1 868.0,78.0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
 <text x="130" y="226" class="muted" text-anchor="start">21 Dec</text>
-<text x="870" y="226" class="muted" text-anchor="end">22 Dec</text>
+<text x="870" y="226" class="muted" text-anchor="end">23 Dec</text>
 <text x="30" y="280" class="heading" text-anchor="start">APK downloads by version</text>
 <text x="870" y="280" class="muted" text-anchor="end">Newest first</text>
-<text x="30" y="324" class="" text-anchor="start">v3.0.0-beta.2</text>
+<text x="30" y="324" class="" text-anchor="start">v3.0.0-beta.4</text>
 <rect class="track" x="210" y="308" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="308" width="12.55" height="20" rx="5"/>
-<text x="870" y="324" class="" text-anchor="end">1,419</text>
-<text x="30" y="363" class="" text-anchor="start">v3.0.0-beta.1</text>
+<rect class="bar" x="210" y="308" width="16.46" height="20" rx="5"/>
+<text x="870" y="324" class="" text-anchor="end">2,086</text>
+<text x="30" y="363" class="" text-anchor="start">v3.0.0-beta.3</text>
 <rect class="track" x="210" y="347" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="347" width="13.54" height="20" rx="5"/>
-<text x="870" y="363" class="" text-anchor="end">1,531</text>
-<text x="30" y="402" class="" text-anchor="start">v3.0.0-alpha.2</text>
+<rect class="bar" x="210" y="347" width="6.42" height="20" rx="5"/>
+<text x="870" y="363" class="" text-anchor="end">814</text>
+<text x="30" y="402" class="" text-anchor="start">v3.0.0-beta.2</text>
 <rect class="track" x="210" y="386" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="386" width="16.88" height="20" rx="5"/>
-<text x="870" y="402" class="" text-anchor="end">1,908</text>
-<text x="30" y="441" class="" text-anchor="start">v3.0.0-alpha.1</text>
+<rect class="bar" x="210" y="386" width="13.02" height="20" rx="5"/>
+<text x="870" y="402" class="" text-anchor="end">1,650</text>
+<text x="30" y="441" class="" text-anchor="start">v3.0.0-beta.1</text>
 <rect class="track" x="210" y="425" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="425" width="6.08" height="20" rx="5"/>
-<text x="870" y="441" class="" text-anchor="end">687</text>
-<text x="30" y="480" class="" text-anchor="start">v2.0.9</text>
+<rect class="bar" x="210" y="425" width="12.30" height="20" rx="5"/>
+<text x="870" y="441" class="" text-anchor="end">1,559</text>
+<text x="30" y="480" class="" text-anchor="start">v3.0.0-alpha.2</text>
 <rect class="track" x="210" y="464" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="464" width="550.00" height="20" rx="5"/>
-<text x="870" y="480" class="" text-anchor="end">62,170</text>
-<text x="30" y="519" class="" text-anchor="start">v2.0.9-beta.7</text>
+<rect class="bar" x="210" y="464" width="15.79" height="20" rx="5"/>
+<text x="870" y="480" class="" text-anchor="end">2,001</text>
+<text x="30" y="519" class="" text-anchor="start">v3.0.0-alpha.1</text>
 <rect class="track" x="210" y="503" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="503" width="88.60" height="20" rx="5"/>
-<text x="870" y="519" class="" text-anchor="end">10,015</text>
-<text x="30" y="558" class="" text-anchor="start">v2.0.9-beta.6</text>
+<rect class="bar" x="210" y="503" width="5.53" height="20" rx="5"/>
+<text x="870" y="519" class="" text-anchor="end">701</text>
+<text x="30" y="558" class="" text-anchor="start">v2.0.9</text>
 <rect class="track" x="210" y="542" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="542" width="44.94" height="20" rx="5"/>
-<text x="870" y="558" class="" text-anchor="end">5,080</text>
-<text x="30" y="597" class="" text-anchor="start">v2.0.9-beta.5</text>
+<rect class="bar" x="210" y="542" width="550.00" height="20" rx="5"/>
+<text x="870" y="558" class="" text-anchor="end">69,705</text>
+<text x="30" y="597" class="" text-anchor="start">v2.0.9-beta.7</text>
 <rect class="track" x="210" y="581" width="550" height="20" rx="5"/>
-<rect class="bar" x="210" y="581" width="22.98" height="20" rx="5"/>
-<text x="870" y="597" class="" text-anchor="end">2,598</text>
+<rect class="bar" x="210" y="581" width="79.14" height="20" rx="5"/>
+<text x="870" y="597" class="" text-anchor="end">10,030</text>
 </svg>
