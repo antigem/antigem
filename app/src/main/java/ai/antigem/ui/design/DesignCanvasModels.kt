@@ -5,12 +5,15 @@ import androidx.compose.ui.graphics.Color
 enum class DesignTool(val label: String) {
     SELECT("Select"),
     PAN("Pan"),
+    COMMENT("Comment"),
     FRAME("Frame"),
     TEXT("Text"),
-    RECTANGLE("Rect"),
     BUTTON("Button"),
     CARD("Card"),
-    INPUT("Input")
+    INPUT("Input"),
+    NAVBAR("Navbar"),
+    BADGE("Badge"),
+    DIVIDER("Divider")
 }
 
 enum class DesignNodeType(val label: String) {
@@ -20,6 +23,8 @@ enum class DesignNodeType(val label: String) {
     BUTTON("Button"),
     CARD("Card"),
     INPUT("Input"),
+    NAVBAR("Navbar"),
+    BADGE("Badge"),
     DIVIDER("Divider"),
     AVATAR("Avatar")
 }
@@ -37,6 +42,39 @@ enum class ExportFormat(val label: String, val extension: String) {
     HTML_TAILWIND("HTML / Tailwind", "html"),
     JSON_TOKENS("Design Tokens", "json")
 }
+
+enum class AlignAction(val label: String) {
+    LEFT("Left"),
+    CENTER_H("Center H"),
+    RIGHT("Right"),
+    TOP("Top"),
+    CENTER_V("Middle"),
+    BOTTOM("Bottom"),
+    CENTER_FRAME("Center")
+}
+
+enum class QuickEditPreset(val label: String) {
+    PILL("Pill Shape"),
+    ACCENT("Accent Fill"),
+    OUTLINE("Ghost Outline"),
+    ELEVATED("Soft Card"),
+    BOLD_TITLE("Bold Title"),
+    COMPACT("Compact")
+}
+
+enum class LiveCallPhase(val statusLabel: String) {
+    IDLE("Ready"),
+    CONNECTING("Connecting live agent…"),
+    LISTENING("Listening — describe your UI change"),
+    SPEAKING("Agent responding…")
+}
+
+data class LiveCallUiState(
+    val active: Boolean = false,
+    val muted: Boolean = false,
+    val phase: LiveCallPhase = LiveCallPhase.IDLE,
+    val lastCaption: String = ""
+)
 
 data class DesignNode(
     val id: String,
@@ -61,6 +99,12 @@ data class DesignNode(
     val parentId: String? = null
 )
 
+data class DesignCommentReply(
+    val id: String,
+    val author: String = "You",
+    val text: String
+)
+
 data class DesignComment(
     val id: String,
     val nodeId: String?,
@@ -68,7 +112,8 @@ data class DesignComment(
     val y: Float,
     val author: String = "You",
     val text: String,
-    val resolved: Boolean = false
+    val resolved: Boolean = false,
+    val replies: List<DesignCommentReply> = emptyList()
 )
 
 data class DesignTemplate(
@@ -88,20 +133,28 @@ data class DesignCanvasState(
     val nodes: List<DesignNode> = emptyList(),
     val selectedNodeId: String? = null,
     val activeTool: DesignTool = DesignTool.SELECT,
+    val activePreset: DevicePreset = DevicePreset.PHONE,
     val zoom: Float = 0.8f,
-    val panX: Float = 60f,
-    val panY: Float = 40f,
+    val panX: Float = 52f,
+    val panY: Float = 84f,
     val snapToGrid: Boolean = true,
     val gridSize: Float = 8f,
     val showGrid: Boolean = true,
+    val showComments: Boolean = true,
+    val previewMode: Boolean = false,
     val guides: List<AlignmentGuide> = emptyList(),
     val comments: List<DesignComment> = emptyList(),
+    val activeCommentId: String? = null,
+    val liveCall: LiveCallUiState = LiveCallUiState(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exportFormat: ExportFormat = ExportFormat.COMPOSE
 ) {
     val selectedNode: DesignNode?
         get() = nodes.firstOrNull { it.id == selectedNodeId }
+
+    val unresolvedCommentsCount: Int
+        get() = comments.count { !it.resolved }
 }
 
 fun parseHexColor(hex: String, fallback: Color = Color(0xFF2A2A2A)): Color {
@@ -213,19 +266,19 @@ object DesignTemplates {
                     fillHex = "#1A1A1A", strokeHex = "#3F3F3F", strokeWidth = 1f, cornerRadius = 28f
                 ),
                 DesignNode(
-                    id = "dash_title",
-                    type = DesignNodeType.TEXT,
-                    name = "Header",
-                    x = 24f, y = 56f, width = 342f, height = 36f,
-                    fillHex = "#00000000", strokeWidth = 0f,
-                    text = "Overview", textColorHex = "#F5F2EC", fontSize = 24f, fontBold = true,
+                    id = "dash_nav",
+                    type = DesignNodeType.NAVBAR,
+                    name = "Top Bar",
+                    x = 16f, y = 24f, width = 358f, height = 48f,
+                    fillHex = "#242424", strokeHex = "#333333", cornerRadius = 14f,
+                    text = "Overview", textColorHex = "#F5F2EC", fontSize = 16f, fontBold = true,
                     parentId = "frame_dash"
                 ),
                 DesignNode(
                     id = "dash_kpi_1",
                     type = DesignNodeType.CARD,
                     name = "Active Users Card",
-                    x = 24f, y = 112f, width = 163f, height = 112f,
+                    x = 24f, y = 104f, width = 163f, height = 112f,
                     fillHex = "#242424", strokeHex = "#3F3F3F", cornerRadius = 18f,
                     text = "12.4K\nActive users", textColorHex = "#F5F2EC", fontSize = 18f, fontBold = true,
                     parentId = "frame_dash"
@@ -234,7 +287,7 @@ object DesignTemplates {
                     id = "dash_kpi_2",
                     type = DesignNodeType.CARD,
                     name = "Conversion Card",
-                    x = 203f, y = 112f, width = 163f, height = 112f,
+                    x = 203f, y = 104f, width = 163f, height = 112f,
                     fillHex = "#242424", strokeHex = "#E88B4D", cornerRadius = 18f,
                     text = "4.8%\nConversion", textColorHex = "#E88B4D", fontSize = 18f, fontBold = true,
                     parentId = "frame_dash"
@@ -243,7 +296,7 @@ object DesignTemplates {
                     id = "dash_hero",
                     type = DesignNodeType.CARD,
                     name = "Activity Summary",
-                    x = 24f, y = 244f, width = 342f, height = 180f,
+                    x = 24f, y = 236f, width = 342f, height = 180f,
                     fillHex = "#242424", strokeHex = "#3F3F3F", cornerRadius = 20f,
                     text = "Weekly Revenue\n+18.2% vs last week", textColorHex = "#F5F2EC", fontSize = 16f, fontBold = true,
                     parentId = "frame_dash"
@@ -252,7 +305,7 @@ object DesignTemplates {
                     id = "dash_btn",
                     type = DesignNodeType.BUTTON,
                     name = "Export Report",
-                    x = 24f, y = 448f, width = 342f, height = 50f,
+                    x = 24f, y = 440f, width = 342f, height = 50f,
                     fillHex = "#E88B4D", strokeWidth = 0f, cornerRadius = 14f,
                     text = "Export Report", textColorHex = "#1A1A1A", fontSize = 15f, fontBold = true,
                     parentId = "frame_dash"

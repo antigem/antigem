@@ -5,8 +5,9 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /**
- * Converts canvas nodes into clean Jetpack Compose code, HTML + Tailwind CSS,
- * or W3C-style JSON design tokens so designs flow straight into IDE or Chat.
+ * Converts canvas nodes, pinned comments, and targeted edit requests into
+ * clean Jetpack Compose code, HTML + Tailwind CSS, JSON Design Tokens,
+ * or structured AI refinement prompts.
  */
 object DesignCodeExporter {
 
@@ -50,8 +51,10 @@ object DesignCodeExporter {
                             "fontSize = ${n.fontSize.roundToInt()}.sp$weight, modifier = $baseMod)"
                     )
                 }
-                DesignNodeType.BUTTON, DesignNodeType.CARD, DesignNodeType.INPUT,
-                DesignNodeType.AVATAR, DesignNodeType.RECTANGLE, DesignNodeType.FRAME -> {
+                DesignNodeType.DIVIDER -> {
+                    sb.appendLine("        Box(modifier = $baseMod)")
+                }
+                else -> {
                     sb.appendLine("        Box(modifier = $baseMod, contentAlignment = Alignment.Center) {")
                     if (n.text.isNotBlank()) {
                         val weight = if (n.fontBold) ", fontWeight = FontWeight.SemiBold" else ""
@@ -61,9 +64,6 @@ object DesignCodeExporter {
                         )
                     }
                     sb.appendLine("        }")
-                }
-                DesignNodeType.DIVIDER -> {
-                    sb.appendLine("        Box(modifier = $baseMod)")
                 }
             }
         }
@@ -124,45 +124,90 @@ object DesignCodeExporter {
         nodes.map { it.cornerRadius.roundToInt() }.distinct().sorted().forEach { radii.put(it) }
 
         val elements = JSONArray()
-        nodes.forEach { n ->
-            elements.put(
-                JSONObject()
-                    .put("id", n.id)
-                    .put("name", n.name)
-                    .put("type", n.type.name)
-                    .put("x", n.x.roundToInt())
-                    .put("y", n.y.roundToInt())
-                    .put("width", n.width.roundToInt())
-                    .put("height", n.height.roundToInt())
-                    .put("fill", n.fillHex)
-                    .put("stroke", n.strokeHex)
-                    .put("cornerRadius", n.cornerRadius.roundToInt())
-                    .put("opacity", n.opacity)
-                    .put("text", n.text)
-                    .put("fontSize", n.fontSize.roundToInt())
-                    .put("fontBold", n.fontBold)
-                    .put("visible", n.visible)
-                    .put("locked", n.locked)
-            )
-        }
+        nodes.forEach { n -> elements.put(nodeToJson(n)) }
+
         root.put("palette", palette)
         root.put("radii", radii)
         root.put("nodes", elements)
         return root.toString(2)
     }
 
-    fun buildAiRefinementPrompt(nodes: List<DesignNode>, userGoal: String = "Polish layout, hierarchy, and accessibility"): String {
-        val tokens = exportJsonTokens(nodes)
+    fun buildAiRefinementPrompt(
+        nodes: List<DesignNode>,
+        comments: List<DesignComment> = emptyList(),
+        userGoal: String = "Polish layout, hierarchy, spacing, and accessibility"
+    ): String {
+        val openComments = comments.filter { !it.resolved }
         return buildString {
             appendLine("Refine this UI/UX design from AntiGem Design Canvas.")
             appendLine("Goal: $userGoal")
+            if (openComments.isNotEmpty()) {
+                appendLine()
+                appendLine("Open review comments to address:")
+                openComments.forEachIndexed { idx, c ->
+                    val target = nodes.firstOrNull { it.id == c.nodeId }?.name ?: "Canvas (${c.x.roundToInt()}, ${c.y.roundToInt()})"
+                    appendLine("${idx + 1}. [$target]: ${c.text}")
+                }
+            }
+            appendLine()
             appendLine("Provide improved layout suggestions and production Jetpack Compose code.")
             appendLine()
             appendLine("```json")
-            appendLine(tokens)
+            appendLine(exportJsonTokens(nodes))
             appendLine("```")
         }
     }
+
+    fun buildTargetedEditPrompt(node: DesignNode, instruction: String): String {
+        return buildString {
+            appendLine("Apply a surgical UI/UX change to ONLY this specific element on the AntiGem Design Canvas:")
+            appendLine("Target element: ${node.name} (${node.type.label}, id=${node.id})")
+            appendLine("Requested change: $instruction")
+            appendLine()
+            appendLine("Return the updated JSON properties for this element and matching Jetpack Compose modifier snippet.")
+            appendLine()
+            appendLine("```json")
+            appendLine(nodeToJson(node).toString(2))
+            appendLine("```")
+        }
+    }
+
+    fun buildCommentPrompt(comment: DesignComment, targetNode: DesignNode?): String {
+        val scope = targetNode?.let { "${it.name} (${it.type.label}, id=${it.id})" }
+            ?: "Canvas position (${comment.x.roundToInt()}, ${comment.y.roundToInt()})"
+        return buildString {
+            appendLine("Address this pinned design review comment from AntiGem Design Canvas:")
+            appendLine("Location: $scope")
+            appendLine("Comment: ${comment.text}")
+            if (targetNode != null) {
+                appendLine()
+                appendLine("Target element JSON:")
+                appendLine("```json")
+                appendLine(nodeToJson(targetNode).toString(2))
+                appendLine("```")
+            }
+        }
+    }
+
+    private fun nodeToJson(n: DesignNode): JSONObject = JSONObject()
+        .put("id", n.id)
+        .put("name", n.name)
+        .put("type", n.type.name)
+        .put("x", n.x.roundToInt())
+        .put("y", n.y.roundToInt())
+        .put("width", n.width.roundToInt())
+        .put("height", n.height.roundToInt())
+        .put("fill", n.fillHex)
+        .put("stroke", n.strokeHex)
+        .put("strokeWidth", n.strokeWidth)
+        .put("cornerRadius", n.cornerRadius.roundToInt())
+        .put("opacity", n.opacity)
+        .put("text", n.text)
+        .put("textColor", n.textColorHex)
+        .put("fontSize", n.fontSize.roundToInt())
+        .put("fontBold", n.fontBold)
+        .put("visible", n.visible)
+        .put("locked", n.locked)
 
     private fun hexToComposeColor(hex: String): String {
         val clean = hex.trim().removePrefix("#").uppercase()
