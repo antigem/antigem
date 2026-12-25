@@ -58,7 +58,7 @@ Start a new chat with the new conversation button or the sidebar. Choose the age
 Choose the project from the header before starting. In an existing chat the project row can show status instead. Changing a folder in the editor does not move a running conversation. Check the project and execution host before suggesting file paths.
 
 ## Sidebar filters and chat details
-Open Settings → Chat & navigation → Sidebar. Turn on **Show agent filter row** to tap an agent directly. Swipe the row to see more agents. The first icon restores **All chats** and keeps the current project filter. The dropdown still includes workspace grouping and archived chats.
+Open Settings → Chat & navigation → Sidebar. Turn on **Show agent filter row** to tap an agent directly. The icons start in monochrome. Turn on **Use color in the agent filter row** to show agent colors. Swipe the row to see more agents. The first icon restores **All chats** and keeps the current project filter. The dropdown still includes workspace grouping and archived chats.
 
 Turn on **Show agent icons on chats** to add an icon beside each title. Turn on **Use color for chat icons** to show agent colors independently of the new-chat picker. Agent names, project names and time since last activity have separate switches. Project names are omitted when the workspace is already selected or chats are grouped by workspace. **Icons in the All chats menu** affects only the dropdown.
 
@@ -106,6 +106,11 @@ If Codex runs in Termux and reports a missing `libssl.so.4` or `libcrypto.so.4`,
 Tap + and choose Camera to take a picture or Photo to pick one. Document copies a file from your phone to the agent’s machine. Wait for the upload to finish. From Files shares a reference to the original file, which the agent can read or change if it has access. You can also type @ to find a project file.
 While an answer is running, queue controls can hold a follow-up. Sending now can interrupt the current turn depending on the agent. Stop affects the running work. Review the queue separately. Use the prompt list to revisit earlier questions.
 Conversation history, model context, agent memory and project files are separate. For persistent instructions look under Settings → Agents → Global context. Agent memory and Teams member knowledge have their own scopes. Project checkpoints concern files. Before restoring one, review the affected files and preserve later work.
+
+## Browse Codex plugins
+Open Settings → Agents → Codex → Plugins. Installed shows your installed plugins. In Discover, type a name to search local and remote plugins. With the search box empty, browsing starts with local marketplaces. Turn on Include remote catalog when browsing to request the full remote list from Codex. This can take longer than searching.
+
+Use Next page and Previous page to move through results. In Marketplaces, expand a marketplace to see its plugins. If the page asks for a bridge update, update and restart the bridge where Codex runs.
 
 ## Skills, slash commands, plugins and MCP
 A skill supplies instructions. An MCP server exposes tools. A plugin can bundle capabilities. Installing a skill alone cannot grant camera, filesystem, browser or shell access.

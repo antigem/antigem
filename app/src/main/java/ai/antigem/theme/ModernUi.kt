@@ -66,6 +66,8 @@ internal object ModernUi {
         private set
     var filterRow by mutableStateOf(false)
         private set
+    var filterRowColors by mutableStateOf(false)
+        private set
     var controlChips by mutableStateOf(false)
         private set
     var monochromeFilters by mutableStateOf(false)
@@ -107,6 +109,7 @@ internal object ModernUi {
             times = prefs.getBoolean("history_times", false)
         )
         filterRow = prefs.getBoolean("history_filter_row", false)
+        filterRowColors = prefs.getBoolean("history_filter_row_colors", false)
         controlChips = prefs.getBoolean("chat_control_chips", false)
         monochromeFilters = prefs.getBoolean("chat_monochrome_filters", false)
         monochromePicker = prefs.getBoolean("chat_monochrome_picker", true)
@@ -148,6 +151,11 @@ internal object ModernUi {
     fun showFilterRow(value: Boolean) {
         filterRow = value
         prefs.edit().putBoolean("history_filter_row", value).apply()
+    }
+
+    fun useFilterRowColors(value: Boolean) {
+        filterRowColors = value
+        prefs.edit().putBoolean("history_filter_row_colors", value).apply()
     }
 
     fun showControlChips(value: Boolean) {

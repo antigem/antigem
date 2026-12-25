@@ -143,13 +143,21 @@ internal fun ChatNavigationPage(
         if (section == CHAT_SIDEBAR) part("sidebarPreview", "preview") {
             SettingsPreview { EtaSurface(LocalChatScheme.current) { SidebarSample() } }
         }
-        if (section == CHAT_SIDEBAR) part("sidebar", "choices", "settings.modern.filterRow",
+        if (section == CHAT_SIDEBAR) part("sidebar", "choices", "settings.modern.filterRow", "settings.modern.filterRowColors",
             "settings.modern.chatIcons", "settings.modern.chatIconColors", "settings.modern.chatNames", "settings.modern.chatProjects", "settings.modern.chatTimes") {
             val details = ModernUi.details
             SettingsCardRow {
                 SearchableSetting(SettingsSection.CHAT_SIDEBAR, L.settings.modern.filterRow,
                     keywords = "quick filters switch agents monochrome icons row all chats") {
                     SettingsSwitch(L.settings.modern.filterRow, ModernUi.filterRow, ModernUi::showFilterRow)
+                }
+                SettingsRule()
+                SearchableSetting(SettingsSection.CHAT_SIDEBAR, L.settings.modern.filterRowColors,
+                    hint = L.settings.modern.filterRowColorsHint,
+                    keywords = "sidebar quick filters agent icons logos color monochrome grayscale black white") {
+                    SettingsSwitch(L.settings.modern.filterRowColors, ModernUi.filterRowColors, ModernUi::useFilterRowColors,
+                        enabled = ModernUi.filterRow,
+                        hint = if (ModernUi.filterRow) null else L.settings.modern.filterRowColorsHint)
                 }
                 SettingsRule()
                 SearchableSetting(SettingsSection.CHAT_SIDEBAR, L.settings.modern.chatIcons,

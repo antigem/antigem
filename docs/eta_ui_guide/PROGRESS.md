@@ -54,6 +54,10 @@
 
 ## Phase log
 
+### 2026-12-25 · Sidebar agent filter colors
+
+AntiGem’s direct filters reuse the existing agent logos, following the untinted brand images in Mangi-11’s pinned Eta [AgentModelPicker](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt#L914-L923) (GPLv3). The row and Settings preview share a switch that defaults to monochrome. Selection, scrolling, chat markers and the All chats menu keep their existing behavior. Compilation and phone review pending.
+
 ### 2026-12-25 · Independent agent icon colors
 
 Compared Mangi-11’s pinned Eta [brand logos](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt#L914-L935) and [conversation panel](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/pane/ConversationPanePanel.kt) (GPLv3). AntiGem retains its own trailing chat markers, badge row and compact menu. Sidebar chat colors and full-row colors have separate switches and share their renderers with Settings previews. Existing picker preferences and legacy color markers carry over. The compact picker stays in color. Filter controls are unchanged.
