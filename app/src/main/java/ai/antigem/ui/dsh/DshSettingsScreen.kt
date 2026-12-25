@@ -196,8 +196,16 @@ private fun DshServerPage(backend: DshChatBackend) {
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) { Text(if (jobRunning) L.dsh.settings.installing else L.dsh.settings.install) }
                 } else if (st?.installed == true) {
-                    if (!customBin) OutlinedButton(onClick = { backend.startCliJob("update") }, enabled = !jobRunning, shape = RoundedCornerShape(12.dp)) {
-                        Text(if (jobRunning && job?.kind == "update") L.dsh.settings.updating else if (st.update_available) L.dsh.settings.update else L.dsh.settings.checkRepair)
+                    if (!customBin) ai.antigem.ui.settings.CliUpdateCheck(
+                        ai.antigem.domain.model.AgentKind.DSH, jobRunning,
+                        Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.checkForUpdates, page = "SERVER"),
+                        Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.update, page = "SERVER")
+                    )
+                    if (!customBin && !st.update_available && ai.antigem.data.preferences.AuthPreferences.pcOverride == null) {
+                        androidx.compose.material3.TextButton(onClick = { backend.startCliJob("update") }, enabled = !jobRunning,
+                            modifier = Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.agentUpdates.repairDsh, page = "SERVER")) {
+                            Text(L.settings.agentUpdates.repairDsh)
+                        }
                     }
                     OutlinedButton(
                         onClick = { busy = true; backend.restartServer(done(L.dsh.settings.deepseekHarnessRestarted)) },

@@ -95,7 +95,7 @@ fun BridgeVersionDialog() {
 
 /**
  * Asks to update agy when the installed one is older than [BridgeInfo.AGY_MIN_VERSION]: shown in an Antigravity chat a
- * few seconds after the hub answers, once the first setup and the start-up notices are done ([StartupGate]). Update starts the update (as Check for updates does) and opens Account & CLI ([onOpenUpdate]), which shows it running; "No" is
+ * few seconds after the hub answers, once the first setup and the start-up notices are done ([StartupGate]). Update starts the update and opens Account & CLI ([onOpenUpdate]), which shows it running; "No" is
  * remembered for this minimum version; Back hides it until the app is opened again (a tap outside does nothing). Costs nothing until
  * then: the version is asked once, only when not known yet.
  */
@@ -136,7 +136,7 @@ fun AgyUpdateDialog(hubOnline: Boolean, onOpenUpdate: () -> Unit) {
         confirmButton = {
             Button(onClick = {
                 BridgeInfo.snoozeAgyUpdate()
-                // the update starts right away (Account & CLI's Check for updates); that page then shows it running
+                // the update starts right away; that page then shows it running
                 if (BridgeInfo.job.value?.running != true) BridgeInfo.updateAgy(context)
                 onOpenUpdate()
             }) { Text(L.common.update) }
@@ -207,13 +207,14 @@ fun AgyCliCard(modifier: Modifier = Modifier) {
                 }
             }
             if (cli?.installed == true) {
-                val context = LocalContext.current
                 val updatedTo by BridgeInfo.agyUpdatedTo.collectAsState()
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { BridgeInfo.updateAgy(context) }, enabled = !running) {
-                        Text(if (running && job?.kind == "update") L.common.checking else L.common.checkForUpdates)
-                    }
+                    ai.antigem.ui.settings.CliUpdateCheck(
+                        ai.antigem.domain.model.AgentKind.AGY, running,
+                        Modifier.searchableSetting(SettingsSection.AGY_CLI, L.common.checkForUpdates),
+                        Modifier.searchableSetting(SettingsSection.AGY_CLI, L.common.update)
+                    )
                     if (running) {
                         Spacer(Modifier.width(10.dp))
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

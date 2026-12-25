@@ -1897,3 +1897,17 @@ Source changes only. No build, generated index, tests, installation or device ch
 ### 2026-12-22 · 8.alpha · Pet preview actions
 
 Compared the grouped appearance choices in Mangi-11’s [Eta 0fbbd4b](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/AppearanceSettingsScreen.kt) (GPLv3). AntiGem uses wrapping action chips under the pet preview, with a separate group for imported states. Each tap starts a fresh local demo and requests the stage even if it has scrolled offscreen. Source changes only. Device review remains pending.
+
+### 2026-12-25 · Agent updates (8.8 and 8.11)
+
+Automatic agent checks now default to on every 30 days. Saved schedules and opt-outs take precedence. The first check still waits at least two minutes after launch, and installation requires confirmation.
+
+Added a title-only shortcut beside agent selection using the shared directory row and the Updates icon from About & help. Opening from Agents puts the agent controls first on the existing Updates page and preserves caller history.
+
+Added per-environment opt-in checks in Updates and separated checking from installation on the five CLI pages. Reviewed Mangi-11/Eta at 0fbbd4b0b1a3559815bbc3f2cb830db529775e95, ui/components/AgentModelPicker.kt, for full-row selection. Used AntiGem’s Settings cards, checkbox semantics, existing job output and Material confirmation dialog. Termux package repair and DeepSeek repair remain explicit actions. Compilation and device review pending, including a server switch, offline checks, batch progress and dismissal.
+
+### 2026-12-25 · Beta channel controls (8.11)
+
+Moved Always get beta updates below Get beta updates in the existing Updates card. Kept AntiGem’s grouped switch rows and confirmation dialogs. Active permanent choices migrate independently of Developer options. Both opt-ins check for updates after confirmation. Outside taps leave the confirmation and offer open. Compilation and device review remain pending.
+
+Both beta opt-in dialogs now explain the mandatory update rule for installed betas. The update dialog explains the requirement separately from the critical release label. Stable installs keep optional updates unless the published critical or minimum version policy applies. Added policy tests. Compilation, tests and device review of this follow-up remain pending.

@@ -204,7 +204,11 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
                 Button(onClick = { deps.config.startCliJob("install") }, enabled = !running,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text(L.claude.settings.installClaudeCode) }
             } else if (status?.installed == true) {
-                OutlinedButton(onClick = { deps.config.startCliJob("update") }, enabled = !running) { Text(L.common.checkForUpdates) }
+                ai.antigem.ui.settings.CliUpdateCheck(
+                    ai.antigem.domain.model.AgentKind.CLAUDE, running,
+                    Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.checkForUpdates, page = "ACCOUNT"),
+                    Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.update, page = "ACCOUNT")
+                )
             }
             if (running) CircularProgressIndicator(Modifier.size(20.dp).align(Alignment.CenterVertically), strokeWidth = 2.dp)
         }

@@ -103,8 +103,27 @@ Changing, deleting or making the original variable private leaves saved MCP copi
 Running processes keep their old values. Open a new terminal, start a new run or restart the affected agent. For an MCP server, first update the copied value in its configuration and save. Restart the MCP server if it still uses the old value.
 If old values persist, finish active work first. In the chat sidebar, tap Options → Exit App. If shown, select Also stop the Ubuntu chroot so its agents stop too. Confirm Exit App and reopen AntiGem. Switching apps leaves background processes running.
 
+## Check for app updates
+Open Settings → About & help → Updates and tap **Check for Updates**. AntiGem reads the published release list. Tap **Update** to download the APK for your installed build. AntiGem checks its size and checksum before opening the Android installer.
+
+If the download does not match the published APK, AntiGem discards the file. Check for updates again before retrying. If a release has just appeared on GitHub, allow time for all three APKs to finish uploading and the release list to refresh.
+
+## Choose beta app updates
+Open Settings → About & help → Updates. Turn on **Get beta updates** for the current release cycle or **Always get beta updates** to stay on the beta channel across stable releases. Tap **Turn on** to confirm and check for an update. Tapping outside the dialog leaves it open.
+
+While running a beta, you must update to continue when AntiGem finds a newer compatible beta or stable release. Tap **Update** and confirm installation in Android. A stable installation keeps its usual update rules even when you opt into beta offers.
+
+Turning off **Always get beta updates** keeps the temporary setting on until the next stable release. On a stable build, you can also turn off **Get beta updates** immediately. On an installed beta, wait for the next stable release to switch back without losing data. Alpha builds hide both switches.
+
+## Check for agent updates
+Open Settings → Agents → Agent updates or Settings → About & help → Updates. Automatic checks are on by default and repeat every 30 days. Select which agents to check, change **Check every (days)** to any number from 1 to 365, or turn off **Automatically check for agent updates**. Tap **Check agents now** for a manual check. Each phone environment and server has its own settings. Manage a connected computer’s agents on that computer.
+
+Automatic checks start no earlier than two minutes after launch while AntiGem is open, connected and idle. Checks read versions only. When updates are available, review the device and versions, select agents and tap **Update selected**. **Later** waits until the next scheduled check. **Skip these versions** hides those releases from automatic reminders. A manual check still shows them. Finish active work first. Antigravity updates restart the server.
+
+For one agent, open its CLI settings and tap **Check for updates**. If a newer compatible release is available, tap **Update**, then **Update selected**. DeepSeek Harness uses the version supported by AntiGem. Use **Repair DeepSeek Harness** to repair the supported installation. Termux checks the local Codex package list, which can be out of date. If checks report an old IDE bridge, update the bridge first.
+
 ## Codex cannot find OpenSSL on this phone
-If Codex runs in Termux and reports a missing `libssl.so.4` or `libcrypto.so.4`, open Settings → Agents → Codex → Account & CLI and tap Check for updates. This requests both OpenSSL and Codex even if Codex is already current. You can also run `pkg install openssl codex` in the phone's Termux terminal.
+If Codex runs in Termux and reports a missing `libssl.so.4` or `libcrypto.so.4`, open Settings → Agents → Codex → Account & CLI and tap **Refresh and update Codex and OpenSSL**. This requests both OpenSSL and Codex even if Codex is already current. You can also run `pkg install openssl codex` in the phone's Termux terminal.
 
 ## Sending and revisiting work
 Tap + and choose Camera to take a picture or Photo to pick one. Document copies a file from your phone to the agent’s machine. Wait for the upload to finish. From Files shares a reference to the original file, which the agent can read or change if it has access. You can also type @ to find a project file.
