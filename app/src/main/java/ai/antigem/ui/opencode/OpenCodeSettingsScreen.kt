@@ -1,5 +1,6 @@
 package ai.antigem.ui.opencode
 
+import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.components.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -194,8 +195,7 @@ fun OpenCodeSettingsScreen(
                         color = if (state == OpenCodeState.READY) OpenCodeAccent else MaterialTheme.colorScheme.error
                     )
                 }
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, L.common.refresh) }
+                RefreshIconButton(loading) { scope.launch { reload() } }
             }
             status?.binary?.let {
                 Spacer(Modifier.height(6.dp))

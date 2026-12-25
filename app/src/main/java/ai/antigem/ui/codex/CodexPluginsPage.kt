@@ -3,6 +3,8 @@ package ai.antigem.ui.codex
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -285,13 +287,13 @@ fun CodexPluginsPage(backend: CodexChatBackend) {
                 if (history.size == 1 && next == null) return
                 item("pager") {
                     ai.antigem.ui.settings.agents.AgentCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-                            OutlinedButton(modifier = Modifier.weight(1f).searchableSetting(SettingsSection.CODEX_PAGE, L.components.sharedChatViewerModal.previousPage, page = "PLUGINS"), onClick = {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+                            OutlinedButton(modifier = Modifier.weight(1f).fillMaxHeight().searchableSetting(SettingsSection.CODEX_PAGE, L.components.sharedChatViewerModal.previousPage, page = "PLUGINS"), onClick = {
                                 if (history.size > 1) history = history.dropLast(1)
                                 scrollToMarket = market
                             }, enabled = !loading && history.size > 1) { Text(L.components.sharedChatViewerModal.previousPage) }
                             Spacer(Modifier.width(8.dp))
-                            OutlinedButton(modifier = Modifier.weight(1f).searchableSetting(SettingsSection.CODEX_PAGE, L.components.sharedChatViewerModal.nextPage, page = "PLUGINS"), onClick = {
+                            OutlinedButton(modifier = Modifier.weight(1f).fillMaxHeight().searchableSetting(SettingsSection.CODEX_PAGE, L.components.sharedChatViewerModal.nextPage, page = "PLUGINS"), onClick = {
                                 if (next != null && next != history.last()) history = history + next
                                 scrollToMarket = market
                             }, enabled = !loading && next != null) { Text(L.components.sharedChatViewerModal.nextPage) }

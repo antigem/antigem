@@ -35,6 +35,18 @@
 
 [Alpha onboarding](#2026-12-16--alpha-onboarding) and the [first-launch warning](#2026-12-17--alpha-onboarding--first-launch-warning) are separate changes. Source changes only, awaiting authorized verification.
 
+## 2026-12-25 · Android menu expansion and refresh feedback
+
+- Compared the pinned Eta `AgentModelPicker.kt` popup. AntiGem keeps its search field, compact toolbar, TalkBack target and agent accent. All six agent model pickers share the same minimum refresh feedback. Codex tracks the list and plan limits together, and Local now observes its model loading state. Project, folder, Claude context and cloud controls also acknowledge refresh taps. Phone review pending with fast responses, slow limits and the keyboard open.
+- Compared the Miuix `GlassTransformPopup` in Mangi-11/Eta `0fbbd4b`, `ui/components/AgentModelPicker.kt`. **Menu expansion** keeps the saved `menu_motion` value for the full transform. Android opts into a 150 ms opening and 100 ms closing fade with uniform scale when expansion is off or unavailable. This uses the existing panel layer and skips the duplicate source glyph. Desktop keeps its previous preference behavior. The running command list stays immediate.
+- Settings refresh buttons acknowledge taps for at least 450 ms and follow longer checks. Android animation scale zero uses a static hourglass and immediate menus. Claude CLI exposes its existing check state so the last result stays readable during a refresh.
+- Pending compilation and device review. Compare **Try menu** with expansion on and off at 1× and 0×, including a device without runtime shaders. Check rapid dismissal, focus return and offline, fast and slow refreshes in Languages, Shizuku and Claude CLI.
+
+## 2026-12-25 · Settings choices and expansion
+
+- Compared Mangi-11/Eta `0fbbd4b`, `ui/components/chat/AgentChatInputBar.kt`. Adapted its queue fade and vertical expansion to open below a fixed Settings heading. AI replies, Global Context, STEM instructions, EGM command preview and status details share this transition. Language names and shared choice labels use the input border’s 180 ms color timing. Choice grids reserve checkmark space.
+- AI replies and Explorer sort and layout share equal-height segments with full-width radio rows when labels need more than two lines. Archive extraction, PC actions and Codex paging also match paired button heights. Compilation and phone review remain pending, including English and Simplified Chinese, large text, narrow widths, rapid switching with the keyboard open and disabled animations.
+
 ## 2026-12-24 · 8.7 · Terminal startup commands
 
 - Compared the pinned Eta `ui/components/SettingsTextField.kt` single-line editor (Mangi-11/Eta, `0fbbd4b`). AntiGem keeps the shared Settings card, terminal destination, single-line command draft, per-command switch and discard confirmation. Visiting this page never launches a command.

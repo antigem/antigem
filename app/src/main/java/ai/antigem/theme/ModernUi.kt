@@ -37,6 +37,7 @@ internal object ModernUi {
             .apply()
     }
 
+    /** Enhanced menu expansion only. Basic menu transitions follow the system animation scale. */
     var menuMotion by mutableStateOf(false)
         private set
     val motionSupported get() = shadersAvailable()
@@ -138,6 +139,7 @@ internal object ModernUi {
         blurPercent = blurPercent,
         menuMotion = menuMotion,
         motionSupported = motionSupported,
+        basicMenuMotion = true,
         liquid = if (effects && available && liquidEnabled) liquid else null,
     )
 

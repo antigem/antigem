@@ -1,5 +1,6 @@
 package ai.antigem.ui.claude
 
+import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.components.*
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -182,7 +182,8 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
     )) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.claude.settings.claudeCodeCli, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { deps.account.refreshStatus() }) { Icon(Icons.Outlined.Refresh, L.common.refresh) }
+            val checking by deps.account.isCheckingStatus.collectAsState()
+            RefreshIconButton(checking, onClick = deps.account::refreshStatus)
         }
         when (state) {
             ClaudeStatus.CHECKING -> Text(L.common.checking, fontSize = 12.5.sp)
@@ -268,8 +269,7 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
                         }
                     )
                 }
-                if (usageRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp, color = ClaudeAccent)
-                else IconButton(onClick = { deps.account.refreshUsage(force = true) }) { Icon(Icons.Outlined.Refresh, L.claude.settings.refreshUsage) }
+                RefreshIconButton(usageRefreshing, label = L.claude.settings.refreshUsage) { deps.account.refreshUsage(force = true) }
             }
             usageError?.let { Text(L.claude.settings.couldNotUpdateValue(it), fontSize = 12.sp, color = QuotaRed) }
             val u = usage ?: return@ClaudeCard
