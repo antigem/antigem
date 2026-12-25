@@ -54,13 +54,13 @@ Use Choose picture to pick a photo. AntiGem keeps a local copy that you can sele
 Open Settings → Appearance → Pets → Customize. Under **Try action**, tap any button to preview a reaction. Tap it again to replay it, or tap another button to switch reactions. For imported pets, **What it does while agents work** also lets you preview each animation state.
 
 ## New chat, agent and project
-Start a new chat with the new conversation button or the sidebar. Choose the agent before sending the first message. A conversation keeps its agent. To enable a missing one, open Settings → Agents → Manage agents. Open Settings → Chat & navigation → Agent picker. Choose **Compact** for a menu or **Icon row** to switch agents directly. Swipe the row sideways for more agents. **Icon row colors** defaults to **Monochrome icons**. Choose **Color icons** to restore agent colors. The examples show both layouts without switching your chat. Status dots keep their colors in either style.
+Start a new chat with the new conversation button or the sidebar. Choose the agent before sending the first message. A conversation keeps its agent. To enable a missing one, open Settings → Agents → Manage agents. Open Settings → Chat & navigation → Agent picker. Choose **Compact** for a menu or **Icon row** to switch agents directly. Swipe the row sideways for more agents. Turn on **Use color in the icon row** for full-color agent badges. The Compact menu always uses color. The examples show both layouts without switching your chat. Status dots keep their colors in either style.
 Choose the project from the header before starting. In an existing chat the project row can show status instead. Changing a folder in the editor does not move a running conversation. Check the project and execution host before suggesting file paths.
 
 ## Sidebar filters and chat details
 Open Settings → Chat & navigation → Sidebar. Turn on **Show agent filter row** to tap an agent directly. Swipe the row to see more agents. The first icon restores **All chats** and keeps the current project filter. The dropdown still includes workspace grouping and archived chats.
 
-**Show agent icons on chats** adds a monochrome icon beside each title. Agent names, project names and time since last activity have separate switches. Project names are omitted when the workspace is already selected or chats are grouped by workspace. **Icons in the All chats menu** affects only the dropdown.
+Turn on **Show agent icons on chats** to add an icon beside each title. Turn on **Use color for chat icons** to show agent colors independently of the new-chat picker. Agent names, project names and time since last activity have separate switches. Project names are omitted when the workspace is already selected or chats are grouped by workspace. **Icons in the All chats menu** affects only the dropdown.
 
 ## Quick chat controls
 Open Settings → Chat & navigation → Agent picker and turn on **Show control chips above the message box**. Swipe the chips sideways to see more. Tap a level to choose another, a switch such as Thinking to toggle it, or Context to inspect usage. Available chips depend on the agent and model. The sliders beside the model still open the full menu.
@@ -125,6 +125,16 @@ Each delay counts from the next fresh app launch. The default is 3 seconds. Ente
 Each enabled command gets its own interactive tab. Returning to the app or rotating the phone does not start another copy. Open Terminal to see the output, answer a prompt or press Ctrl+C. Turning a command off or deleting it leaves an open tab alone.
 An SSH startup tab can survive in tmux. AntiGem reconnects to an existing tab without sending the command again. Close that tab in Terminal to allow a fresh run on the next start.
 
+## Choose a default shell
+Open **Settings → Terminal → Default shell**. Set **Local shell** for Termux and Ubuntu, and **Server & SSH shell** for servers, SSH and connected PCs with terminal access. Both choices are available in either mode. Choose **System default**, **Bash**, **Zsh**, **Fish** or **Nushell (nu)**. Each selection saves immediately.
+
+Open a new tab to use the selection. If the shell is missing on that device, AntiGem keeps your choice and opens the default shell. Install the shell there and open another tab to try again. Existing tabs, restored tmux windows and startup commands keep their previous behavior.
+
+## Open local Termux alongside SSH
+In Terminal, swipe in from the left to open the sessions drawer. Tap **+** for the configured connection. When using SSH or a server, long-press **+** to open a tab marked **Termux** on this phone. You can also long-press **New Session** in the floating tab menu. Tap **+** again for another remote session. The agent connection stays the same.
+
+The local shortcut requires a 64-bit capable phone with AntiGem’s Termux setup complete. When using Termux as the default, long-press **+** for Bash.
+
 ## Files, IDE, terminal and Run
 Use Files to browse folders and the IDE to edit a project, search files and review Git changes. Save editor buffers before comparing them with on-disk results. Run keeps a folder's commands and output together. For an interactive shell use Terminal.
 Check where agents run under Settings → Connections → Where agents run. The phone's Termux environment, an Ubuntu chroot, a connected PC and a remote server can have different home directories, packages and file paths. The terminal connection can also differ from the chat host. Installing a tool on one machine does not install it on another.
@@ -154,6 +164,9 @@ Android Development concerns building apps. REA handles inspection of app packag
 ## Network Interceptor after an update
 If you see “Unknown option: serve”, update AntiGem and open Settings → Device tools → Network Interceptor. Tap Download, Start engine or Try again, whichever appears. At startup AntiGem checks the engine and replaces an outdated or damaged copy. A download may require internet access. You can keep your app data.
 In AntiGem's terminal, the engine command is `antigem-netcap`. Another package can provide `netcap`.
+
+## Show or hide the Mini Apps developer menu
+Open **Mini Apps** from the chat drawer and tap `</>`. With **Developer mode** on, turn on **Floating developer menu** to show a draggable `</>` button in development apps. Tap it for **Console**, **Reload** and other tools. Turn the switch off to hide the button while keeping Developer mode on. It starts hidden and never appears in signed apps.
 
 ## Browser, notes, private data and mini apps
 Use Browser for websites and previews. For a quick interactive result in a chat, use a playground. For a reusable installable experience, open Mini Apps from the chat drawer. A mini app, an app plugin and a web page in a chat have different permissions.

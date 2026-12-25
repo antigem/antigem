@@ -54,6 +54,12 @@
 
 ## Phase log
 
+### 2026-12-25 · Independent agent icon colors
+
+Compared Mangi-11’s pinned Eta [brand logos](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt#L914-L935) and [conversation panel](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/pane/ConversationPanePanel.kt) (GPLv3). AntiGem retains its own trailing chat markers, badge row and compact menu. Sidebar chat colors and full-row colors have separate switches and share their renderers with Settings previews. Existing picker preferences and legacy color markers carry over. The compact picker stays in color. Filter controls are unchanged.
+
+Source only. Compilation and phone review pending. Check both switches independently, including hiding and restoring sidebar icons and changing picker layouts.
+
 ### 2026-12-24 · New chat agent picker and steady footer
 
 Compared Mangi-11’s pinned Eta [footer](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt#L1145-L1180) and [selectable Settings previews](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/AppearanceSettingsScreen.kt#L387-L435) (GPLv3). AntiGem keeps the compact picker and taller editor. The optional icon row defaults to monochrome logos, circles and selection rings. Status dots retain their meaning. The Settings examples use the compact label and the full icon row with synthetic agents and no chat callbacks.

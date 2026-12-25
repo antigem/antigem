@@ -106,11 +106,12 @@ class LocalPtySession(
     val rawShellArgs: Array<String>? = null,
     /** The runtime already prepared off the main thread for this session, if any. */
     preparedForChroot: Boolean? = null,
-    /** A new Termux installation must never run pkg in the previously selected Ubuntu runtime. */
+    /** Explicit phone tabs and Termux setup must bypass any selected Ubuntu runtime. */
     private val forceTermux: Boolean = false,
     /** Only user terminals and runs opt in. Setup and the bridge process never inherit global credentials. */
     useLaunchEnvironment: Boolean = false,
-    val startupId: String? = null
+    val startupId: String? = null,
+    private val preferredShell: TerminalShell = TerminalShell.SYSTEM
 ) : TerminalSessionClient {
     private val TAG = "AntiGemTerminal"
 
@@ -125,6 +126,7 @@ class LocalPtySession(
     private val _isExited = MutableStateFlow(false)
     val isExited: StateFlow<Boolean> = _isExited.asStateFlow()
 
+    val isPhoneTermuxTab = forceTermux && useLaunchEnvironment && !isSsh
     private val _title = MutableStateFlow(initialTitle)
     val title: StateFlow<String> = _title.asStateFlow()
 
@@ -214,7 +216,8 @@ class LocalPtySession(
                 val chrootCwd = workingDirectory.takeIf { it.startsWith("/") && !it.startsWith(termuxHome) && !it.startsWith(context.filesDir.absolutePath) }
                 val cwd = context.filesDir.absolutePath
                 val shellArgs = rawShellArgs ?: ai.antigem.data.local.chroot.ChrootManager.terminalArgs(
-                    context, chrootCwd, initialCommand, execShellAfterCommand, useGlobals = useGlobals
+                    context, chrootCwd, initialCommand, execShellAfterCommand, useGlobals = useGlobals,
+                    preferredShell = if (forceShell == "bash") TerminalShell.BASH else preferredShell
                 )
                 val envList = arrayOf(
                     // the app's PATH: where this phone's su is (/system/bin, /system/xbin, the root manager's folder)
@@ -245,11 +248,13 @@ class LocalPtySession(
 
                 val loginShellBinaries = arrayOf("login", "bash", "zsh", "fish", "sh")
 
+                val preferredBinary = preferredShell.termuxBinary(paths.getValue("PATH"))
                 val shellBinary = when {
                     forceShell != null && File(bin, forceShell).exists() && File(bin, forceShell).canExecute() -> File(bin, forceShell).absolutePath
                     forceShell != null && File(bin, forceShell).exists() -> File(bin, forceShell).absolutePath
                     forceShell != null && File(forceShell).exists() ->
                         LocalEnvironmentManager.normalizeTermuxPath(context, File(forceShell).absolutePath)
+                    preferredBinary != null -> preferredBinary
                     else -> {
                         var found: String? = null
                         for (name in loginShellBinaries) {
@@ -884,7 +889,7 @@ class LocalPtySession(
             // Without a confirmed new tmux pane, use only a fresh interactive SSH shell.
             // Never let the normal tmux fallback select an existing window for a startup command.
             val plainStartup = startupId != null && tmuxWindowIndex == null
-            val tmuxCmd = if (plainStartup) UNIVERSAL_SSH_PATH + "exec \"\${SHELL:-sh}\" -i" else UNIVERSAL_SSH_PATH +
+            val tmuxCmd = if (plainStartup) UNIVERSAL_SSH_PATH + "exec \"\${SHELL:-sh}\" -i" else UNIVERSAL_SSH_PATH + preferredShell.resolveArgs +
                     "stty -echo 2>/dev/null; " +
                     "if command -v tmux >/dev/null 2>&1; then " +
                     "tmux start-server 2>/dev/null; " +
@@ -897,7 +902,7 @@ class LocalPtySession(
                     "tmux set-window-option -g window-size latest 2>/dev/null; " +
                     "tmux set-option -g mouse on 2>/dev/null; " +
                     "if ! tmux has-session -t $tmuxSessionName 2>/dev/null; then " +
-                    "tmux new-session -d -s $tmuxSessionName 2>/dev/null; " +
+                    "tmux new-session -d -s $tmuxSessionName${preferredShell.tmuxArgs} 2>/dev/null; " +
                     "tmux set-option -t $tmuxSessionName base-index 1 2>/dev/null; " +
                     "tmux set-option -t $tmuxSessionName renumber-windows off 2>/dev/null; " +
                     "tmux set-option -t $tmuxSessionName window-size latest 2>/dev/null; " +
@@ -906,7 +911,7 @@ class LocalPtySession(
                     "fi; " +
                     "targetWin=\$(if [ -n \"$winIdx\" ] && tmux list-windows -t $tmuxSessionName -F \"#{window_index}\" 2>/dev/null | grep -qx \"$winIdx\"; then echo \"$winIdx\"; else tmux list-windows -t $tmuxSessionName -F \"#{window_index}\" 2>/dev/null | head -n 1; fi); " +
                     "tmux -CC new-session -A -t $tmuxSessionName -s ${tmuxSessionName}_\${targetWin} \\; select-window -t $tmuxSessionName:\$targetWin \\; display-message -p -t $tmuxSessionName:\$targetWin \"ANTIGEM_INFO:#{window_index}|#{window_name}|#{pane_current_path}|#{pane_id}|#{alternate_on}|#{mouse_any_flag}|#{mouse_sgr_flag}|#{window_id}\"; " +
-                    "else \${SHELL:-sh}; fi"
+                    "else ${preferredShell.plainSsh}; fi"
 
             Log.d(TAG, "[$id] Executing SSH command: $tmuxCmd")
 
@@ -1386,7 +1391,8 @@ object LocalTerminalManager {
     }
 
     private class Destination(
-        val ssh: Boolean, val host: String, val port: Int, val user: String, val pass: String, val root: String?
+        val ssh: Boolean, val host: String, val port: Int, val user: String, val pass: String, val root: String?,
+        val shell: TerminalShell
     ) {
         fun matches(other: Destination): Boolean {
             if (ssh != other.ssh) return false
@@ -1394,16 +1400,18 @@ object LocalTerminalManager {
         }
     }
 
+    private suspend fun usesSsh(prefs: AuthPreferences) = AuthPreferences.remoteShell ||
+        (AuthPreferences.pcOverride == null && prefs.useSshTerminal.first())
+
     private suspend fun destination(context: Context): Destination {
         val prefs = AuthPreferences(context)
-        val ssh = AuthPreferences.remoteShell ||
-            (AuthPreferences.pcOverride == null && prefs.useSshTerminal.first())
-        if (!ssh) {
+        if (!usesSsh(prefs)) {
             val chroot = ai.antigem.data.local.chroot.ChrootManager
-            return Destination(false, "", 0, "", "", if (chroot.isActiveNow()) chroot.activePath.value else null)
+            return Destination(false, "", 0, "", "", if (chroot.isActiveNow()) chroot.activePath.value else null,
+                shell = prefs.terminalShellSync(remote = false))
         }
         return Destination(true, prefs.termuxSshHost.first(), prefs.termuxSshPort.first(),
-            prefs.termuxSshUser.first(), prefs.termuxSshPass.first(), root = null)
+            prefs.termuxSshUser.first(), prefs.termuxSshPass.first(), root = null, shell = prefs.terminalShellSync(remote = true))
     }
 
     suspend fun getOrCreateOrRestoreSessions(context: Context): List<LocalPtySession> = opening.withLock {
@@ -1426,6 +1434,7 @@ object LocalTerminalManager {
             return withContext(Dispatchers.Main) {
                 val primary = LocalPtySession(
                     id = "session-1",
+                    preferredShell = target.shell,
                     useLaunchEnvironment = true,
                     initialTitle = "1",
                     context = context.applicationContext,
@@ -1498,7 +1507,7 @@ object LocalTerminalManager {
             } else {
                 Log.d(TAG, "[Manager] No remote windows found, creating initial tmux session & window")
                 val createdWin = withContext(Dispatchers.IO) {
-                    createRemoteTmuxWindow(host, port, user, pass, null)
+                    createRemoteTmuxWindow(host, port, user, pass, null, target.shell)
                 }
                 val winIndex = createdWin?.index ?: 0
                 val winName = createdWin?.name ?: ""
@@ -1509,6 +1518,7 @@ object LocalTerminalManager {
 
                 val initialSsh = LocalPtySession(
                     id = "session-tmux-$winIndex",
+                    preferredShell = target.shell,
                     initialTitle = winTitle,
                     context = context.applicationContext,
                     isSsh = true,
@@ -1597,7 +1607,8 @@ object LocalTerminalManager {
         port: Int,
         user: String,
         pass: String,
-        workingDir: String?
+        workingDir: String?,
+        shell: TerminalShell
     ): TmuxWindowInfo? = withContext(Dispatchers.IO) {
         try {
             val session = ai.antigem.data.ssh.SshSessionFactory.open(user = user, host = host, port = port, pass = pass, connectTimeoutMs = 4000)
@@ -1610,21 +1621,21 @@ object LocalTerminalManager {
                     workingDir.startsWith("~/") -> "-c \"\$HOME\"${q(workingDir.substring(1))} "
                     else -> "-c ${q(workingDir)} "
                 }
-                val cmd = UNIVERSAL_SSH_PATH +
+                val cmd = UNIVERSAL_SSH_PATH + shell.resolveArgs +
                         "tmux set-option -g base-index 1 2>/dev/null; " +
                         "tmux set-option -g renumber-windows off 2>/dev/null; " +
                         "tmux set-option -g allow-rename on 2>/dev/null; " +
                         "tmux set-option -g set-titles off 2>/dev/null; " +
                         "tmux set-option -g mouse on 2>/dev/null; " +
                         "if ! tmux has-session -t $TMUX_SESSION_NAME 2>/dev/null; then " +
-                        "tmux new-session -d -s $TMUX_SESSION_NAME $dirArg-P -F \"#{window_index}|#{window_name}|#{pane_current_path}|#{pane_id}|#{window_id}\"; " +
+                        "tmux new-session -d -s $TMUX_SESSION_NAME $dirArg-P -F \"#{window_index}|#{window_name}|#{pane_current_path}|#{pane_id}|#{window_id}\"${shell.tmuxArgs}; " +
                         "tmux set-option -t $TMUX_SESSION_NAME base-index 1 2>/dev/null; " +
                         "tmux set-option -t $TMUX_SESSION_NAME renumber-windows off 2>/dev/null; " +
                         "tmux set-option -t $TMUX_SESSION_NAME allow-rename on 2>/dev/null; " +
                         "tmux set-option -t $TMUX_SESSION_NAME set-titles off 2>/dev/null; " +
                         "tmux set-option -t $TMUX_SESSION_NAME mouse on 2>/dev/null; " +
                         "else " +
-                        "tmux new-window -d -t $TMUX_SESSION_NAME $dirArg-P -F \"#{window_index}|#{window_name}|#{pane_current_path}|#{pane_id}|#{window_id}\"; " +
+                        "tmux new-window -d -t $TMUX_SESSION_NAME $dirArg-P -F \"#{window_index}|#{window_name}|#{pane_current_path}|#{pane_id}|#{window_id}\"${shell.tmuxArgs}; " +
                         "fi"
                 Log.d(TAG, "[Manager] Pre-creating window: $cmd")
                 val channel = session.openChannel("exec") as ChannelExec
@@ -1670,6 +1681,70 @@ object LocalTerminalManager {
         }
     }
 
+    enum class AlternateSession { BASH, LOCAL_TERMUX }
+
+    // Use the configured destination, even when a phone tab is currently selected.
+    suspend fun alternateSession(context: Context): AlternateSession? = withContext(Dispatchers.IO) {
+        when {
+            !usesSsh(AuthPreferences(context)) -> AlternateSession.BASH
+            LocalEnvironmentManager.isUnsupported32BitDevice() ||
+                !LocalEnvironmentManager.isTermuxInstalled(context) -> null
+            else -> AlternateSession.LOCAL_TERMUX
+        }
+    }
+
+    fun createAlternateSession(context: Context, requested: AlternateSession) {
+        val app = context.applicationContext
+        managerScope.launch {
+            opening.withLock {
+                // Setup or the connection can change while the menu is open. Never fall back to SSH.
+                if (alternateSession(app) != requested) {
+                    android.widget.Toast.makeText(app, L.components.localTerminal.sessionUnavailable, android.widget.Toast.LENGTH_SHORT).show()
+                    return@withLock
+                }
+                val termux = requested == AlternateSession.LOCAL_TERMUX
+                openLocalSession(app, workingDir = null, forceShell = if (termux) null else "bash",
+                    initialCommand = null, sessionTitle = null, startup = null, forceTermux = termux,
+                    preferredShell = if (termux) AuthPreferences(app).terminalShellSync(remote = false) else TerminalShell.BASH)
+                if (!termux) {
+                    android.widget.Toast.makeText(app, L.components.localTerminal.createdBashSession, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun openLocalSession(
+        context: Context, workingDir: String?, forceShell: String?, initialCommand: String?,
+        sessionTitle: String?, startup: StartupCommand?, preferredShell: TerminalShell, forceTermux: Boolean = false
+    ) {
+        val existingIndices = _sessions.value.mapNotNull {
+            it.id.removePrefix("session-").substringBefore("-").toIntOrNull()
+        }
+        val nextWinIndex = (existingIndices.maxOrNull() ?: _sessions.value.size) + 1
+        val resolvedTitle = sessionTitle ?: if (forceShell == "bash") "Bash $nextWinIndex" else "$nextWinIndex"
+        Log.d(TAG, "[Manager] Creating local session $nextWinIndex (forceShell=$forceShell)")
+        val newSession = LocalPtySession(
+            id = "session-$nextWinIndex-${System.currentTimeMillis() % 10000}",
+            useLaunchEnvironment = true,
+            initialTitle = resolvedTitle,
+            context = context.applicationContext,
+            isSsh = false,
+            initialWorkingDir = workingDir,
+            forceShell = forceShell,
+            forceTermux = forceTermux,
+            preferredShell = preferredShell,
+            initialCommand = initialCommand,
+            startupId = startup?.id,
+            initialCols = lastKnownCols,
+            initialRows = lastKnownRows,
+            initialWidthPx = lastKnownWidthPx,
+            initialHeightPx = lastKnownHeightPx
+        )
+        _sessions.value = _sessions.value + newSession
+        if (startup == null || _activeSessionId.value == null) _activeSessionId.value = newSession.id
+        if (startup != null) newSession.typeStartup(startup)
+    }
+
     private suspend fun openSession(
         context: Context, target: Destination, workingDir: String?, forceShell: String?,
         initialCommand: String?, sessionTitle: String?, startup: StartupCommand? = null
@@ -1678,38 +1753,18 @@ object LocalTerminalManager {
         val port = target.port
         val user = target.user
         val pass = target.pass
+        // A shell preference is for interactive tabs. Preserve explicit commands and startup scripts.
+        val shell = if (startup == null && initialCommand.isNullOrBlank() && forceShell == null)
+            target.shell else TerminalShell.SYSTEM
         if (!target.ssh) {
-            val existingIndices = _sessions.value.mapNotNull {
-                it.id.removePrefix("session-").substringBefore("-").toIntOrNull()
-            }
-            val nextWinIndex = (existingIndices.maxOrNull() ?: _sessions.value.size) + 1
-            val resolvedTitle = sessionTitle ?: if (forceShell == "bash") "Bash $nextWinIndex" else "$nextWinIndex"
-            Log.d(TAG, "[Manager] Creating local session $nextWinIndex (forceShell=$forceShell)")
-            val newSession = LocalPtySession(
-                id = "session-$nextWinIndex-${System.currentTimeMillis() % 10000}",
-                useLaunchEnvironment = true,
-                initialTitle = resolvedTitle,
-                context = context.applicationContext,
-                isSsh = false,
-                initialWorkingDir = workingDir,
-                forceShell = forceShell,
-                initialCommand = initialCommand,
-                startupId = startup?.id,
-                initialCols = lastKnownCols,
-                initialRows = lastKnownRows,
-                initialWidthPx = lastKnownWidthPx,
-                initialHeightPx = lastKnownHeightPx
-            )
-            _sessions.value = _sessions.value + newSession
-            if (startup == null || _activeSessionId.value == null) _activeSessionId.value = newSession.id
-            if (startup != null) newSession.typeStartup(startup)
+            openLocalSession(context, workingDir, forceShell, initialCommand, sessionTitle, startup, shell)
             return
         }
 
         _isSyncingTmux.value = true
         Log.d(TAG, "[Manager] Creating new tmux window on server...")
         val createdWin = try {
-            createRemoteTmuxWindow(host, port, user, pass, workingDir)
+            createRemoteTmuxWindow(host, port, user, pass, workingDir, shell)
         } finally {
             _isSyncingTmux.value = false
         }
@@ -1751,6 +1806,7 @@ object LocalTerminalManager {
 
         val newSession = LocalPtySession(
             id = sessionId,
+            preferredShell = shell,
             initialTitle = winTitle,
             context = context.applicationContext,
             isSsh = true,
