@@ -317,9 +317,9 @@ func TestTrimInlineMediaKeepsTheNewestAndTheUsersFiles(t *testing.T) {
 	write(staleTmp, time.Hour)
 	write(freshTmp, 0)
 
-	saved := maxInlineMediaBytes
-	maxInlineMediaBytes = 200 // room for two of the three saved pictures
-	defer func() { maxInlineMediaBytes = saved }()
+	saved := maxInlineMediaBytes.Load()
+	maxInlineMediaBytes.Store(200) // room for two of the three saved pictures
+	defer func() { maxInlineMediaBytes.Store(saved) }()
 	m.trimInlineMedia()
 
 	for path, want := range map[string]bool{oldest: false, middle: true, newest: true, sent: true, staleTmp: false, freshTmp: true} {

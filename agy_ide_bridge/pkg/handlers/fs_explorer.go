@@ -33,8 +33,72 @@ func fsHome(h *Handler) string {
 	return h.Cfg.ProjectsBaseDir
 }
 
+// fsAllowedRoots returns the directories that /api/fs/* endpoints are permitted to access.
+func fsAllowedRoots(h *Handler) []string {
+	home := fsHome(h)
+	candidates := []string{home}
+	if h != nil && h.Cfg != nil {
+		if h.Cfg.WorkspaceDir != "" {
+			candidates = append(candidates, h.Cfg.WorkspaceDir)
+		}
+		if h.Cfg.ProjectsBaseDir != "" {
+			candidates = append(candidates, h.Cfg.ProjectsBaseDir)
+		}
+	}
+	if extra := os.Getenv("ANTIGEM_FS_EXTRA_ROOTS"); extra != "" {
+		for _, r := range filepath.SplitList(extra) {
+			if r = strings.TrimSpace(r); r != "" {
+				candidates = append(candidates, r)
+			}
+		}
+	}
+	roots := make([]string, 0, len(candidates))
+	for _, c := range candidates {
+		clean := filepath.Clean(c)
+		if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+			roots = append(roots, resolved)
+		}
+		roots = append(roots, clean)
+	}
+	return roots
+}
+
+// fsResolveChecked expands "~", cleans the path, and rejects paths outside allowed roots (including symlink escapes).
+func fsResolveChecked(h *Handler, p string) (string, error) {
+	p = strings.TrimSpace(p)
+	home := fsHome(h)
+	switch {
+	case p == "" || p == "~":
+		p = home
+	case strings.HasPrefix(p, "~/"):
+		p = filepath.Join(home, p[2:])
+	case !filepath.IsAbs(p):
+		p = filepath.Join(home, p)
+	}
+	clean := filepath.Clean(p)
+	candidate := clean
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		candidate = resolved
+	}
+	for _, root := range fsAllowedRoots(h) {
+		if fsIsWithin(root, candidate) && fsIsWithin(root, clean) {
+			return clean, nil
+		}
+	}
+	return "", fmt.Errorf("path is outside allowed roots: %s", p)
+}
+
 // fsResolve expands "~" and cleans the path. Relative paths are taken from the home folder.
+// Paths outside allowed roots fall back to home to prevent unauthorized traversal.
 func fsResolve(h *Handler, p string) string {
+	// The Files screen browses the whole phone by design; the root sandbox is opt-in
+	// (ANTIGEM_FS_SANDBOX=1, e.g. for a bridge exposed beyond localhost).
+	if os.Getenv("ANTIGEM_FS_SANDBOX") == "1" {
+		if resolved, err := fsResolveChecked(h, p); err == nil {
+			return resolved
+		}
+		return fsHome(h)
+	}
 	p = strings.TrimSpace(p)
 	home := fsHome(h)
 	switch {
@@ -435,11 +499,17 @@ func (h *Handler) FsChmodHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode, err := strconv.ParseUint(strings.TrimSpace(req.Mode), 8, 32)
-	if err != nil || mode > 07777 {
-		fsFail(w, http.StatusBadRequest, "mode must be octal, e.g. 755")
+	if err != nil || mode > 0777 {
+		fsFail(w, http.StatusBadRequest, "mode must be octal between 0000 and 0777 (no SUID/SGID/sticky bits)")
 		return
 	}
 	p := fsResolve(h, req.Path)
+	if os.Getenv("ANTIGEM_FS_SANDBOX") == "1" {
+		if _, err := fsResolveChecked(h, req.Path); err != nil {
+			fsFail(w, http.StatusForbidden, err.Error())
+			return
+		}
+	}
 	if err := os.Chmod(p, os.FileMode(mode)); err != nil {
 		fsFail(w, http.StatusInternalServerError, err.Error())
 		return

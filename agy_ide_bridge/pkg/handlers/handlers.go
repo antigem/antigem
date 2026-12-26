@@ -1654,7 +1654,6 @@ func (h *Handler) FileReadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Access-Control-Expose-Headers", "X-File-Category, X-File-Mime, X-File-Size, Content-Type")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	tooLarge := func(size int64, category, mimeType string) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]interface{}{
 			"error":    fmt.Sprintf("the file is %d bytes, more than the %d asked for", size, maxBytes),
@@ -2154,17 +2153,11 @@ func dirExists(path string) bool {
 
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
 
 func (h *Handler) McpConfigHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 	if r.Method == "OPTIONS" {
 		w.WriteHeader(http.StatusOK)
 		return

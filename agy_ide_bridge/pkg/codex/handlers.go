@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"gemini-server/pkg/security"
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin:     func(r *http.Request) bool { return true },
+	CheckOrigin:     security.CheckAllowedOrigin,
 	ReadBufferSize:  64 << 10,
 	WriteBufferSize: 64 << 10,
 }

@@ -11,13 +11,16 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 // maxInlineMediaBytes caps the pictures saved from chat histories (the inline-* files). When the bridge starts, the
 // oldest go until the rest fit. They are only copies of what the transcripts hold and are saved again the next time a
 // chat showing them is read; the files the user sent (prompt attachments) are never counted or removed.
-var maxInlineMediaBytes int64 = 256 << 20
+var maxInlineMediaBytes atomic.Int64
+
+func init() { maxInlineMediaBytes.Store(256 << 20) }
 
 // trimInlineMedia keeps the saved history pictures under maxInlineMediaBytes and removes writes a crash left
 // unfinished. Once, when the bridge starts (no chat is being shown then), off the request path.
@@ -50,12 +53,12 @@ func (m *Manager) trimInlineMedia() {
 		}
 		return nil
 	})
-	if total <= maxInlineMediaBytes {
+	if total <= maxInlineMediaBytes.Load() {
 		return
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].mod.Before(files[j].mod) })
 	for _, f := range files {
-		if total <= maxInlineMediaBytes {
+		if total <= maxInlineMediaBytes.Load() {
 			break
 		}
 		if os.Remove(f.path) == nil {

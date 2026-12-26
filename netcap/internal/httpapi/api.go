@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/pprof"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -41,11 +42,13 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/v1/hooks", a.authF(a.hooks))
 	a.uiRoutes(mux)  // the native GUI: /v1/ui/… (ui.go)
 	a.apiRoutes(mux) // the APIs tab: /v1/api/… (apis.go)
-	// profiling (token needed): go tool pprof http://…/debug/pprof/profile?seconds=20&token=…
-	mux.HandleFunc("/debug/pprof/", a.authF(pprof.Index))
-	mux.HandleFunc("/debug/pprof/profile", a.authF(pprof.Profile))
-	mux.HandleFunc("/debug/pprof/heap", a.authF(pprof.Handler("heap").ServeHTTP))
-	mux.HandleFunc("/debug/pprof/goroutine", a.authF(pprof.Handler("goroutine").ServeHTTP))
+	// profiling is disabled by default; opt in with NETCAP_ENABLE_PPROF=1
+	if os.Getenv("NETCAP_ENABLE_PPROF") == "1" {
+		mux.HandleFunc("/debug/pprof/", a.authF(pprof.Index))
+		mux.HandleFunc("/debug/pprof/profile", a.authF(pprof.Profile))
+		mux.HandleFunc("/debug/pprof/heap", a.authF(pprof.Handler("heap").ServeHTTP))
+		mux.HandleFunc("/debug/pprof/goroutine", a.authF(pprof.Handler("goroutine").ServeHTTP))
+	}
 	for path, h := range a.Extra {
 		mux.HandleFunc(path, a.authF(h))
 	}
@@ -53,17 +56,14 @@ func (a *API) Handler() http.Handler {
 }
 
 func (a *API) ok(r *http.Request) bool {
-	if a.Token == "" {
-		return true
+	if strings.TrimSpace(a.Token) == "" {
+		return false
 	}
 	got := r.Header.Get("X-Netcap-Token")
 	if got == "" {
 		if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 			got = strings.TrimPrefix(h, "Bearer ")
 		}
-	}
-	if got == "" {
-		got = r.URL.Query().Get("token")
 	}
 	return subtle.ConstantTimeCompare([]byte(got), []byte(a.Token)) == 1
 }
