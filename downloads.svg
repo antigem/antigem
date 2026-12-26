@@ -20,57 +20,57 @@
             }
            </style>
 <rect class="bg" width="100%" height="100%" rx="14"/>
-<text x="30" y="43" class="heading" text-anchor="start">377,264 total release downloads</text>
-<text x="870" y="43" class="muted" text-anchor="end">25 Dec 2026 UTC</text>
-<text x="114" y="83" class="muted" text-anchor="end">377,264</text>
+<text x="30" y="43" class="heading" text-anchor="start">388,440 total release downloads</text>
+<text x="870" y="43" class="muted" text-anchor="end">26 Dec 2026 UTC</text>
+<text x="114" y="83" class="muted" text-anchor="end">388,440</text>
 <rect class="track" x="130" y="78" width="738" height="1"/>
 <text x="114" y="203" class="muted" text-anchor="end">321,602</text>
 <rect class="track" x="130" y="198" width="738" height="1"/>
-<polyline class="trend" points="130.0,198.0 314.5,171.8 499.0,142.7 683.5,113.6 868.0,78.0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<polyline class="trend" points="130.0,198.0 277.6,176.2 425.2,152.0 572.8,127.7 720.4,98.1 868.0,78.0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
 <text x="130" y="226" class="muted" text-anchor="start">21 Dec</text>
-<text x="870" y="226" class="muted" text-anchor="end">25 Dec</text>
+<text x="870" y="226" class="muted" text-anchor="end">26 Dec</text>
 <text x="30" y="280" class="heading" text-anchor="start">Stable releases</text>
-<text x="870" y="280" class="muted" text-anchor="end">Scale 0–85,737 APK downloads</text>
+<text x="870" y="280" class="muted" text-anchor="end">Scale 0–91,116 APK downloads</text>
 <text x="30" y="324" class="" text-anchor="start">v2.0.9</text>
 <rect class="track" x="210" y="308" width="550" height="20" rx="5"/>
 <rect class="stable" x="210" y="308" width="550.00" height="20" rx="5"/>
-<text x="870" y="324" class="" text-anchor="end">85,737</text>
+<text x="870" y="324" class="" text-anchor="end">91,116</text>
 <text x="30" y="363" class="" text-anchor="start">v2.0.8</text>
 <rect class="track" x="210" y="347" width="550" height="20" rx="5"/>
-<rect class="stable" x="210" y="347" width="340.17" height="20" rx="5"/>
-<text x="870" y="363" class="" text-anchor="end">53,028</text>
+<rect class="stable" x="210" y="347" width="320.18" height="20" rx="5"/>
+<text x="870" y="363" class="" text-anchor="end">53,042</text>
 <text x="30" y="402" class="" text-anchor="start">v2.0.7</text>
 <rect class="track" x="210" y="386" width="550" height="20" rx="5"/>
-<rect class="stable" x="210" y="386" width="158.62" height="20" rx="5"/>
+<rect class="stable" x="210" y="386" width="149.26" height="20" rx="5"/>
 <text x="870" y="402" class="" text-anchor="end">24,727</text>
 <text x="30" y="441" class="" text-anchor="start">v2.0.6</text>
 <rect class="track" x="210" y="425" width="550" height="20" rx="5"/>
-<rect class="stable" x="210" y="425" width="177.50" height="20" rx="5"/>
-<text x="870" y="441" class="" text-anchor="end">27,670</text>
+<rect class="stable" x="210" y="425" width="167.08" height="20" rx="5"/>
+<text x="870" y="441" class="" text-anchor="end">27,680</text>
 <text x="30" y="480" class="" text-anchor="start">v2.0.5</text>
 <rect class="track" x="210" y="464" width="550" height="20" rx="5"/>
-<rect class="stable" x="210" y="464" width="93.96" height="20" rx="5"/>
-<text x="870" y="480" class="" text-anchor="end">14,647</text>
+<rect class="stable" x="210" y="464" width="88.43" height="20" rx="5"/>
+<text x="870" y="480" class="" text-anchor="end">14,649</text>
 <text x="30" y="525" class="heading" text-anchor="start">Preview releases</text>
-<text x="870" y="525" class="muted" text-anchor="end">Scale 0–4,371 APK downloads</text>
-<text x="30" y="569" class="" text-anchor="start">v3.0.0-beta.6</text>
+<text x="870" y="525" class="muted" text-anchor="end">Scale 0–4,433 APK downloads</text>
+<text x="30" y="569" class="" text-anchor="start">v3.0.0-beta.7</text>
 <rect class="track" x="210" y="553" width="550" height="20" rx="5"/>
-<rect class="preview" x="210" y="553" width="550.00" height="20" rx="5"/>
-<text x="870" y="569" class="" text-anchor="end">4,371</text>
-<text x="30" y="608" class="" text-anchor="start">v3.0.0-beta.5</text>
+<rect class="preview" x="210" y="553" width="489.70" height="20" rx="5"/>
+<text x="870" y="569" class="" text-anchor="end">3,947</text>
+<text x="30" y="608" class="" text-anchor="start">v3.0.0-beta.6</text>
 <rect class="track" x="210" y="592" width="550" height="20" rx="5"/>
-<rect class="preview" x="210" y="592" width="353.83" height="20" rx="5"/>
-<text x="870" y="608" class="" text-anchor="end">2,812</text>
-<text x="30" y="647" class="" text-anchor="start">v3.0.0-beta.4</text>
+<rect class="preview" x="210" y="592" width="550.00" height="20" rx="5"/>
+<text x="870" y="608" class="" text-anchor="end">4,433</text>
+<text x="30" y="647" class="" text-anchor="start">v3.0.0-beta.5</text>
 <rect class="track" x="210" y="631" width="550" height="20" rx="5"/>
-<rect class="preview" x="210" y="631" width="376.10" height="20" rx="5"/>
-<text x="870" y="647" class="" text-anchor="end">2,989</text>
-<text x="30" y="686" class="" text-anchor="start">v3.0.0-beta.3</text>
+<rect class="preview" x="210" y="631" width="349.26" height="20" rx="5"/>
+<text x="870" y="647" class="" text-anchor="end">2,815</text>
+<text x="30" y="686" class="" text-anchor="start">v3.0.0-beta.4</text>
 <rect class="track" x="210" y="670" width="550" height="20" rx="5"/>
-<rect class="preview" x="210" y="670" width="108.72" height="20" rx="5"/>
-<text x="870" y="686" class="" text-anchor="end">864</text>
-<text x="30" y="725" class="" text-anchor="start">v3.0.0-beta.2</text>
+<rect class="preview" x="210" y="670" width="371.09" height="20" rx="5"/>
+<text x="870" y="686" class="" text-anchor="end">2,991</text>
+<text x="30" y="725" class="" text-anchor="start">v3.0.0-beta.3</text>
 <rect class="track" x="210" y="709" width="550" height="20" rx="5"/>
-<rect class="preview" x="210" y="709" width="211.02" height="20" rx="5"/>
-<text x="870" y="725" class="" text-anchor="end">1,677</text>
+<rect class="preview" x="210" y="709" width="108.06" height="20" rx="5"/>
+<text x="870" y="725" class="" text-anchor="end">871</text>
 </svg>
