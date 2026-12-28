@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP15 accepted for the tested scope.** 16/24 phases accepted, 48/72 numbered work items, 16/24 scenario groups and 16/24 exit reviews completed. [Evidence](EVIDENCE.md#acp15)
+**29 December 2026 · ACP16 accepted for the tested scope.** 17/24 phases accepted, 51/72 numbered work items, 17/24 scenario groups and 17/24 exit reviews completed. [Evidence](EVIDENCE.md#acp16)
 
-**Next step** — [ACP16.1](ROADMAP.md#acp16) · Review scoped MCP declarations and host service access.
+**Next step** — [ACP17.1](ROADMAP.md#acp17) · Show agent-owned child sessions, then deliver bounded app-owned assignment reports.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -28,7 +28,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp13"></a>[ACP13](ROADMAP.md#acp13) | Answer approvals and questions safely | Accepted | 3/3 | [T13 passed](EVIDENCE.md#acp13) | Reviewed |
 | <a id="acp14"></a>[ACP14](ROADMAP.md#acp14) | Serve scoped v1 file requests | Accepted | 3/3 | [T14 passed](EVIDENCE.md#acp14) | Reviewed |
 | <a id="acp15"></a>[ACP15](ROADMAP.md#acp15) | Manage terminals and running work | Accepted | 3/3 | [T15 passed](EVIDENCE.md#acp15) | Reviewed |
-| <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Planned | 0/3 | T16 pending | Pending |
+| <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Accepted | 3/3 | [T16 passed](EVIDENCE.md#acp16) | Reviewed |
 | <a id="acp17"></a>[ACP17](ROADMAP.md#acp17) | Show native children and return work | Planned | 0/3 | T17 pending | Pending |
 | <a id="acp18"></a>[ACP18](ROADMAP.md#acp18) | Operate across devices and headless hosts | Planned | 0/3 | T18 pending | Pending |
 | <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Planned | 0/3 | T19 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP16
+
+A session with profile policy mcp asks for a fresh selection after account review and before creating or restoring the session. The bridge reads the host’s existing server catalog, verifies selected declarations and mediates approved tools with short-lived identities. Status distinguishes transmission, connection, negotiated tools and successful use. Separate grants route file and command effects into the live review UI. [Results and recovery](EVIDENCE.md#acp16).
 
 ### 29 December 2026 · ACP15
 

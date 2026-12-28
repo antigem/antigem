@@ -159,8 +159,14 @@ func (m *Manager) files() fileStore {
 }
 
 func (c *Conn) fileOffer(f frame, d *Decision) error {
+	if c.peer.Version != 1 {
+		return ErrDenied
+	}
+	return c.prepareFileOffer(f, d)
+}
+func (c *Conn) prepareFileOffer(f frame, d *Decision) error {
 	var q textRequest
-	if c.peer.Version != 1 || json.Unmarshal(f.Params, &q) != nil || !c.knownSession(q.Session) || protectedFile(q.Path, q.Content != nil) {
+	if json.Unmarshal(f.Params, &q) != nil || !c.knownSession(q.Session) || protectedFile(q.Path, q.Content != nil) {
 		return ErrFileScope
 	}
 	switch f.Method {
@@ -203,7 +209,7 @@ func (m *Manager) effectOwner(view Viewer, actor, ticket, proof string, command 
 	if e != nil {
 		return t, e
 	}
-	if r.dialect != 1 || r.writer != view.Lease || !r.grant.Write || !r.grant.Decide || !r.workspaceCurrent() || r.closedSession || r.blocked {
+	if r.writer != view.Lease || !r.grant.Write || !r.grant.Decide || !r.workspaceCurrent() || r.closedSession || r.blocked {
 		return t, ErrDenied
 	}
 	c := r.process.conn
@@ -214,7 +220,7 @@ func (m *Manager) effectOwner(view Viewer, actor, ticket, proof string, command 
 	}
 	for key, cb := range c.incoming {
 		d := cb.decision
-		if d == nil || (command && d.command == nil || !command && d.file == nil) || d.Ticket != ticket || d.Proof != proof || d.claim != "" || d.Expires <= time.Now().UnixMilli() {
+		if r.dialect != 1 && cb.mcp == nil || cb.mcp != nil && cb.mcp.ctx.Err() != nil || d == nil || (command && d.command == nil || !command && d.file == nil) || d.Ticket != ticket || d.Proof != proof || d.claim != "" || d.Expires <= time.Now().UnixMilli() {
 			continue
 		}
 		allowed, e := r.effectiveRoots(c, d.Session)
@@ -243,7 +249,7 @@ func (m *Manager) withCurrent(t effectTicket, fn func(*Conn) error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	cb := c.incoming[t.key]
-	if cb != t.cb || c.auth.blocked || cb.decision.Expires <= time.Now().UnixMilli() {
+	if cb != t.cb || cb.mcp != nil && cb.mcp.ctx.Err() != nil || c.auth.blocked || cb.decision.Expires <= time.Now().UnixMilli() {
 		return ErrStale
 	}
 	allowed, e := r.effectiveRoots(c, cb.decision.Session)
@@ -259,7 +265,7 @@ func (m *Manager) fileOperation(op string, q localRequest, actor string) (any, e
 		if e != nil {
 			return nil, e
 		}
-		if !q.Trust || r.dialect != 1 {
+		if !q.Trust {
 			return nil, ErrDenied
 		}
 		c := r.process.conn
@@ -267,8 +273,14 @@ func (m *Manager) fileOperation(op string, q localRequest, actor string) (any, e
 		defer c.mu.Unlock()
 		switch q.Choice {
 		case "read":
+			if grant := c.mcpTools["read_text_file"]; grant != nil {
+				grant.cancel()
+			}
 			c.features.FilesRead = false
 		case "write":
+			if grant := c.mcpTools["write_text_file"]; grant != nil {
+				grant.cancel()
+			}
 			c.features.FilesWrite = false
 		default:
 			return nil, ErrDenied
@@ -377,7 +389,7 @@ func (m *Manager) fileCheckpoint(op string, q localRequest, actor string) (any, 
 	}
 	c := r.process.conn
 	c.mu.Lock()
-	permitted := r.dialect == 1 && c.features.FilesWrite && !c.auth.blocked
+	permitted := (r.dialect == 1 || c.hasMCPTool("write_text_file")) && c.features.FilesWrite && !c.auth.blocked
 	c.mu.Unlock()
 	if !permitted {
 		return nil, ErrDenied
@@ -450,7 +462,7 @@ func (m *Manager) fileCheckpoint(op string, q localRequest, actor string) (any, 
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.features.FilesWrite && !c.auth.blocked
+		return (r.dialect == 1 || c.hasMCPTool("write_text_file")) && c.features.FilesWrite && !c.auth.blocked
 	})
 	if e != nil {
 		return nil, e

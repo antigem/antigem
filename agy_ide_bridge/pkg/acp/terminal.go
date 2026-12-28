@@ -565,8 +565,14 @@ func (t *terminalBook) release(id string) {
 func (c *Conn) hasTerminals() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.terminals.running() }
 
 func (c *Conn) terminalOffer(f frame, d *Decision) error {
+	if c.peer.Version != 1 {
+		return ErrDenied
+	}
+	return c.prepareTerminalOffer(f, d)
+}
+func (c *Conn) prepareTerminalOffer(f frame, d *Decision) error {
 	var q terminalCreate
-	if c.peer.Version != 1 || json.Unmarshal(f.Params, &q) != nil || !c.knownSession(q.Session) || validateTerminal(q) != nil {
+	if json.Unmarshal(f.Params, &q) != nil || !c.knownSession(q.Session) || validateTerminal(q) != nil {
 		return ErrTerminal
 	}
 	d.Kind = "terminal"

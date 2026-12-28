@@ -187,6 +187,16 @@ In **Running work**, choose **Retained output** to inspect the latest output. **
 
 For v2 Preview, **Running work** shows the agent’s display terminals and tool calls. These displays cannot accept input. **Request cancellation** appears only when the agent offers it for that exact item. Wait for the terminal exit or tool status. A finished chat reply can leave a command running.
 
+## Share MCP services with an ACP agent
+
+Turn on **mcp** in the profile’s **Advanced** access limits. Start a new chat or open agent history. After any sign-in, **Choose services for this session** lists the host’s saved MCP settings and the available AntiGem services. Nothing is selected automatically. **Continue without MCP** starts with an empty list.
+
+Choose a server, limit its tool names if needed and set the access time from 1 to 120 minutes. **Add session JSON** accepts a JSON object keyed by server name. Choose **Refresh services** after editing it. A stdio entry uses a command with separate arguments and an environment object. HTTP and legacy v1 SSE entries use a type, URL and headers. For private fields use an empty value and enter a dedicated temporary credential in the masked field after selection. Never paste credentials into JSON.
+
+**Check selected services** verifies programs and contacts the selected network endpoints from the execution host. Review the transfer, program, tool restrictions and project. **Allow these services** lets the agent connect to those tools. A server can run with the permissions of its host account. The tools interface excludes server-initiated model requests. AntiGem’s file and command services require the corresponding profile permissions and a separate review for each request.
+
+Open **MCP services** → **Refresh services** in the chat to check declarations, connections, tool names and successful calls. **Revoke service** removes the selected grant. Changing an enabled server or account can stop its connection. For an expired or changed service, check the original host settings and review a new session. The agent may have its own separate tools.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

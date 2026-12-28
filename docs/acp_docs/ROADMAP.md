@@ -253,11 +253,11 @@ After ACP13–14 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP09, 13–15 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp16)
 
-- [ ] **ACP16.1** Reuse the app’s server settings and project scope. Offer only explicitly selected declarations compatible with this dialect and reachable on the execution host. Preview exact transfer and launch impact.
-- [ ] **ACP16.2** Separate stdio, HTTP and legacy v1 SSE. Use narrow identities for app tools. Define opt-in scoped file or command services over MCP where v2 agents request them. Keep file, command and delegation grants distinct. Distinguish declared servers from observed successful calls.
-- [ ] **ACP16.3** Enforce revocation, peer account boundaries, TTL and recursion controls. Report unreachable, missing transport, unavailable credential, rejected launch and partial tool exposure individually.
-- [ ] **ACP16.T** T16 · Serve two dummy servers. Decline one, rotate the other, change host and verify no inheritance. Test unreachable loopback, missing tools, duplicate names, revoked identity, wrong dialect and recursive delegation.
-- [ ] **ACP16.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP16.1** Reuse the app’s server settings and project scope. Offer only explicitly selected declarations compatible with this dialect and reachable on the execution host. Preview exact transfer and launch impact.
+- [x] **ACP16.2** Separate stdio, HTTP and legacy v1 SSE. Use narrow identities for app tools. Define opt-in scoped file or command services over MCP where v2 agents request them. Keep file, command and delegation grants distinct. Distinguish declared servers from observed successful calls.
+- [x] **ACP16.3** Enforce revocation, peer account boundaries, TTL and recursion controls. Report unreachable, missing transport, unavailable credential, rejected launch and partial tool exposure individually.
+- [x] **ACP16.T** T16 · Serve two dummy servers. Decline one, rotate the other, change host and verify no inheritance. Test unreachable loopback, missing tools, duplicate names, revoked identity, wrong dialect and recursive delegation.
+- [x] **ACP16.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Remove the specific grant and disconnect sessions that cannot drop it safely. Retain unrelated server settings.
 

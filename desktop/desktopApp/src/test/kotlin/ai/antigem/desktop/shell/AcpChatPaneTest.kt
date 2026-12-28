@@ -310,6 +310,70 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun chooseOneServiceAndRevokeWithoutLaunchingAnother() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val project=temp.newFolder()
+        val home=temp.newFolder()
+        val state=temp.newFolder()
+        val cfg=state.resolve(".gemini/config/mcp_config.json")
+        requireNotNull(cfg.parentFile).mkdirs()
+        cfg.writeText("""{"mcpServers":{"temporary":{"url":"http://127.0.0.1:1/tools","headers":{"Authorization":"stored-sample"}}}}""")
+        withAcpBridge(state) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember{DesktopAcp(scope,home){api}}
+                    DisposableEffect(owner){onDispose{owner.close()}}
+                    LaunchedEffect(owner){
+                        val profiles=owner.chat.profiles
+                        val item=profiles.storage.save(ai.antigem.data.agent.acp.mcpDraft(requireNotNull(peer),project,2))
+                        owner.chat.startProfile(profiles.reviewTest(profiles.preflight(item),chat=true),owner::select)
+                    }
+                    AcpLaunchDialog(owner.chat,select=owner::select)
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(640.dp,630.dp)){AcpChatPane(owner)}
+                }
+            }
+            fun pick(tag:String){
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+                compose.onNodeWithTag(tag).performClick()
+            }
+            try {
+                waitFor(L.acp.mcpDuration)
+                compose.onNodeWithText(L.acp.mcpReview+" · 0").assertIsNotEnabled()
+                pick("mcpPick-temporary")
+                val key="mcpKey-temporary-Authorization"
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(key))
+                compose.onNodeWithTag(key).performTextInput("disposable")
+                pick("mcpPick-temporary")
+                pick("mcpPick-temporary")
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(key))
+                val cleared=compose.onNodeWithTag(key).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText]
+                check(cleared.text.isEmpty())
+                pick("mcpPick-temporary")
+                pick("mcpPick-antigem-status")
+                compose.onNodeWithText(L.acp.mcpReview+" · 1").performScrollTo().performClick()
+                waitFor(L.acp.mcpStart)
+                compose.onNodeWithText(L.acp.mcpStart).assertIsNotEnabled()
+                pick("mcpAgree")
+                compose.onNodeWithText(L.acp.mcpStart).assertIsEnabled().performScrollTo().performClick()
+                waitFor(L.common.send)
+                compose.onNodeWithText(L.acp.mcpTitle).performScrollTo().performClick()
+                waitFor(L.acp.mcpSent)
+                compose.onNodeWithText(L.acp.mcpUnverified).assertExists()
+                compose.onNodeWithText(L.acp.mcpRevoke).performScrollTo().performClick()
+                waitFor(L.acp.mcpRevokeHint)
+                compose.onNode(hasText(L.acp.mcpRevoke) and hasAnyAncestor(isDialog()) and
+                    hasAnyAncestor(hasAnyDescendant(hasText(L.acp.mcpRevokeHint)))).performClick()
+                waitFor(L.acp.mcpRevoked)
+            } finally {
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun commandRequiresTwoConfirmationsAndDisplaysReleasedOutput() {
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

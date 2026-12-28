@@ -292,6 +292,11 @@ func (m *Manager) accountSession(ctx context.Context, v Viewer, a Authority, epo
 	if e := m.bindAccount(v, a.Actor, epoch); e != nil {
 		return nil, e
 	}
+	if owner, e := m.accountOwner(v, a.Actor); e != nil {
+		return nil, e
+	} else if owner.needsMCP() {
+		return map[string]bool{"mcp": true}, nil
+	}
 	if a.Purpose == "history" {
 		return map[string]bool{"directory": true}, nil
 	}

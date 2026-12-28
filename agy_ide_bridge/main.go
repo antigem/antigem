@@ -197,6 +197,9 @@ func earlyMode(args []string) string {
 
 func main() {
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "--acp-mcp" {
+		os.Exit(acp.MCPStdio(os.Stdin, os.Stdout))
+	}
 	if len(args) == 1 && args[0] == "--acp-fixture" {
 		os.Exit(acp.Fixture(os.Stdin, os.Stdout))
 	}
@@ -871,12 +874,17 @@ func run(options devicelink.Options, args []string) int {
 	// Only a loopback full host may offer the local authenticated service.
 	acpService := acp.NewLocal(cfg.HomeDir, buildinfo.Version(), options.Mode == devicelink.Full && net.ParseIP(cfg.Bind).IsLoopback())
 	defer acpService.Close()
+	acpService.SetMCPEndpoint(cfg.Bind, cfg.Port)
 	acpHandler := security.AuthMiddleware(secToken, acpService)
 
 	// Global Panic Recovery & Error Logging Middleware:
 	// 1. Prevents any API handler panic or crash from bringing down the Go server
 	// 2. Formats and prints truncated request payload, query params, and error details to stdout/log stream
 	recoveryHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/acp/mcp" || r.URL.Path == "/api/acp/mcp/sse" {
+			acpService.ServeMCP(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/acp/") {
 			acpHandler.ServeHTTP(w, r)
 			return

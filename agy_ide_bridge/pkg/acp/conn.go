@@ -43,6 +43,7 @@ type request struct {
 	done    chan result
 }
 type callback struct {
+	mcp      *mcpCallback
 	commands map[string]*terminalPlan
 	internal bool
 	cancel   chan struct{}
@@ -60,6 +61,8 @@ type write struct {
 }
 
 type Conn struct {
+	mcpGrants       []*mcpGrant
+	mcpTools        map[string]*mcpGrant
 	terminals       terminalBook
 	items           map[liveItemID]*LiveItem
 	childPaths      map[string]childRoot

@@ -42,6 +42,7 @@ internal class AcpChatBackend(
     val settingsOpen = MutableStateFlow(false)
     val settingsBusy = MutableStateFlow(false)
     val login = MutableStateFlow<AcpLogin?>(null)
+    val mcpSetup = MutableStateFlow<AcpMcpSetup?>(null)
     val activity=MutableStateFlow(AcpActivity())
     val promptCaps=MutableStateFlow(AcpPromptCaps())
     val pendingMedia=MutableStateFlow(AcpPending())
@@ -71,6 +72,7 @@ internal class AcpChatBackend(
         val projection=AcpReplay(requireNotNull(binding.peer),binding.chat,preview)
         var savedRevision = binding.revision
         var seq = 0L
+        var mcp = false
         var pendingStop = false
         var submitted = false
     }
@@ -231,6 +233,9 @@ internal class AcpChatBackend(
             if ("account" in response) {
                 login.value = AcpLogin(checked.api,viewer,checked.draft.label,opening,response.obj("account"))
                 browsing.value = false
+            } else if (response["mcp"]==JsonPrimitive(true)){
+                mcpSetup.value=AcpMcpSetup(opening,viewer,false)
+                browsing.value=false
             } else if (opening.history) {
                 require(response["directory"] == JsonPrimitive(true))
                 showSessions(opening,viewer,false)
@@ -272,11 +277,12 @@ internal class AcpChatBackend(
         canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
+        session.mcp=state.check.report.obj("policies")["mcp"]==JsonPrimitive(true)
         live = session
         if (!warning) {
             bindDecisions(session)
             val policies=state.check.report.obj("policies")
-            if (state.dialect==2 || listOf("filesRead","filesWrite","terminal").any{ policies[it]==JsonPrimitive(true) }) {
+            if (state.dialect==2 || session.mcp || listOf("filesRead","filesWrite","terminal").any{ policies[it]==JsonPrimitive(true) }) {
                 val owner=decisions.value
                 scope.launch {
                     try {owner?.refresh()}catch(e:CancellationException){throw e}catch(_:Exception){}
@@ -378,9 +384,42 @@ internal class AcpChatBackend(
         if (withContext(io) { profiles.storage.current(state.check.draft.id) } != state.check.draft) throw AcpFailure("stale")
         val peer = dialog.openSession()
         if (login.value !== dialog) throw AcpFailure("stale")
-        try { if (state.history) showSessions(state,dialog.viewer,true) else finishOpening(state,dialog.viewer,peer,open) }
+        try {
+            if(dialog.awaitingMcp) mcpSetup.value=AcpMcpSetup(state,dialog.viewer,true)
+            else if (state.history) showSessions(state,dialog.viewer,true)
+            else finishOpening(state,dialog.viewer,peer,open)
+        }
         catch (e: Exception) { stopProcess(dialog.api,dialog.viewer); throw e }
         finally { dialog.clear(); if (login.value === dialog) login.value = null }
+    }
+
+    fun dismissMcp(dialog:AcpMcpSetup) {
+        if(mcpSetup.value!==dialog)return
+        mcpSetup.value=null
+        dialog.clear()
+        stopProcess(dialog.api,dialog.viewer)
+    }
+    suspend fun continueAfterMcp(dialog:AcpMcpSetup,approval:AcpMcpMenu,open:(String)->Unit) {
+        val state=dialog.opening
+        require(mcpSetup.value===dialog && !disposed && state.token==epoch)
+        val current=withContext(io) { profiles.storage.current(state.check.draft.id) }
+        if(current!=state.check.draft)throw AcpFailure("stale")
+        try {
+            val result=dialog.submit(approval)
+            if(mcpSetup.value!==dialog||state.token!=epoch)throw AcpFailure("stale")
+            if(state.history){
+                require(result["directory"]==JsonPrimitive(true))
+                showSessions(state,dialog.viewer,dialog.authenticated)
+            }else finishOpening(state,dialog.viewer,result.text("session"),open,authenticated=dialog.authenticated)
+            mcpSetup.value=null
+            dialog.clear()
+        }catch(e:AcpFailure){
+            if(e.reason !in setOf("stale","mcp_changed")) {
+                launchError.value=errorText(e)
+                dismissMcp(dialog)
+            }
+            throw e
+        }
     }
 
     suspend fun reconnectAfterTerminal(dialog: AcpLogin, open: (String) -> Unit) {
@@ -689,6 +728,7 @@ internal class AcpChatBackend(
             }
         }
         decisions.value?.jobs?.preview=s.preview!=null
+        decisions.value?.mcp?.enabled=s.mcp
     }
 
     fun openDecisions(id: String) {
@@ -817,7 +857,7 @@ internal class AcpChatBackend(
                 val preview = s.preview ?: error("Unexpected preview acknowledgment")
                 messages.value = preview.inserted(requireNotNull(params).text("messageId"), nonce, messages.value)
             }
-            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create")) {
+            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create","mcp/tool")) {
                 decisions.value?.refresh()
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
@@ -839,7 +879,7 @@ internal class AcpChatBackend(
                 }
                 if(params.text("sessionId")==s.binding.peer)messages.value=s.projection.v1(messages.value,update,live=true)
             }
-            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create") &&
+            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create","mcp/tool") &&
                 alerts.value?.pending?.any { it.ticket==e.field("ticket") } == true) decisions.value?.refresh()
             "turn_end" -> {
                 requireNotNull(params)
@@ -951,6 +991,7 @@ internal class AcpChatBackend(
     @Synchronized fun close() {
         disposed = true
         drafts.close()
+        mcpSetup.value?.let(::dismissMcp)
         agentSessions.value?.let(::dismissSessions)
         login.value?.let(::dismissAccount)
         dismiss()

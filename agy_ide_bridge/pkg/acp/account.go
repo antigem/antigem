@@ -191,6 +191,9 @@ func (c *Conn) accountChange(next AuthStatus, force bool) error {
 		}
 		b.blocked = true
 		c.terminals.stop()
+		for _, g := range c.mcpGrants {
+			g.cancel()
+		}
 		if c.activity != nil && c.activity.prompt != nil && !c.activity.prompt.delivered {
 			c.activity.prompt.outcome <- "unconfirmed"
 			c.activity.prompt.delivered = true

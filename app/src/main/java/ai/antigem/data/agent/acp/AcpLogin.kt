@@ -18,6 +18,8 @@ internal class AcpLogin(
 ) {
     val decisions=AcpDecisions(api,{viewer})
     val view = MutableStateFlow(initial)
+    var awaitingMcp=false
+        private set
     private var closed = false
     private fun checkLive() { if (closed || !api.isCurrent()) throw AcpFailure("stale") }
     fun clear() {
@@ -88,6 +90,7 @@ internal class AcpLogin(
         if (s.field("state") == "unauthenticated" || s["blocked"] == JsonPrimitive(true) || s["busy"] == JsonPrimitive(true))
             throw AcpFailure("account_changed")
         val result = call("continue",true)
+        if(result["mcp"]==JsonPrimitive(true)){awaitingMcp=true;return ""}
         if (opening.history) { require(result["directory"] == JsonPrimitive(true)); return "" }
         return result.text("session")
     }

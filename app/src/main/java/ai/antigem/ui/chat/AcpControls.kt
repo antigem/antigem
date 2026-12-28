@@ -25,6 +25,12 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = tru
         else LaunchedEffect(pending) { backend.dismissAccount(pending) }
         return
     }
+    val mcp by backend.mcpSetup.collectAsState()
+    mcp?.let{dialog->
+        if(allowLaunch) AcpMcpPicker(backend,dialog,select)
+        else LaunchedEffect(dialog){backend.dismissMcp(dialog)}
+        return
+    }
     val sessions by backend.agentSessions.collectAsState()
     sessions?.let { directory ->
         if (allowLaunch) AcpAgentHistory(backend,directory,select)

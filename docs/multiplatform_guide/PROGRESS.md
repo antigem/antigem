@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP16 · Separate ACP track
+
+The same host MCP catalog now feeds a per-ACP-session picker on Android and desktop. The private bridge serves scoped tools with separate revocation and no general device or agent grants. No new Settings page or Android plugin runtime on desktop. [Evidence](../acp_docs/EVIDENCE.md#acp16). Migration phase totals and next step are unchanged.
+
 ### 29 December 2026 · ACP15 · Separate ACP track
 
 The existing Go host supervises v1 terminals and validates item cancellation. Shared Android and desktop controls handle approval, output inspection and recovery. Browser, interactive login, SSH and Termux shell UI remain independent. [Evidence](../acp_docs/EVIDENCE.md#acp15). Migration phase totals and next step are unchanged.

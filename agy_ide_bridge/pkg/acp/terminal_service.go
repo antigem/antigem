@@ -88,7 +88,11 @@ func (m *Manager) approveTerminal(op string, q localRequest, actor string) (any,
 	}
 	job, launchErr := launchTerminal(t.r.ctx, review, m.journal, principal, command.Session, authorized)
 	if job != nil {
-		c.workers.Go(func() { job.supervise(t.r.ctx, c) })
+		lifetime := t.r.ctx
+		if t.cb.mcp != nil {
+			lifetime = t.cb.mcp.ctx
+		}
+		c.workers.Go(func() { job.supervise(lifetime, c) })
 	}
 	if launchErr != nil {
 		_ = m.withCurrent(t, func(c *Conn) error { return c.answer(t.key, t.cb, rpcError(t.cb.id, -32603), "answered") })
@@ -133,7 +137,7 @@ func (m *Manager) terminalOperation(ctx context.Context, op string, q localReque
 			return nil, e
 		}
 		var old []TerminalRow
-		if r.dialect == 1 && r.profile.spec.Features.Terminal {
+		if r.profile.spec.Features.Terminal {
 			old, e = m.journal.terminalHistory(principal)
 			if e != nil {
 				return nil, e
@@ -144,7 +148,7 @@ func (m *Manager) terminalOperation(ctx context.Context, op string, q localReque
 		if c.auth.blocked {
 			return nil, ErrAccount
 		}
-		out := TerminalList{Enabled: r.dialect == 1 && c.features.Terminal}
+		out := TerminalList{Enabled: r.dialect == 1 && c.features.Terminal || c.hasMCPTool("run_command")}
 		known := make(map[string]bool)
 		for id, job := range c.terminals.jobs {
 			out.Jobs = append(out.Jobs, job.row())
@@ -163,9 +167,6 @@ func (m *Manager) terminalOperation(ctx context.Context, op string, q localReque
 		slices.SortFunc(out.Jobs, func(a, b TerminalRow) int { return int(b.Created - a.Created) })
 		out.Items = c.liveItems()
 		return out, nil
-	}
-	if r.dialect != 1 {
-		return nil, ErrDenied
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -211,6 +212,9 @@ func (m *Manager) terminalOperation(ctx context.Context, op string, q localReque
 // With c.mu held, stop only client-owned commands and fence all new
 // approvals. Output is retained for the operator while the session exists.
 func (c *Conn) withdrawTerminals() error {
+	if g := c.mcpTools["run_command"]; g != nil {
+		g.cancel()
+	}
 	c.features.Terminal = false
 	c.terminals.stop()
 	for key, cb := range c.incoming {

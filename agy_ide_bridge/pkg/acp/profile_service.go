@@ -216,6 +216,9 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 					return map[string]any{"viewer": viewer, "version": peer.Version, "account": account}, nil
 				}
 			}
+			if e == nil && out.Policies["mcp"] {
+				return map[string]any{"viewer": viewer, "version": peer.Version, "mcp": true}, nil
+			}
 			if e == nil && history {
 				return map[string]any{"viewer": viewer, "version": peer.Version, "directory": true}, nil
 			}

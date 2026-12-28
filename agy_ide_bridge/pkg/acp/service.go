@@ -35,6 +35,7 @@ func NewLocal(home, version string, full bool) *Local {
 	root := filepath.Join(home, ".antigem_bridge")
 	cfg := LocalOptions(filepath.Join(root, "acp"), version)
 	cfg.Full = full
+	cfg.MCPHome = home
 	return &Local{cfg: cfg, directory: filepath.Join(root, "acp-example")}
 }
 
@@ -73,6 +74,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	MCP          MCPRequest       `json:"mcp,omitzero"`
 	Job          TerminalAction   `json:"job,omitzero"`
 	File         FileAction       `json:"file,omitzero"`
 	Answer       DecisionReply    `json:"answer,omitzero"`
@@ -144,6 +146,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrMCP):
+			fail(409, "mcp_changed")
 		case errors.Is(err, ErrTerminal):
 			fail(403, "terminal_invalid")
 		case errors.Is(err, ErrTerminalProgram):
@@ -230,6 +234,12 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "mcp_list", "mcp_review", "mcp_apply", "mcp_status", "mcp_revoke":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.mcpOperation(ctx, op, q, localActor)
 	case "terminal_review", "terminal_start", "terminal_jobs", "terminal_output", "terminal_signal", "terminal_withdraw", "item_cancel":
 		m, e := s.open()
 		if e != nil {

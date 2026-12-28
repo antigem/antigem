@@ -19,6 +19,16 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 {
+		switch os.Args[1] {
+		case "--acp-mcp-peer":
+			os.Exit(runMCPPeer())
+		case "--acp-mcp-stdio":
+			os.Exit(runMCPServer())
+		case "--acp-mcp":
+			os.Exit(MCPStdio(os.Stdin, os.Stdout))
+		}
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--acp-terminal-peer" {
 		os.Exit(runTerminalPeer())
 	}

@@ -335,7 +335,7 @@ func (m *Manager) decisions(v Viewer, actor string) (Inbox, error) {
 	if c.auth.blocked {
 		return Inbox{}, ErrAccount
 	}
-	out := Inbox{Terminal: r.dialect == 1 && (c.features.Terminal || len(c.terminals.jobs) > 0 || len(c.terminals.recent) > 0), FilesRead: r.dialect == 1 && c.features.FilesRead, FilesWrite: r.dialect == 1 && c.features.FilesWrite,
+	out := Inbox{Terminal: r.dialect == 1 && c.features.Terminal || c.hasMCPTool("run_command") || len(c.terminals.jobs) > 0 || len(c.terminals.recent) > 0, FilesRead: r.dialect == 1 && c.features.FilesRead || c.hasMCPTool("read_text_file"), FilesWrite: r.dialect == 1 && c.features.FilesWrite || c.hasMCPTool("write_text_file"),
 		Profile: r.grant.Profile, Account: r.grant.Account, Host: m.journal.host, Workspace: r.grant.Workspace,
 		Chat: v.Chat, Root: r.session, Generation: v.Generation, Persistent: r.mayPersist()}
 	for _, cb := range c.incoming {

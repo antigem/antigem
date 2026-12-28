@@ -163,6 +163,12 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 		m.mu.Unlock()
 		return fail, ErrDenied
 	}
+	servers, err := m.mcpDeclarations(r)
+	if err != nil {
+		c.mu.Unlock()
+		m.mu.Unlock()
+		return fail, err
+	}
 	stage := newStage(r.dialect, method, id, replay)
 	c.stage = stage
 	c.log.retain = true
@@ -176,7 +182,7 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 	r.management = true
 	r.opening = id
 	m.mu.Unlock()
-	params := map[string]any{"cwd": r.grant.Workspace, "mcpServers": []any{}}
+	params := map[string]any{"cwd": r.grant.Workspace, "mcpServers": servers}
 	if caps.Roots {
 		params["additionalDirectories"] = r.roots()
 	}
@@ -186,7 +192,7 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 	if replay && r.dialect == 2 {
 		params["replayFrom"] = map[string]string{"type": "start"}
 	}
-	err := setupSettings(ctx, c, r.profile.spec, id, params)
+	err = setupSettings(ctx, c, r.profile.spec, id, params)
 	if err == nil {
 		_, err = m.dispatch(ctx, v, actor, "open/"+v.Generation, method, encode(params))
 	}
@@ -219,6 +225,11 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 	if m.nativeBusy(r, stage.root) || !r.workspaceCurrent() || r.writer != v.Lease || !r.views[v.Lease].After(m.cfg.Now()) {
 		r.blocked = true
 		return fail, ErrStale
+	}
+	for _, g := range r.mcp.grants {
+		g.mu.Lock()
+		g.status.Declared = true
+		g.mu.Unlock()
 	}
 	r.session = stage.root
 	r.blocked = stage.setup.Warning
@@ -374,6 +385,9 @@ func (m *Manager) manageSession(ctx context.Context, op string, v Viewer, actor,
 		return r.pages.add(result, r.grant.Workspace, caps)
 	case "session_close":
 		r.closedSession = true
+		for _, g := range r.mcp.grants {
+			g.cancel()
+		}
 		c.mu.Lock()
 		err := c.withdrawTerminals()
 		c.mu.Unlock()

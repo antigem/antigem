@@ -391,7 +391,9 @@ func (c *Conn) cancelCallback(key string) error {
 }
 
 func (c *Conn) answer(key string, cb *callback, f frame, kind string) error {
-	if err := c.enqueue(f, ""); err != nil {
+	if cb.mcp != nil {
+		cb.mcp.response <- f
+	} else if err := c.enqueue(f, ""); err != nil {
 		return err
 	}
 	cb.timer.Stop()

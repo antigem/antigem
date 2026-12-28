@@ -32,6 +32,7 @@ func (a Authority) permits(p Launch) bool {
 }
 
 type ManagerOptions struct {
+	MCPAddress, MCPHome    string
 	State, Version         string
 	Full                   bool
 	Limits                 Limits
@@ -61,6 +62,7 @@ type Manager struct {
 }
 
 type run struct {
+	mcp                        mcpBook
 	undo                       map[string]*fileProposal
 	changedFiles               map[string]string
 	contextSent                bool
