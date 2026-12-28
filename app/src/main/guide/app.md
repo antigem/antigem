@@ -145,6 +145,16 @@ To browse the agent’s own sessions, open its saved profile, choose **Check wit
 
 **Rename at agent**, **Close session** and **Delete at agent** are separate operations. Close or finish active work before deleting. If the original session cannot be resumed, select **Start fresh** in local history. Review or clear the proposed text in the profile editor before opening the new chat. The text becomes an editable draft and needs a separate send.
 
+## Configure the active ACP agent
+
+For a saved profile choose **Check without starting** → **Inspect agent settings**. This is a separate, approved program launch. The program may start helpers to discover options. Suggested settings stay provisional until the session opens. If the agent doesn’t support advance inspection, use **Agent controls** in the chat.
+
+In **Advanced**, choose the agent default or add explicit **System instructions**. Review every text block, root and variable in the launch preview. Replacing built-in instructions needs separate agent support. **Context for this session** adds selected text after the first message block. It isn’t a system instruction. A project file does not choose these instructions for you.
+
+Use **Agent controls** → **Session settings** to search the agent’s current choices. Choose a value, then **This session** to apply it now. **Save as profile default** writes a future preference. Changing a model can remove choices such as effort or speed. If a required preference was ignored, resolve it or explicitly accept the reported values before sending.
+
+Type a slash at the start of a message to complete an advertised agent command. Selecting a suggestion fills the composer. **Agent controls** → **Agent commands** shows input hints and an exact message preview. **Send to agent** targets this agent. **Literal message** adds a visible leading space. The agent controls how it interprets text. If a name also matches an AntiGem shortcut, the Android composer asks before sending to the agent. Cancel to keep editing. Command lists can change during work.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

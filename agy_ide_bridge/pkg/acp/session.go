@@ -28,6 +28,13 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if v.Lease != r.writer || r.management || r.closedSession || !r.grant.Write || !r.workspaceCurrent() || r.session == "" {
 		return ErrDenied
 	}
+	c := r.process.conn
+	c.mu.Lock()
+	held := c.controls.view.Held
+	c.mu.Unlock()
+	if held {
+		return ErrControls
+	}
 	if r.process.conn.accountView().Blocked {
 		return ErrAccount
 	}
@@ -37,7 +44,14 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if r.turn != "" {
 		return ErrConflict
 	}
-	input := map[string]any{"sessionId": r.session, "prompt": []any{map[string]string{"type": "text", "text": text}}}
+	// Slash commands must be the leading content of the first text block.
+	blocks := []any{map[string]string{"type": "text", "text": text}}
+	if prefs := r.profile.spec.Settings; prefs != nil && !r.contextSent {
+		for _, block := range prefs.Context {
+			blocks = append(blocks, map[string]string{"type": "text", "text": block.Text})
+		}
+	}
+	input := map[string]any{"sessionId": r.session, "prompt": blocks}
 	if r.dialect == 2 {
 		input["idempotencyKey"] = nonce
 	}
@@ -45,7 +59,6 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if err = m.journal.reserve(r.owner, nonce, hashKey("session/prompt", string(params))); err != nil {
 		return err
 	}
-	c := r.process.conn
 	pending, err := c.begin("session/prompt", params)
 	if err != nil {
 		if m.journal.settle(r.owner, nonce, "unsent") != nil {
@@ -54,6 +67,7 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 		return err
 	}
 	r.turn = nonce
+	r.contextSent = true
 	m.all.Go(func() {
 		raw, e := pending.await(r.ctx)
 		if r.dialect == 2 {

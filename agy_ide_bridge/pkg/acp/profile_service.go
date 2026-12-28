@@ -163,6 +163,11 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	a := Authority{Actor: localActor, Profile: spec.Profile, Revision: spec.Revision, Account: spec.Account,
 		Context: context.Background(), Workspace: spec.Workspace, Launch: true, Write: false, Decide: false,
 		Fingerprint: out.Fingerprint, Purpose: "initialize"}
+	options := op == "profile_options" || op == "profile_options_review"
+	if options {
+		a.Purpose = "options"
+	}
+	spec.Features.BooleanOptions = chat || options
 	if chat {
 		spec.Features.TerminalLogin = true
 		spec.Features.URLs = true
@@ -174,9 +179,9 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		a.Decide = true
 	}
 	switch op {
-	case "profile_review", "profile_chat_review", "profile_history_review":
+	case "profile_review", "profile_chat_review", "profile_history_review", "profile_options_review":
 		return m.Review(a, q.Chat, spec)
-	case "profile_test", "profile_start", "profile_history":
+	case "profile_test", "profile_start", "profile_history", "profile_options":
 		if !q.Trust {
 			return nil, ErrDenied
 		}
@@ -216,6 +221,22 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 				return nil, e
 			}
 			return map[string]any{"viewer": viewer, "version": peer.Version, "session": session}, nil
+		}
+		if options {
+			stop, done := context.WithTimeout(context.Background(), 35*time.Second)
+			defer done()
+			defer m.Stop(stop, b, a.Actor)
+			m.mu.Lock()
+			owner, e := m.access(b, a.Actor)
+			m.mu.Unlock()
+			if e != nil {
+				return nil, e
+			}
+			list, e := querySettings(run, owner.process.conn, spec, "")
+			if e != nil {
+				return nil, e
+			}
+			return map[string]any{"version": peer.Version, "options": list}, nil
 		}
 		stop, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()

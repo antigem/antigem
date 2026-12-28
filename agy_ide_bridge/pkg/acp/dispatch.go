@@ -113,6 +113,12 @@ func (c *Conn) receive(raw []byte) error {
 				}
 				return nil
 			}
+			switch params.Update.Tag {
+			case "config_option_update", "available_commands_update", "current_mode_update":
+				if err := c.controlsUpdate(f.Params); err != nil {
+					return err
+				}
+			}
 			if c.activity != nil {
 				if err := c.activity.update(f.Params); err != nil {
 					return err
@@ -248,6 +254,11 @@ func (c *Conn) complete(key string, f frame) error {
 			return ErrProtocol
 		}
 	}
+	if p.method == "session/set_config_option" && err == nil {
+		if e := c.confirmOption(f.Result); e != nil {
+			return e
+		}
+	}
 	if p.work != nil && err == nil {
 		if e := p.work.ack(f.Result); e != nil {
 			return e
@@ -268,6 +279,9 @@ func (c *Conn) complete(key string, f frame) error {
 		c.stage = nil
 		if err == nil {
 			err = stage.finish(f.Result, Cursor{c.generation, c.log.seq + 1})
+			if err == nil {
+				err = c.setupControls(stage)
+			}
 			if err == nil && c.activity != nil {
 				err = c.activity.register(stage.root)
 			}

@@ -72,6 +72,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Control      ControlRequest   `json:"control,omitzero"`
 	Session      SessionRequest   `json:"session,omitzero"`
 	MethodID     string           `json:"methodId,omitempty"`
 	AccountEpoch uint64           `json:"accountEpoch,omitempty"`
@@ -134,6 +135,10 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrControls):
+			fail(409, "settings")
+		case errors.Is(err, ErrInstructions):
+			fail(409, "instructions")
 		case errors.Is(err, ErrReplay):
 			fail(409, "replay_incomplete")
 		case errors.Is(err, ErrCursor):
@@ -188,8 +193,17 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 			return nil, err
 		}
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
-	case "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
+	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "session_controls", "session_config", "session_accept":
+		if op != "session_controls" && !q.Trust {
+			return nil, ErrDenied
+		}
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.control(ctx, q.Viewer, localActor, op, q.Nonce, q.Control)
 	case "session_recover":
 		m, e := s.open()
 		if e != nil {

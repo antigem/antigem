@@ -18,6 +18,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
     val current by backend.currentConversation.collectAsState()
     val messages by backend.messages.collectAsState()
     val label by backend.agentLabel.collectAsState()
+    val controls by backend.controls.collectAsState()
     val example by backend.example.collectAsState()
     val busy by backend.isStreaming.collectAsState()
     val loading by backend.isLoadingConversation.collectAsState()
@@ -55,6 +56,19 @@ internal fun AcpChatPane(owner: DesktopAcp) {
             }
         }
         if (!chat.readOnly) {
+            val matches = controls.complete(draft.field.text)
+            if (matches.isNotEmpty()) ai.antigem.ui.chat.ProfileRow {
+                matches.forEach { command ->
+                    TextButton(onClick = {
+                        val text = command.text("") + " "
+                        owner.changed(chat.id,draft,androidx.compose.ui.text.input.TextFieldValue(
+                            text,androidx.compose.ui.text.TextRange(text.length)))
+                    }) { Text("/"+command.name+" · ACP") }
+                }
+            }
+            controls.findCommand(draft.field.text)?.hint?.takeIf { it.isNotEmpty() }?.let {
+                Text(it,style=MaterialTheme.typography.bodySmall)
+            }
             Row(Modifier.widthIn(max = 780.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(draft.field, { owner.changed(chat.id,draft,it) }, Modifier.weight(1f),

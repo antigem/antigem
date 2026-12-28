@@ -16,6 +16,7 @@ type setupItem struct {
 	Replay  bool           `json:"replay"`
 }
 type sessionSetup struct {
+	Controls     ControlView         `json:"controls"`
 	Session      string              `json:"session"`
 	Cursor       Cursor              `json:"cursor"`
 	Updates      []setupItem         `json:"updates"`

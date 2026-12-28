@@ -1109,7 +1109,9 @@ fun ChatScreen(
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
     val dshSlashCommands by viewModel.dshBackend.slashCommands.collectAsState()
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat || currentConv?.agent == AgentKind.ACP) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
+    val acpControls by viewModel.acp.controls.collectAsState()
+    val acpCommands = remember(acpControls) { acpControls.commands.map { it.item() } }
+    val effectiveSlashCommands = if (currentConv?.agent == AgentKind.ACP) acpCommands else if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1381,6 +1383,21 @@ fun ChatScreen(
 
 
     var userSentMessageTrigger by remember { mutableStateOf(0) }
+    var acpDestination by remember(currentConv?.id) { mutableStateOf<Pair<String,Long>?>(null) }
+    acpDestination?.let { (original,revision) ->
+        AcpDestinationDialog(original, { acpDestination=null }) { reviewed ->
+            acpDestination=null
+            if (currentConv?.agent != AgentKind.ACP || inputState.text.toString() != original ||
+                viewModel.acp.controls.value.revision != revision) {
+                ai.antigem.ui.components.AppToastHelper.showToast(L.acp.commandChanged)
+            } else if (viewModel.sendMessage(reviewed)) {
+                userSentMessageTrigger++
+                viewModel.clearDraft(activeDraftKey)
+                inputState.clearText()
+                inputExpanded=false
+            }
+        }
+    }
     // Antigravity: "Compact now" (context dialog) sends /compact, when the hub has it and the chat is free
     val agyCompact: (() -> Unit)? = if (isAgyChat && !isActivelyRunning && attachments.isEmpty() &&
         allSlashCommands.any { it.type == "command" && it.name.equals(ai.antigem.data.remote.SlashCommandsCache.COMPACT, ignoreCase = true) }
@@ -1500,7 +1517,7 @@ fun ChatScreen(
     )
 
     val currentModel = if (currentConv?.agent == AgentKind.ACP) {
-        AiModel("acp-profile", viewModel.acp.agentLabel.collectAsState().value, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
+        AiModel("acp-profile", acpControls.model ?: viewModel.acp.agentLabel.collectAsState().value, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
     } else if (isClaudeChat) {
         claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
@@ -1982,7 +1999,7 @@ fun ChatScreen(
             // opening the "/" menu reads the agent's skills again (at most every 10 s), so ones added meanwhile show
             var lastSlashRefresh by remember(scopeKey) { mutableStateOf(0L) }
             LaunchedEffect(scopeKey, isSlashActive) {
-                if (!isSlashActive) return@LaunchedEffect
+                if (!isSlashActive || currentConv?.agent == AgentKind.ACP) return@LaunchedEffect
                 val now = System.currentTimeMillis()
                 if (now - lastSlashRefresh < 10_000) return@LaunchedEffect
                 lastSlashRefresh = now
@@ -2000,7 +2017,10 @@ fun ChatScreen(
             val installedPlugins = ai.antigem.ui.browser.BrowserExtensionManager.instance.extensions.toList()
             val slashSuggestions = remember(scopeKey, slashQuery, effectiveSlashCommands, isSlashActive, slash?.nothingBefore, customCommands, installedPlugins) {
                 if (!isSlashActive) return@remember emptyList()
-                val candidates = if (slashQuery.startsWith("plu:", ignoreCase = true)) {
+                val candidates = if (currentConv?.agent == AgentKind.ACP) {
+                    // Peer commands take the first text block. Never borrow another agent's slash routing.
+                    if (slash?.nothingBefore == true) acpCommands else emptyList()
+                } else if (slashQuery.startsWith("plu:", ignoreCase = true)) {
                     ai.antigem.data.remote.PromptExpansion.pluginSuggestions(slashQuery.substring(4))
                 } else {
                     ai.antigem.data.remote.PromptExpansion.baseSlashItems(slash?.nothingBefore == true) + effectiveSlashCommands
@@ -2553,7 +2573,7 @@ fun ChatScreen(
                 else -> customAgy || systemConnectionState.isAuth
             },
             needsApiModel = needsApiModel,
-            offlineMessage = if (currentConv?.agent == AgentKind.ACP) L.acp.unavailable
+            offlineMessage = if (currentConv?.agent == AgentKind.ACP) (if (acpControls.held) L.acp.controlsRequired else L.acp.unavailable)
             else if (isAgyChat && isReconnecting) L.chat.screen.reconnectingToAntigravity
             else if (isAgyChat && agyReadFailed) L.chat.screen.antigravityDisconnected
             else if (ai.antigem.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
@@ -2585,13 +2605,20 @@ fun ChatScreen(
             thinkingPreference = thinkingPref,
             textFieldState = inputState,
             onPasteUris = ::attachPastedUris,
-            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ ai.antigem.ui.components.AppToastHelper.showToast(if (viewModel.acp.example.value) L.acp.hint else L.acp.promptHint) }) else openChatModelSelector,
-            onOpenThinkingSelector = { showThinkingSelector = true },
+            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ if (viewModel.acp.example.value) ai.antigem.ui.components.AppToastHelper.showToast(L.acp.hint) else viewModel.acp.showControls() }) else openChatModelSelector,
+            onOpenThinkingSelector = { if (currentConv?.agent == AgentKind.ACP) viewModel.acp.showControls() else showThinkingSelector = true },
             isStreaming = isActivelyRunning,
             isBackgroundActive = isBackgroundActive,
             onSendMessage = { text ->
+                if (currentConv?.agent == AgentKind.ACP && text.startsWith('/')) {
+                    val local = ai.antigem.data.remote.PromptExpansion.baseSlashItems(true).map { it.name }
+                    if (acpControls.collides(text,local)) {
+                        acpDestination=text to acpControls.revision
+                        return@ChatInputBar
+                    }
+                }
                 // dsh's "/model", "/settings"…: the app's screens
-                if (attachments.isEmpty() && ai.antigem.ui.dsh.runDshAppCommand(text, openChatModelSelector, navigation::dsh)) {
+                if (currentConv?.agent != AgentKind.ACP && attachments.isEmpty() && ai.antigem.ui.dsh.runDshAppCommand(text, openChatModelSelector, navigation::dsh)) {
                     viewModel.clearDraft(activeDraftKey)
                     inputState.clearText()
                     inputExpanded = false

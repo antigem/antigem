@@ -41,6 +41,7 @@ internal class AcpEditor(
     var installer by mutableStateOf<AcpInstallSession?>(null)
     var installs by mutableStateOf<JsonObject?>(null)
     var pending by mutableStateOf<AcpTestReview?>(null)
+    var provisional by mutableStateOf<List<AcpSetting>?>(null)
     var checked by mutableStateOf<AcpPreflight?>(null)
     var history by mutableStateOf<List<AcpDraft>>(emptyList())
     var conflict by mutableStateOf<AcpDraft?>(null)
@@ -64,6 +65,8 @@ internal class AcpEditor(
             catch (e: AcpFailure) {
                 error = when (e.reason) {
                     "stale","conflict","review_required" -> L.acp.reviewChanged
+                    "settings" -> L.acp.unsupportedOptions
+                    "instructions" -> L.acp.unsupportedSystem
                     "installation_policy" -> L.acp.installUnsupported
                     "installation_busy" -> L.acp.installBusy
                     "installation_integrity" -> L.acp.dependenciesChanged
@@ -101,7 +104,7 @@ internal class AcpEditor(
         resetCheck()
     }
 
-    fun resetCheck() { pending = null; checked = null; error = null; info = null }
+    fun resetCheck() { pending = null; provisional = null; checked = null; error = null; info = null }
     fun edit(doc: JsonObject, project: String = requireNotNull(draft).project) {
         if (busy) return
         draft = requireNotNull(draft).copy(document = doc, project = project)
@@ -409,6 +412,25 @@ private fun AcpSection.title() = when (this) {
 @Composable private fun ProfilePreview(e: AcpEditor, allowLaunch: Boolean) {
     val scope = rememberCoroutineScope()
     Text(L.acp.preflightInfo)
+    e.provisional?.let { options ->
+        Text(L.acp.provisional, style=MaterialTheme.typography.titleMedium)
+        if (options.isEmpty()) Text(L.acp.noControls)
+        var filter by remember(options) { mutableStateOf("") }
+        var limit by remember(options,filter) { mutableIntStateOf(40) }
+        ProfileField(L.acp.settingsSearch,filter,limit=160) { filter=it }
+        val matches=options.filter { it.matches(filter) }
+        matches.take(limit).forEach { option ->
+            key(option.id) {
+                AcpOptionEditor(option,enabled=!option.legacy && !e.busy,provisional=true,
+                    save={ value,required->
+                        e.edit(e.document.withAcpDefault(option,value,required))
+                        e.provisional=options
+                        e.info=L.acp.unsaved
+                    })
+            }
+        }
+        if(limit<matches.size) TextButton(onClick={limit+=40}) { Text(L.acp.more) }
+    }
     val check = e.checked ?: return
     val report = check.report
     Text(if (check.passed) L.acp.preflightPass else L.acp.preflightFail, style = MaterialTheme.typography.titleMedium)
@@ -429,6 +451,7 @@ private fun AcpSection.title() = when (this) {
         if (report.field("configFile").isNotBlank()) ProfileLabel(L.acp.configPath, report.field("configFile"))
         if (report.list("roots").isNotEmpty()) ProfileLabel(L.acp.extraRoots, report.list("roots").pretty())
         ProfileLabel(L.acp.modelSettings, listOf(report.field("model"),report.list("options").pretty()).joinToString(" "))
+        ContextDisclosure(report)
         ProfileLabel(L.acp.policies, report.obj("policies").pretty())
         ProfileLabel(L.acp.timeouts, report.obj("timeouts").pretty())
         ProfileLabel(L.acp.signature, report.text("fingerprint"))
@@ -461,6 +484,7 @@ private fun AcpSection.title() = when (this) {
         FilledTonalButton(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
             e.pending = e.actions.reviewTest(check)
         } }) { Text(L.acp.testConnection) }
+        OutlinedButton(enabled=!e.busy && !e.dirty,onClick={e.run(scope){e.pending=e.actions.reviewTest(check,options=true)}}){Text(L.acp.inspectOptions)}
     }
 }
 
@@ -491,7 +515,7 @@ private fun AcpSection.title() = when (this) {
     val scope = rememberCoroutineScope()
     val details = review.inspection
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (review.history) L.acp.historyWarning else if (review.chat) L.acp.chatWarning else L.acp.testWarning)
+        Text(if (review.options) L.acp.inspectOptionsHint else if (review.history) L.acp.historyWarning else if (review.chat) L.acp.chatWarning else L.acp.testWarning)
         ProfileLabel(L.acp.target, details.text("platform") + " · " + review.checked.host.takeLast(12))
         ProfileLabel(L.acp.program, details.text("program"))
         ProfileLabel(L.acp.argumentList, details.list("args").pretty())
@@ -501,11 +525,16 @@ private fun AcpSection.title() = when (this) {
         if (roots.isNotEmpty()) ProfileLabel(L.acp.extraRoots, roots.pretty())
         ProfileLabel("SHA-256", details.text("sha256"))
         ProfileLabel(L.acp.accountLabel, review.checked.draft.account)
+        if (review.chat) {
+            ContextDisclosure(review.checked.report)
+            ProfileLabel(L.acp.reviewChoices,review.checked.report.list("options").pretty())
+        }
         review.excerpt?.let { ProfileLabel(L.acp.freshContext,it) }
         ProfileRow {
             Button(enabled = !e.busy && allowed, onClick = { e.run(scope) {
                 try {
-                    if (review.chat) start(review)
+                    if (review.options) e.provisional=e.actions.inspectOptions(review)
+                    else if (review.chat) start(review)
                     else {
                         val version = e.actions.test(review)
                         e.info = L.acp.testPassed + " · ACP v" + version
@@ -517,7 +546,7 @@ private fun AcpSection.title() = when (this) {
                     e.once = ""
                     e.inputs = ""
                 }
-            } }) { Text(if (review.history) L.acp.historyLaunch else if (review.chat) L.acp.startChat else L.acp.testApprove) }
+            } }) { Text(if (review.options) L.acp.inspectOptionsStart else if (review.history) L.acp.historyLaunch else if (review.chat) L.acp.startChat else L.acp.testApprove) }
             TextButton(enabled = !e.busy, onClick = { e.pending = null }) { Text(L.common.cancel) }
         }
     }

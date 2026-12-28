@@ -61,6 +61,7 @@ type Manager struct {
 }
 
 type run struct {
+	contextSent                bool
 	writer                     string
 	management                 bool
 	opening                    string

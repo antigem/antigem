@@ -54,6 +54,7 @@ type write struct {
 }
 
 type Conn struct {
+	controls        controlBook
 	stage           *replayStage
 	onAccountChange func()
 	auth            authBook
@@ -336,6 +337,10 @@ type outbound struct {
 
 func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 	c.mu.Lock()
+	if method == "session/prompt" && c.controls.view.Held || (method == "session/set_config_option" || method == "session/set_mode") && c.controls.writeAt != 0 && c.controls.writeAt != c.controls.view.Revision {
+		c.mu.Unlock()
+		return nil, ErrControls
+	}
 	if c.auth.blocked && strings.HasPrefix(method, "session/") && method != "session/cancel" && method != "session/close" {
 		c.mu.Unlock()
 		return nil, ErrAccount

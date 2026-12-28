@@ -88,7 +88,13 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
-    if (!example && current?.readOnly == false) AcpSessionActions(backend,streaming)
+    val settings by backend.settingsOpen.collectAsState()
+    val controls by backend.controls.collectAsState()
+    if (!example && current?.readOnly == false) {
+        AcpSessionActions(backend,streaming)
+        if (controls.held) Text(L.acp.controlsRequired,color=MaterialTheme.colorScheme.error)
+        if (settings) AcpSettingsDialog(backend)
+    }
     if (q != null) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {

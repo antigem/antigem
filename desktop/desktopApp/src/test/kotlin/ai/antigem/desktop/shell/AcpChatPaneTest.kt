@@ -220,6 +220,53 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun chooseLiveModelAndResolveRequiredSetting() {
+        val peer = System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if (mounted) DesktopTheme(DesktopAppearancePrefs()) {
+                    val scope=rememberCoroutineScope()
+                    val owner=remember { DesktopAcp(scope,home) { api } }
+                    DisposableEffect(owner) { onDispose { owner.close() } }
+                    LaunchedEffect(owner) {
+                        val actions=owner.chat.profiles
+                        val draft=actions.storage.save(ai.antigem.data.agent.acp.optionsDraft(requireNotNull(peer),project,2))
+                        val check=actions.preflight(draft)
+                        owner.chat.startProfile(actions.reviewTest(check,chat=true),owner::select)
+                    }
+                    AcpLaunchDialog(owner.chat,select=owner::select)
+                    if (owner.visible.collectAsState().value) Box(Modifier.size(720.dp,640.dp)) { AcpChatPane(owner) }
+                }
+            }
+            fun choose(text:String) {
+                waitFor(text)
+                val node=compose.onAllNodesWithText(text).onFirst()
+                if (!node.isDisplayed()) node.performScrollTo()
+                node.assertIsEnabled().performClick()
+            }
+            try {
+                waitFor(L.acp.controlsRequired)
+                choose(L.acp.controls)
+                choose("Standard")
+                waitFor("Local models")
+                choose("Fastest")
+                choose(L.acp.sessionOnly)
+                waitFor(L.acp.controlsMissing+" · intensity")
+                compose.onNodeWithText(L.acp.acceptSettings).assertDoesNotExist()
+                choose(L.acp.close)
+                compose.onNodeWithText(L.acp.controlsRequired).assertDoesNotExist()
+                compose.onNodeWithText(L.common.send).assertExists()
+            } finally {
+                compose.runOnIdle { mounted=false }
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 

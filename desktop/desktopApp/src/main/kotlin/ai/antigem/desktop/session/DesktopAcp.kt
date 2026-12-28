@@ -44,7 +44,7 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
 
     init {
         store.bindQueue(scope, { kind, id, failed, stopped -> queue.finished(kind, id, failed, stopped) }, { _, _, _ -> })
-        scope.launch { combine(chat.isStreaming, store.currentConversation, chat.conversationError) { _, _, _ -> Unit }
+        scope.launch { combine(chat.isStreaming, store.currentConversation, chat.conversationError, chat.controls, chat.settingsBusy) { _, _, _, _, _ -> Unit }
             .collect { queue.refresh() } }
     }
 
@@ -53,6 +53,7 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
         visible.value = true
     }
     fun send(draft: DesktopComposer) {
+        if (chat.controls.value.held) { chat.showControls(); return }
         val text = draft.field.text
         if (text.isBlank() || !target().let { it?.available == true }) return
         when (queue.enqueueIfNeeded(text, emptyList())) {

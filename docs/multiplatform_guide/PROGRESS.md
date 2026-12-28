@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP11 · Separate ACP track
+
+The local ACP chat surfaces expose dynamic settings and agent commands. Android and desktop share profile disclosure and the option editor. Android confirms local slash-name collisions. Desktop Compose exercised required choices and dependency updates. [Evidence](../acp_docs/EVIDENCE.md#acp11). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP10 · Separate ACP track
 
 Android and desktop share local history, host-backed session management and bounded draft recovery. Desktop Compose restored history from the second page and closed the session while preserving the transcript. The changes do not grant Device Link access. [Evidence](../acp_docs/EVIDENCE.md#acp10). Migration phase totals and next step are unchanged.

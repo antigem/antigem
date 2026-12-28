@@ -235,6 +235,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     var confirm by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     ProfileRow {
+        TextButton(onClick=backend::showControls){Text(L.acp.controls)}
         TextButton(onClick=backend::manageAccount){Text(L.acp.authManage)}
         if (closable) TextButton(enabled=!busy,onClick={confirm=true}) {Text(L.acp.endSession)}
     }

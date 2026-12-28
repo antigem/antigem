@@ -157,6 +157,20 @@ internal object AcpDocuments {
             require(choices.size in 1..2 && choices.distinct() == choices && choices.all { it in 1..2 })
             require(!p.getValue("preferred").jsonPrimitive.isString && p.getValue("preferred").jsonPrimitive.int in choices)
         }
+        doc["systemPrompt"]?.jsonObject?.let { system ->
+            require(system.field("mode") in listOf("append","override"))
+            val blocks = system.getValue("blocks").jsonArray
+            require(blocks.size in 1..32)
+            blocks.forEach { require(elementString(it,"systemPrompt").isNotBlank()) }
+        }
+        doc["context"]?.jsonArray?.let { blocks ->
+            require(blocks.size <= 16)
+            blocks.forEach { value ->
+                val block = value.jsonObject
+                require(elementString(block.getValue("name"),"context").isNotBlank())
+                require(elementString(block.getValue("text"),"context").isNotBlank())
+            }
+        }
         val options = mutableSetOf<String>()
         doc["options"]?.jsonArray?.forEach { row ->
             val item = row.jsonObject

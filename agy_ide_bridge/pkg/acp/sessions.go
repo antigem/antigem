@@ -186,7 +186,10 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 	if replay && r.dialect == 2 {
 		params["replayFrom"] = map[string]string{"type": "start"}
 	}
-	_, err := m.dispatch(ctx, v, actor, "open/"+v.Generation, method, encode(params))
+	err := setupSettings(ctx, c, r.profile.spec, id, params)
+	if err == nil {
+		_, err = m.dispatch(ctx, v, actor, "open/"+v.Generation, method, encode(params))
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r.management = false
@@ -201,6 +204,9 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 		var fault *Fault
 		if errors.As(err, &fault) && fault.Code == -32002 {
 			return fail, ErrSession
+		}
+		if errors.Is(err, ErrInstructions) || errors.Is(err, ErrControls) {
+			return fail, err
 		}
 		if replay {
 			return fail, ErrReplay

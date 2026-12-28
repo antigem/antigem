@@ -36,6 +36,9 @@ internal class AcpChatBackend(
     val localItems = MutableStateFlow<List<AcpLocalItem>>(emptyList())
     val agentSessions = MutableStateFlow<AcpAgentSessions?>(null)
     val canCloseSession = MutableStateFlow(false)
+    val controls = MutableStateFlow(AcpControlsState())
+    val settingsOpen = MutableStateFlow(false)
+    val settingsBusy = MutableStateFlow(false)
     val login = MutableStateFlow<AcpLogin?>(null)
     val agentLabel = MutableStateFlow(L.acp.example)
     val example = MutableStateFlow(true)
@@ -51,6 +54,7 @@ internal class AcpChatBackend(
     private class Proposal(val api: AcpBridge, val data: JsonObject, val scope: AcpAccess, val target: AcpTarget)
     private class Session(val api: AcpBridge, var viewer: JsonObject, val binding: AcpBinding, val access: AcpAccess) {
         val preview = if (binding.target.protocol == 2) AcpTimeline(requireNotNull(binding.peer), binding.chat) else null
+        var savedRevision = binding.revision
         var seq = 0L
         var pendingStop = false
         var submitted = false
@@ -241,9 +245,11 @@ internal class AcpChatBackend(
             rows
         }
         session.seq = cursor.getValue("seq").jsonPrimitive.long
+        val confirmedSettings = AcpControlsState.decode(setup.obj("controls"))
         if (state.token != epoch || disposed) throw AcpFailure("stale")
         val warning = setup["warning"] == JsonPrimitive(true)
         release()
+        controls.value = confirmedSettings
         canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
@@ -262,6 +268,66 @@ internal class AcpChatBackend(
             if (session.preview?.state in setOf("running","requires_action")) running(true)
             watch(session)
         }
+    }
+
+    fun showControls() {
+        if (live!=null && currentConversation.value?.readOnly!=true && !example.value) settingsOpen.value=true
+    }
+
+    private fun publishControls(s: Session, snapshot: JsonObject) {
+        if (live!==s) return
+        val incoming=AcpControlsState.decode(snapshot)
+        if (incoming.revision>=controls.value.revision) controls.value=incoming
+    }
+
+    private suspend fun settingsSnapshot(s: Session) {
+        if (live!==s || example.value) return
+        val next=s.api.request("session_controls",s.viewer).jsonObject
+        publishControls(s,next)
+    }
+
+    suspend fun changeSetting(revision: Long, setting: AcpSetting? = null, value: JsonPrimitive? = null) {
+        val s=live ?: throw AcpFailure("stale")
+        if (settingsBusy.value || isStreaming.value || revision!=controls.value.revision ||
+            setting!=null && (setting !in controls.value.options || value==null || !setting.allows(value))) {
+            throw AcpFailure("settings")
+        }
+        settingsBusy.value=true
+        try {
+            val next=s.api.request(if (setting==null) "session_accept" else "session_config",s.viewer) {
+                put("trust",true)
+                put("nonce",UUID.randomUUID().toString())
+                putJsonObject("control") {
+                    put("revision",revision)
+                    if (setting!=null) {put("id",setting.id);put("value",requireNotNull(value))}
+                }
+            }.jsonObject
+            publishControls(s,next)
+        } catch (e: AcpFailure) {
+            if (live===s) settingsSnapshot(s)
+            throw e
+        } finally { if (live===s) settingsBusy.value=false }
+    }
+
+    suspend fun saveSetting(revision:Long, option:AcpSetting, value:JsonPrimitive, required:Boolean) {
+        val s=live ?: throw AcpFailure("stale")
+        if (settingsBusy.value||controls.value.revision!=revision||option !in controls.value.options||option.legacy)
+            throw AcpFailure("settings")
+        settingsBusy.value=true
+        try {
+            val next=withContext(io){
+                val item = profiles.storage.current(s.binding.profile) ?: throw AcpFailure("stale")
+                if (item.revision!=s.savedRevision) throw AcpFailure("stale")
+                profiles.storage.save(item.copy(document=item.document.withAcpDefault(option,value,required)))
+            }
+            s.savedRevision=next.revision
+        } finally { if (live===s) settingsBusy.value=false }
+    }
+
+    fun runCommand(command:AcpCommand, arguments:String, revision:Long, literal:Boolean=false):Boolean {
+        if (revision!=controls.value.revision||command !in controls.value.commands) return false
+        val text = command.text(arguments)
+        return submit(if (literal) " "+text else text)
     }
 
     fun manageAccount() {
@@ -452,7 +518,8 @@ internal class AcpChatBackend(
     }
 
     fun key(id: String) = live?.binding?.takeIf { it.chat == id }?.queueKey
-    fun available(id: String) = key(id) != null && conversationError.value == null && !connecting.value
+    fun available(id: String) = key(id) != null && conversationError.value == null && !connecting.value &&
+        !controls.value.held && !settingsBusy.value
 
     private fun running(value: Boolean) {
         isStreaming.value = value
@@ -568,8 +635,15 @@ internal class AcpChatBackend(
 
     private suspend fun applyEvent(s: Session, e: JsonObject) {
         val params = e["params"]?.jsonObject
+        if (e.field("method") == "session/update" && params!=null && params.field("sessionId")==s.binding.peer &&
+            params.obj("update").field("sessionUpdate") in setOf("current_mode_update","available_commands_update","config_option_update")) {
+            settingsSnapshot(s)
+            return
+        }
         if (e.field("method") == "auth/status_update" && params?.get("blocked") == JsonPrimitive(true)) {
             question.value = null
+            controls.value = AcpControlsState()
+            settingsOpen.value=false
             profiles.observations.value = emptyMap()
             fail(s, L.acp.authChanged)
             withContext(io) { history.save(s.binding.chat, messages.value) }
@@ -691,6 +765,7 @@ internal class AcpChatBackend(
                 check(viewer.text("chat") == s.binding.chat &&
                     viewer.text("generation") == s.viewer.text("generation"))
                 s.viewer = viewer
+                settingsSnapshot(s)
                 if (outcome.value != "unconfirmed") conversationError.value = null
                 watcher = null
                 watch(s)
@@ -719,6 +794,9 @@ internal class AcpChatBackend(
         }
         live = null
         canCloseSession.value = false
+        controls.value = AcpControlsState()
+        settingsOpen.value = false
+        settingsBusy.value = false
         question.value = null
     }
 

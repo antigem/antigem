@@ -852,6 +852,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * hidden list of their paths at the end (the agent opens them in place). Sends once copies still running are done.
      */
     fun sendMessage(content: String): Boolean {
+        if (currentConversation.value?.agent == AgentKind.ACP && acp.controls.value.held) {
+            acp.showControls()
+            return false
+        }
         if (currentConversation.value?.agent == AgentKind.ACP && _attachments.value.isNotEmpty()) {
             ai.antigem.ui.components.AppToastHelper.showToast(L.acp.textOnly)
             return false

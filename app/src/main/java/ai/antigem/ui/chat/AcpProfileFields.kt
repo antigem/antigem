@@ -233,7 +233,8 @@ private fun JsonObject.updateEnvironment(old: String, value: EnvRow?): JsonObjec
     val d = e.document
     Text(L.acp.modelSettings, style = MaterialTheme.typography.titleMedium)
     Text(L.acp.activeFor,style = MaterialTheme.typography.bodySmall)
-    ProfileField("Model ID",d.field("model")) { e.edit(d.putValue("model",JsonPrimitive(it).takeIf { _ -> it.isNotEmpty() })) }
+    ContextEditor(e)
+    ProfileField(L.acp.modelLabel+" ID",d.field("model")) { e.edit(d.putValue("model",JsonPrimitive(it).takeIf { _ -> it.isNotEmpty() })) }
     val opts = d.list("options")
     opts.forEachIndexed { index, obj ->
         val item = obj.jsonObject
@@ -314,4 +315,48 @@ private fun JsonObject.updateEnvironment(old: String, value: EnvRow?): JsonObjec
     ProfileField(L.acp.inputValues,e.inputs,lines=6,limit=65536) { e.inputs=it; e.resetCheck() }
     Text(L.acp.templateHint)
     ProfileLabel(L.acp.varTokens, AcpDocuments.tokens.joinToString("\n") { "\${$it}" })
+}
+
+@Composable internal fun ContextDisclosure(report:JsonObject) {
+    if ("systemPrompt" in report) ProfileLabel(L.acp.setSystem,report.obj("systemPrompt").pretty())
+    if (report.list("context").isNotEmpty()) ProfileLabel(L.acp.sourcesIncluded,report.list("context").pretty())
+}
+
+@Composable private fun ContextEditor(e:AcpEditor) {
+    val d=e.document
+    val settings=d.obj("systemPrompt")
+    val current=settings.field("mode")
+    Text(L.acp.setSystem,style=MaterialTheme.typography.titleSmall)
+    Text(L.acp.systemHelp,style=MaterialTheme.typography.bodySmall)
+    ProfileRow {
+        for ((id,label) in listOf("" to L.acp.systemDefault,"append" to L.acp.appendSystem,"override" to L.acp.overrideSystem)) {
+            FilterChip(current==id,{
+                val blocks=settings.list("blocks").ifEmpty { listOf(JsonPrimitive("")) }
+                val next=if(id.isEmpty()) null else settings.putText("mode",id).putValue("blocks",JsonArray(blocks))
+                e.edit(d.putValue("systemPrompt",next))
+            },label={Text(label)})
+        }
+    }
+    if (current.isNotEmpty()) {
+        StringList(settings.list("blocks"),L.acp.blockText,L.acp.extraText,true) {
+            e.edit(d.putValue("systemPrompt",settings.putValue("blocks",it)))
+        }
+    }
+    val blocks=d.list("context")
+    Text(L.acp.sourcesIncluded,style=MaterialTheme.typography.titleSmall)
+    Text(L.acp.contextHelp,style=MaterialTheme.typography.bodySmall)
+    fun replace(i:Int,entry:JsonObject?) {
+        val changed=blocks.toMutableList().apply { if (entry==null) removeAt(i) else set(i,entry) }
+        e.edit(d.putValue("context",JsonArray(changed)))
+    }
+    blocks.forEachIndexed { i,value ->
+        val b=value.jsonObject
+        ProfileField(L.acp.label,b.field("name"),limit=128){replace(i,b.putText("name",it))}
+        ProfileField(L.acp.appendContext,b.field("text"),lines=6,limit=65536){replace(i,b.putText("text",it))}
+        TextButton(onClick={replace(i,null)}){Text(L.acp.delete)}
+    }
+    OutlinedButton(enabled=blocks.size<16,onClick={
+        e.edit(d.putValue("context",JsonArray(blocks+buildJsonObject {put("name","");put("text","")})))
+    }){Text(L.acp.appendContext)}
+    HorizontalDivider()
 }

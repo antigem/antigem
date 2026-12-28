@@ -181,11 +181,11 @@ After ACP04–05, 09 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP07, 09–10 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp11)
 
-- [ ] **ACP11.1** Query supported pre-session options, set reviewed initial values in order, then render the actual session values, grouped selectors, toggles, model, effort, speed, mode and future categories.
-- [ ] **ACP11.2** Implement version-specific commands, input hints, changes mid-turn, clearing a list, conflicts with local slash commands, option dependencies, ignored defaults, unsupported controls and reconnect refresh.
-- [ ] **ACP11.3** Wire context sources, system prompt append or override, additional directories and adjustment of future defaults into the disclosure preview. Require fresh review for expanded authority.
-- [ ] **ACP11.T** T11 · A newly named setting and command work without a code update. Changing model removes a selected effort. Test delayed updates, setup overwrites, empty lists, unsupported override, stale cached values and rejected mandatory choices.
-- [ ] **ACP11.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP11.1** Query supported pre-session options, set reviewed initial values in order, then render the actual session values, grouped selectors, toggles, model, effort, speed, mode and future categories.
+- [x] **ACP11.2** Implement version-specific commands, input hints, changes mid-turn, clearing a list, conflicts with local slash commands, option dependencies, ignored defaults, unsupported controls and reconnect refresh.
+- [x] **ACP11.3** Wire context sources, system prompt append or override, additional directories and adjustment of future defaults into the disclosure preview. Require fresh review for expanded authority.
+- [x] **ACP11.T** T11 · A newly named setting and command work without a code update. Changing model removes a selected effort. Test delayed updates, setup overwrites, empty lists, unsupported override, stale cached values and rejected mandatory choices.
+- [x] **ACP11.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Discard speculative values, refresh from the peer and keep the last confirmed session configuration.
 

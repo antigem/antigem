@@ -44,24 +44,37 @@ type profileEnv struct {
 	Unset   []string            `json:"unset,omitempty"`
 }
 
+type ContextBlock struct {
+	Name     string `json:"name"`
+	Text     string `json:"text"`
+	Revision string `json:"revision,omitempty"`
+}
+
+type SystemInstructions struct {
+	Mode   string   `json:"mode"`
+	Blocks []string `json:"blocks"`
+}
+
 type layer struct {
-	Program     *string           `json:"program,omitzero"`
-	Cwd         *string           `json:"cwd,omitzero"`
-	Runtime     *string           `json:"runtime,omitzero"`
-	Literal     *bool             `json:"literal,omitzero"`
-	Args        *[]string         `json:"args,omitzero"`
-	Prepend     []string          `json:"prependArgs,omitempty"`
-	Append      []string          `json:"appendArgs,omitempty"`
-	Replace     map[string]string `json:"replaceArgs,omitempty"`
-	Variables   map[string]string `json:"variables,omitempty"`
-	Environment profileEnv        `json:"environment,omitempty"`
-	Roots       *[]string         `json:"roots,omitzero"`
-	Protocol    *ProfileProtocol  `json:"protocol,omitzero"`
-	Options     *[]OptionDefault  `json:"options,omitzero"`
-	Policies    map[string]bool   `json:"policies,omitempty"`
-	Timeouts    map[string]int    `json:"timeouts,omitempty"`
-	Model       *string           `json:"model,omitzero"`
-	ConfigFile  *string           `json:"configFile,omitzero"`
+	Context      *[]ContextBlock     `json:"context,omitzero"`
+	Instructions *SystemInstructions `json:"systemPrompt,omitzero"`
+	Program      *string             `json:"program,omitzero"`
+	Cwd          *string             `json:"cwd,omitzero"`
+	Runtime      *string             `json:"runtime,omitzero"`
+	Literal      *bool               `json:"literal,omitzero"`
+	Args         *[]string           `json:"args,omitzero"`
+	Prepend      []string            `json:"prependArgs,omitempty"`
+	Append       []string            `json:"appendArgs,omitempty"`
+	Replace      map[string]string   `json:"replaceArgs,omitempty"`
+	Variables    map[string]string   `json:"variables,omitempty"`
+	Environment  profileEnv          `json:"environment,omitempty"`
+	Roots        *[]string           `json:"roots,omitzero"`
+	Protocol     *ProfileProtocol    `json:"protocol,omitzero"`
+	Options      *[]OptionDefault    `json:"options,omitzero"`
+	Policies     map[string]bool     `json:"policies,omitempty"`
+	Timeouts     map[string]int      `json:"timeouts,omitempty"`
+	Model        *string             `json:"model,omitzero"`
+	ConfigFile   *string             `json:"configFile,omitzero"`
 }
 
 type profileDocument struct {
@@ -97,27 +110,29 @@ type environmentView struct {
 }
 
 type ProfileReport struct {
-	Managed      string            `json:"managed,omitempty"`
-	Host         string            `json:"host"`
-	Platform     string            `json:"platform"`
-	Account      string            `json:"account"`
-	Revision     uint64            `json:"revision"`
-	Runtime      string            `json:"runtime"`
-	Program      string            `json:"program"`
-	Cwd          string            `json:"cwd"`
-	Args         []string          `json:"args"`
-	Environment  []environmentView `json:"environment"`
-	Roots        []string          `json:"roots"`
-	Protocol     ProfileProtocol   `json:"protocol"`
-	Options      []OptionDefault   `json:"options"`
-	Model        string            `json:"model,omitempty"`
-	ConfigFile   string            `json:"configFile,omitempty"`
-	Policies     map[string]bool   `json:"policies"`
-	Timeouts     map[string]int    `json:"timeouts"`
-	Origins      map[string]string `json:"origins"`
-	Issues       []profileIssue    `json:"issues"`
-	Illustration string            `json:"illustration,omitempty"`
-	Fingerprint  string            `json:"fingerprint,omitempty"`
+	Context      []ContextBlock      `json:"context,omitempty"`
+	Instructions *SystemInstructions `json:"systemPrompt,omitzero"`
+	Managed      string              `json:"managed,omitempty"`
+	Host         string              `json:"host"`
+	Platform     string              `json:"platform"`
+	Account      string              `json:"account"`
+	Revision     uint64              `json:"revision"`
+	Runtime      string              `json:"runtime"`
+	Program      string              `json:"program"`
+	Cwd          string              `json:"cwd"`
+	Args         []string            `json:"args"`
+	Environment  []environmentView   `json:"environment"`
+	Roots        []string            `json:"roots"`
+	Protocol     ProfileProtocol     `json:"protocol"`
+	Options      []OptionDefault     `json:"options"`
+	Model        string              `json:"model,omitempty"`
+	ConfigFile   string              `json:"configFile,omitempty"`
+	Policies     map[string]bool     `json:"policies"`
+	Timeouts     map[string]int      `json:"timeouts"`
+	Origins      map[string]string   `json:"origins"`
+	Issues       []profileIssue      `json:"issues"`
+	Illustration string              `json:"illustration,omitempty"`
+	Fingerprint  string              `json:"fingerprint,omitempty"`
 }
 
 type reference struct{ text, origin, mode string }
@@ -221,6 +236,24 @@ func (r *resolver) apply(l layer, name string) {
 	set("runtime", l.Runtime, &out.Runtime)
 	set("model", l.Model, &out.Model)
 	set("configFile", l.ConfigFile, &out.ConfigFile)
+	if l.Context != nil {
+		if name == "registry" {
+			r.issue("context", "untrusted_source")
+		} else {
+			out.Context = slices.Clone(*l.Context)
+			origin("context")
+		}
+	}
+	if l.Instructions != nil {
+		if name == "registry" || name == "project" {
+			r.issue("systemPrompt", "untrusted_source")
+		} else {
+			copy := *l.Instructions
+			copy.Blocks = slices.Clone(copy.Blocks)
+			out.Instructions = &copy
+			origin("systemPrompt")
+		}
+	}
 	if l.Literal != nil {
 		r.literal = *l.Literal
 		origin("literal")
@@ -617,6 +650,41 @@ func (r *resolver) validate() {
 	} else {
 		o.Cwd = r.public("cwd", o.Cwd)
 	}
+	if len(o.Context) > 16 {
+		r.issue("context", "limit")
+		o.Context = nil
+	}
+	contextSize := 0
+	for i, block := range o.Context {
+		if !validID(block.Name) || !authText(block.Revision, 128) || secretPattern.MatchString(block.Name+block.Revision) {
+			r.issue("context", "invalid_name")
+		}
+		o.Context[i].Text = r.public("context", block.Text)
+		if strings.TrimSpace(o.Context[i].Text) == "" {
+			r.issue("context", "empty")
+		}
+		o.Context[i].Revision = hashKey(block.Name, o.Context[i].Text)
+		contextSize += len(o.Context[i].Text)
+	}
+	if contextSize > 128<<10 {
+		r.issue("context", "limit")
+	}
+	if in := o.Instructions; in != nil {
+		if in.Mode != "append" && in.Mode != "override" || len(in.Blocks) == 0 || len(in.Blocks) > 32 {
+			r.issue("systemPrompt", "invalid_mode")
+		}
+		sum := 0
+		for i, text := range in.Blocks {
+			in.Blocks[i] = r.public("systemPrompt", text)
+			if strings.TrimSpace(in.Blocks[i]) == "" {
+				r.issue("systemPrompt", "empty")
+			}
+			sum += len(in.Blocks[i])
+		}
+		if sum > 128<<10 {
+			r.issue("systemPrompt", "limit")
+		}
+	}
 	o.Model = r.public("model", o.Model)
 	o.ConfigFile = r.public("configFile", o.ConfigFile)
 	if !profilePath(o.Program, win) {
@@ -732,6 +800,8 @@ func resolveProfile(host profileHost, input ProfileInput) (ProfileReport, Launch
 	rep := r.report
 	if len(rep.Issues) > 0 {
 		// Do not return unvalidated values on any failure, including limits.
+		rep.Context = nil
+		rep.Instructions = nil
 		rep.Args = nil
 		rep.Program = ""
 		rep.Cwd = ""
