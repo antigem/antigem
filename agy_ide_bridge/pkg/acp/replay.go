@@ -16,13 +16,14 @@ type setupItem struct {
 	Replay  bool           `json:"replay"`
 }
 type sessionSetup struct {
+	Prompt       PromptCaps          `json:"prompt"`
 	Controls     ControlView         `json:"controls"`
 	Session      string              `json:"session"`
 	Cursor       Cursor              `json:"cursor"`
 	Updates      []setupItem         `json:"updates"`
 	Warning      bool                `json:"warning"`
 	Restored     bool                `json:"restored"`
-	Result       jsontext.Value      `json:"result"`
+	Result       jsontext.Value      `json:"-"`
 	Capabilities sessionCapabilities `json:"capabilities"`
 }
 

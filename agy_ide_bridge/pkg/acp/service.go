@@ -2,6 +2,7 @@ package acp
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"gemini-server/pkg/acp/internal/install"
@@ -72,6 +73,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Blocks       []jsontext.Value `json:"blocks,omitempty"`
 	Control      ControlRequest   `json:"control,omitzero"`
 	Session      SessionRequest   `json:"session,omitzero"`
 	MethodID     string           `json:"methodId,omitempty"`
@@ -107,7 +109,11 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(403, "denied")
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
+	limit := int64(2 << 20)
+	if r.URL.Path == "/api/acp/prompt" {
+		limit = 4 << 20
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var input localRequest
 	if err != nil || !validJSON(b) || json.Unmarshal(b, &input, json.RejectUnknownMembers(true)) != nil || input.Contract != ContractVersion {
 		fail(400, "invalid_request")
@@ -135,6 +141,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrContent):
+			fail(400, "content")
 		case errors.Is(err, ErrControls):
 			fail(409, "settings")
 		case errors.Is(err, ErrInstructions):
@@ -267,7 +275,7 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		}
 		return map[string]any{"viewer": v, "version": p.Version, "session": session}, nil
 	case "prompt":
-		return struct{}{}, m.submit(q.Viewer, a.Actor, q.Nonce, q.Text)
+		return struct{}{}, m.submitContent(q.Viewer, a.Actor, q.Nonce, q.Text, q.Blocks)
 	case "decide":
 		return struct{}{}, m.decide(q.Viewer, a.Actor, q.Ticket, q.Choice)
 	case "cancel":

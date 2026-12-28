@@ -2,6 +2,7 @@ package acp
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"strings"
@@ -16,8 +17,23 @@ func (m *Manager) createSession(ctx context.Context, v Viewer, a Authority) (str
 // The HTTP response denotes durable takeover only. A single owner drains the
 // model response even if the initiating viewer disconnects.
 func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
-	if nonce == "" || len(nonce) > 128 || strings.TrimSpace(text) == "" || len(text) > 256<<10 {
+	return m.submitContent(v, actor, nonce, text, nil)
+}
+
+func (m *Manager) submitContent(v Viewer, actor, nonce, text string, parts []jsontext.Value) error {
+	if nonce == "" || len(nonce) > 128 || (strings.TrimSpace(text) == "" && len(parts) == 0) || len(text) > 256<<10 {
 		return ErrDenied
+	}
+	var media []any
+	if len(parts) != 0 {
+		job, e := m.accountOwner(v, actor)
+		if e != nil {
+			return e
+		}
+		media, e = job.blocks(parts, promptCapabilities(job.process.conn.peer))
+		if e != nil {
+			return e
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -45,7 +61,11 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 		return ErrConflict
 	}
 	// Slash commands must be the leading content of the first text block.
-	blocks := []any{map[string]string{"type": "text", "text": text}}
+	blocks := []any{}
+	if text != "" {
+		blocks = append(blocks, map[string]string{"type": "text", "text": text})
+	}
+	blocks = append(blocks, media...)
 	if prefs := r.profile.spec.Settings; prefs != nil && !r.contextSent {
 		for _, block := range prefs.Context {
 			blocks = append(blocks, map[string]string{"type": "text", "text": block.Text})
@@ -56,6 +76,9 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 		input["idempotencyKey"] = nonce
 	}
 	params := encode(input)
+	if params == nil || len(params)+128 > c.limits.Frame {
+		return ErrCapacity
+	}
 	if err = m.journal.reserve(r.owner, nonce, hashKey("session/prompt", string(params))); err != nil {
 		return err
 	}

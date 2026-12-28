@@ -19,6 +19,7 @@ internal class AcpPreflight(
 }
 internal class AcpTestReview(val checked: AcpPreflight, val inspection: JsonObject, val chat: Boolean, val history: Boolean = false, val options: Boolean = false) {
     var excerpt: String? = null
+    var media: AcpPending? = null
 }
 
 internal class AcpProfileActions(

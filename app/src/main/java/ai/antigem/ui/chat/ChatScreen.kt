@@ -918,7 +918,13 @@ fun ChatScreen(
         }
     }
 
-    val attachments by viewModel.attachments.collectAsState()
+    val nativeAttachments by viewModel.attachments.collectAsState()
+    val acpMedia by viewModel.acp.pendingMedia.collectAsState()
+    // The shared media inspector owns previews. Do not let generic image
+    // loaders interpret an agent-provided reference as a client file path.
+    val attachments = if(currentConv?.agent == AgentKind.ACP) remember(acpMedia) {
+        acpMedia.items.map { it.copy(path="",url=null,localUri=null,base64=null,isImage=false,isAudio=false,reference=false) }
+    } else nativeAttachments
     val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsState()
     val attachmentProgress by viewModel.attachmentProgress.collectAsState()
 
@@ -1981,9 +1987,10 @@ fun ChatScreen(
     // capture the entire feed and composer in addition to settings and all the overlays.
     // Keep the editor in a single composition and its captures separate from the feed.
     val chatSuggestions: @Composable BoxScope.(Modifier) -> Unit = { belowHeader ->
-        if (!isReadOnlyChat && currentConv?.agent != AgentKind.ACP) {
+        if (!isReadOnlyChat) {
             // Floating Slash Commands & Skills Autocomplete Suggestions
             val mentionProjectPath = when {
+                currentConv?.agent == AgentKind.ACP -> null
                 currentConv?.isCloud == true -> null
                 currentConv == null -> activeChatProject?.path
                 else -> ai.antigem.ui.components.LocalChatWorkspace.current?.takeIf { it.isNotBlank() }
@@ -2116,6 +2123,20 @@ fun ChatScreen(
             val atEnd = mention?.end ?: -1
             val isAtMentioning = mention != null
             val atQuery = mention?.query ?: ""
+            if (currentConv?.agent == AgentKind.ACP && isAtMentioning &&
+                acpMention(inputState.text.toString()) == atQuery) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+                    AcpMentionSuggestions(viewModel.acp,atQuery) { value ->
+                        if (atIndex>=0 && atEnd<=inputState.text.length && mentionTrigger==mention) {
+                            inputState.edit {
+                                replace(atIndex,atEnd,value)
+                                selection=androidx.compose.ui.text.TextRange(atIndex+value.length)
+                            }
+                            mentionDismissed=true
+                        }
+                    }
+                }
+            }
 
             // Nothing is loaded before an @mention: the bridge searches the project's files and folders by name
             // (by path when the text has a "/") once something is typed. A new keystroke (or removing the @,
@@ -3259,6 +3280,17 @@ fun ChatScreen(
                                 }
                             }
                         ) { index, feedItem ->
+                                if (currentConv?.agent == AgentKind.ACP) {
+                                    val row = when (feedItem) {
+                                        is ChatFeedItem.StreamingMessage -> feedItem.message
+                                        is ChatFeedItem.User -> feedItem.message
+                                        else -> null
+                                    }
+                                    if (row!=null) {
+                                        AcpMessageRow(viewModel.acp,row)
+                                        return@WindowedChatFeed
+                                    }
+                                }
                                 val previous = feedItems.getOrNull(index - 1)
                                 val next = feedItems.getOrNull(index + 1)
                                 val arrival = when (feedItem) {

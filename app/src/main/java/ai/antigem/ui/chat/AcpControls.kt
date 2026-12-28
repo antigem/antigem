@@ -88,6 +88,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
+    AcpActivityPanel(backend)
     val settings by backend.settingsOpen.collectAsState()
     val controls by backend.controls.collectAsState()
     if (!example && current?.readOnly == false) {

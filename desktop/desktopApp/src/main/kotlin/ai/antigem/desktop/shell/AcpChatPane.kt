@@ -17,7 +17,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
     val backend = owner.chat
     val current by backend.currentConversation.collectAsState()
     val messages by backend.messages.collectAsState()
-    val label by backend.agentLabel.collectAsState()
+    val pending by backend.pendingMedia.collectAsState()
     val controls by backend.controls.collectAsState()
     val example by backend.example.collectAsState()
     val busy by backend.isStreaming.collectAsState()
@@ -35,14 +35,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             DesktopChatFeed(chat.id, feed, false, busy, {}, {}, modifier = Modifier.fillMaxSize()) { row, _, _ ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text(if (row.message.role == MessageRole.USER) L.voice.agyVoiceCallUi.you else label,
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    for (tool in row.message.toolCalls) {
-                        Text(tool.command + " · " + tool.status, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(row.text, style = MaterialTheme.typography.bodyLarge)
-                }
+                ai.antigem.ui.chat.AcpMessageRow(backend,row.message)
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -56,6 +49,12 @@ internal fun AcpChatPane(owner: DesktopAcp) {
             }
         }
         if (!chat.readOnly) {
+            ai.antigem.ui.chat.acpMention(draft.field.text)?.let { query ->
+                ai.antigem.ui.chat.AcpMentionSuggestions(backend,query){ token ->
+                    val value=draft.field.text.substringBeforeLast('@')+token
+                    owner.changed(chat.id,draft,androidx.compose.ui.text.input.TextFieldValue(value,androidx.compose.ui.text.TextRange(value.length)))
+                }
+            }
             val matches = controls.complete(draft.field.text)
             if (matches.isNotEmpty()) ai.antigem.ui.chat.ProfileRow {
                 matches.forEach { command ->
@@ -71,10 +70,24 @@ internal fun AcpChatPane(owner: DesktopAcp) {
             }
             Row(Modifier.widthIn(max = 780.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if(!example) TextButton(onClick={
+                    val picker=java.awt.FileDialog(null as java.awt.Frame?,L.acp.attach,java.awt.FileDialog.LOAD)
+                    val files=try{picker.isMultipleMode=true;picker.isVisible=true;picker.files.toList()}finally{picker.dispose()}
+                    if(files.isNotEmpty())backend.importFiles(chat.id){
+                        require(files.size<=32)
+                        var total=0L
+                        files.map { file ->
+                            total+=file.length()
+                            require(total<=ai.antigem.data.agent.acp.AcpContent.MAX_TOTAL && file.isFile)
+                            ai.antigem.data.agent.acp.AcpContent.selected(file.name,java.nio.file.Files.probeContentType(file.toPath()),
+                                file.inputStream().let { input -> input.use { it.readNBytes(1048577) } })
+                        }
+                    }
+                }){Text(L.acp.attach)}
                 OutlinedTextField(draft.field, { owner.changed(chat.id,draft,it) }, Modifier.weight(1f),
                     placeholder = { Text(if (example) L.acp.hint else L.acp.promptHint) }, maxLines = 6)
                 if (busy) OutlinedButton(onClick = owner::stop) { Text(L.common.stop) }
-                Button(enabled = error == null && draft.field.text.isNotBlank(), onClick = { owner.send(draft) }) {
+                Button(enabled = error == null && (draft.field.text.isNotBlank()||pending.items.isNotEmpty()), onClick = { owner.send(draft) }) {
                     Text(if (busy) L.acp.queue else L.common.send)
                 }
             }

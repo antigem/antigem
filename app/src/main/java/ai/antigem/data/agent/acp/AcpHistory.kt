@@ -11,6 +11,7 @@ import java.io.IOException
 internal class AcpHistory(private val root: File) {
     // ChatMessage.createdAt has a clock-dependent default. Omitting it
     // when creation and persistence share a millisecond changes history.
+    val media = AcpMediaStore(root)
     private val codec = Json { encodeDefaults = true; explicitNulls = false }
 
     private fun file(chat: String): File {
@@ -18,12 +19,13 @@ internal class AcpHistory(private val root: File) {
         return root.resolve("acp/history/$chat.json")
     }
 
-    fun save(chat: String, messages: List<ChatMessage>) {
+    fun save(chat: String, messages: List<ChatMessage>): List<ChatMessage> {
         val target = file(chat)
         val dir = requireNotNull(target.parentFile)
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create ACP history")
         require(messages.size <= 512 && messages.all { it.conversationId == chat })
-        val bytes = codec.encodeToString(messages).encodeToByteArray()
+        val compact=media.detach(chat,messages)
+        val bytes = codec.encodeToString(compact).encodeToByteArray()
         if (bytes.size > 4 * 1024 * 1024) throw AcpFailure("limit")
         val temp = File.createTempFile("write", ".tmp", dir)
         try {
@@ -32,10 +34,12 @@ internal class AcpHistory(private val root: File) {
         } finally {
             temp.delete()
         }
+        return compact
     }
 
     fun clear(chat: String) {
         val target=file(chat)
+        media.clear(chat)
         if (target.exists() && !target.delete()) throw IOException("Cannot clear ACP history")
     }
 

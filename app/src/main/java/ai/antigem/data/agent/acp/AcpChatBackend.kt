@@ -9,6 +9,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 
 internal data class AcpReview(val program: String, val folder: String, val fingerprint: String, val chat: String, val dialect: Int)
@@ -40,6 +42,16 @@ internal class AcpChatBackend(
     val settingsOpen = MutableStateFlow(false)
     val settingsBusy = MutableStateFlow(false)
     val login = MutableStateFlow<AcpLogin?>(null)
+    val activity=MutableStateFlow(AcpActivity())
+    val promptCaps=MutableStateFlow(AcpPromptCaps())
+    val pendingMedia=MutableStateFlow(AcpPending())
+    val mediaBusy=MutableStateFlow(false)
+    val mediaError=MutableStateFlow<String?>(null)
+    val showThoughts=MutableStateFlow(false)
+    val showTools=MutableStateFlow(true)
+    val showActivity=MutableStateFlow(true)
+    val inspector=MutableStateFlow(false)
+    private val mediaLock=Mutex()
     val agentLabel = MutableStateFlow(L.acp.example)
     val example = MutableStateFlow(true)
     val profiles by lazy { AcpProfileActions(AcpProfileStore(directory), endpoint) }
@@ -54,6 +66,7 @@ internal class AcpChatBackend(
     private class Proposal(val api: AcpBridge, val data: JsonObject, val scope: AcpAccess, val target: AcpTarget)
     private class Session(val api: AcpBridge, var viewer: JsonObject, val binding: AcpBinding, val access: AcpAccess) {
         val preview = if (binding.target.protocol == 2) AcpTimeline(requireNotNull(binding.peer), binding.chat) else null
+        val projection=AcpReplay(requireNotNull(binding.peer),binding.chat,preview)
         var savedRevision = binding.revision
         var seq = 0L
         var pendingStop = false
@@ -211,7 +224,7 @@ internal class AcpChatBackend(
             val dialect = response.getValue("version").jsonPrimitive.int
             require(dialect in allowed && viewer.text("chat") == draft.chat)
             if (token != epoch || disposed) throw AcpFailure("stale")
-            val opening = AcpOpening(checked,draft,access,dialect,token,data.text("sha256"),approval.history,approval.excerpt)
+            val opening = AcpOpening(checked,draft,access,dialect,token,data.text("sha256"),approval.history,approval.excerpt,approval.media)
             if ("account" in response) {
                 login.value = AcpLogin(checked.api,viewer,checked.draft.label,opening,response.obj("account"))
                 browsing.value = false
@@ -240,15 +253,18 @@ internal class AcpChatBackend(
         val binding = withContext(io) { db().bind(state.draft,peer,state.dialect,confirmed) }
         val session = Session(state.check.api, viewer, binding, state.access.copy(account = confirmed))
         val initial = withContext(io) {
-            val rows = AcpReplay(peer,binding.chat,session.preview).restore(setup)
-            history.save(binding.chat, rows)
-            rows
+            val rows = session.projection.restore(setup)
+            val compact=history.save(binding.chat, rows)
+            history.media.activity(binding.chat,session.projection.activity.snapshot)
+            compact
         }
         session.seq = cursor.getValue("seq").jsonPrimitive.long
         val confirmedSettings = AcpControlsState.decode(setup.obj("controls"))
         if (state.token != epoch || disposed) throw AcpFailure("stale")
         val warning = setup["warning"] == JsonPrimitive(true)
         release()
+        activity.value=session.projection.activity.snapshot
+        promptCaps.value=Json.decodeFromJsonElement<AcpPromptCaps>(setup.obj("prompt"))
         controls.value = confirmedSettings
         canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
@@ -262,7 +278,14 @@ internal class AcpChatBackend(
         conversationError.value = if (warning) L.acp.replayWarning else null
         outcome.value = null
         browsing.value = false
-        if (!state.history) state.excerpt?.let { drafts.change(binding.chat,AcpTextDraft(it)) }
+        if (!state.history) {
+            state.excerpt?.let { drafts.change(binding.chat,AcpTextDraft(it)) }
+            state.media?.let { selected ->
+                try { editMedia(binding.chat) { selected } }
+                catch (e:CancellationException) { throw e }
+                catch (e:Exception){ mediaError.value=(e as? AcpMediaError)?.hint ?: L.acp.attachmentFailed }
+            }
+        }
         open(binding.chat)
         if (!warning) {
             if (session.preview?.state in setOf("running","requires_action")) running(true)
@@ -327,7 +350,7 @@ internal class AcpChatBackend(
     fun runCommand(command:AcpCommand, arguments:String, revision:Long, literal:Boolean=false):Boolean {
         if (revision!=controls.value.revision||command !in controls.value.commands) return false
         val text = command.text(arguments)
-        return submit(if (literal) " "+text else text)
+        return submit(if (literal) " "+text else text, files=emptyList())
     }
 
     fun manageAccount() {
@@ -356,6 +379,7 @@ internal class AcpChatBackend(
         }
         val approval = profiles.reviewTest(target,chat=true,history=old.history)
         approval.excerpt=old.excerpt
+        approval.media=old.media
         if (approval.inspection.text("sha256") != old.digest || login.value !== dialog) throw AcpFailure("stale")
         dialog.api.request("stop",dialog.viewer)
         dialog.clear()
@@ -384,6 +408,55 @@ internal class AcpChatBackend(
 
     suspend fun savedTranscript(chat: String): List<ChatMessage> = withContext(io) {
         if (db().binding(chat)?.peer == null) emptyList() else history.load(chat)
+    }
+
+    suspend fun editMedia(chat: String, change: (AcpPending)->AcpPending) = mediaLock.withLock {
+        val owner=live?.takeIf { it.binding.chat==chat } ?: throw AcpFailure("stale")
+        if (example.value) throw AcpMediaError(L.acp.textOnly)
+        val next=change(pendingMedia.value)
+        val flags=promptCaps.value
+        withContext(io){
+            AcpContent.blocks(next.items, flags, next.annotations)
+            history.media.savePending(chat,next)
+        }
+        if(live!==owner) throw AcpFailure("stale")
+        pendingMedia.value=next
+        mediaError.value=null
+    }
+
+    fun importFiles(chat:String, read: suspend ()->List<ChatAttachment>) {
+        if (mediaBusy.value) return
+        mediaBusy.value=true
+        scope.launch {
+            try {
+                val attachments=withContext(io){read()}
+                editMedia(chat) { it.copy(items=it.items+attachments) }
+            } catch (e:CancellationException){throw e}
+            catch(e:Exception) {
+                if (live?.binding?.chat==chat) mediaError.value=(e as? AcpMediaError)?.hint ?: L.acp.attachmentFailed
+            } finally { mediaBusy.value=false }
+        }
+    }
+
+    fun removeMedia(ids:Set<String>,queued:Boolean=false) {
+        val chat=live?.binding?.chat ?: return
+        scope.launch {
+            try { editMedia(chat){it.remove(ids,queued)} }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){if (live?.binding?.chat==chat) mediaError.value=L.acp.storage}
+        }
+    }
+
+    suspend fun savedMedia(chat:String) = withContext(io) { history.media.pending(chat) }
+    suspend fun inline(chat:String,item:ChatAttachment)=withContext(io){history.media.inline(chat,item)}
+
+    private suspend fun persist(s:Session,rows:List<ChatMessage>) {
+        val detail=s.projection.activity.snapshot
+        val stored=withContext(io){
+            history.media.activity(s.binding.chat,detail)
+            history.save(s.binding.chat,rows)
+        }
+        if (live===s && messages.value===rows) messages.value=stored
     }
 
     suspend fun refreshLocal() {
@@ -507,6 +580,8 @@ internal class AcpChatBackend(
         scope.launch {
             try {
                 val restored = withContext(io) { history.load(id) }
+                val details = withContext(io) { runCatching {history.media.activity(id)}.getOrDefault(AcpActivity(truncated=true)) }
+                if (epoch == token) activity.value=details
                 if (epoch == token && restored.any { it.isStreaming }) conversationError.value=L.acp.interrupted
                 if (epoch == token) messages.value = restored.map {
                     if (it.isStreaming) it.copy(isStreaming = false, content = it.content.ifEmpty { L.acp.unconfirmed }) else it
@@ -531,16 +606,18 @@ internal class AcpChatBackend(
         conversations.value = conversations.value.map { if (it.id == c.id) c else it }
     }
 
-    fun submit(content: String, delivery: QueueDelivery? = null): Boolean {
+    fun submit(content: String, delivery: QueueDelivery? = null, files:List<ChatAttachment> = delivery?.message?.attachments ?: pendingMedia.value.items): Boolean {
         val s = live
-        if (s == null || !available(s.binding.chat) || isStreaming.value || content.isBlank() ||
-            content.length > 64000 || messages.value.size >= 510 || delivery?.message?.attachments?.isNotEmpty() == true) {
+        if (s == null || !available(s.binding.chat) || isStreaming.value || mediaBusy.value || (content.isBlank() && files.isEmpty()) ||
+            content.length > 64000 || messages.value.size >= 510 || files.size>AcpContent.MAX_ITEMS) {
             delivery?.defer()
             return false
         }
         val id = delivery?.message?.id ?: UUID.randomUUID().toString()
         val chat = s.binding.chat
-        val user = ChatMessage(id = id, conversationId = chat, role = MessageRole.USER, content = content)
+        val flags=promptCaps.value
+        val pending=pendingMedia.value
+        val user = ChatMessage(id = id, conversationId = chat, role = MessageRole.USER, content = content, attachments=files)
         val agent = ChatMessage(conversationId = chat, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
         messages.value += listOf(user, agent)
         outcome.value = null
@@ -550,14 +627,21 @@ internal class AcpChatBackend(
         running(true)
         scope.launch {
             try {
-                withContext(io) {
+                val blocks=withContext(io) {
                     require(db().resolve(s.binding.queueKey, s.access) == s.binding)
+                    val selected=AcpContent.blocks(files,flags,pending.annotations)
                     history.save(chat, messages.value)
                     localIndex.pending(chat,id,content)
+                    selected
                 }
                 if (live !== s) { delivery?.defer(); return@launch }
-                s.api.request("prompt", s.viewer) { put("nonce", id); put("text", content) }
+                s.api.request("prompt", s.viewer) {
+                    put("nonce", id)
+                    put("text", content)
+                    if (blocks.isNotEmpty()) put("blocks",blocks)
+                }
                 delivery?.accepted()
+                if(files.isNotEmpty() && live===s) removeMedia(files.map{it.id}.toSet())
                 if (live === s && queueTurn.value?.id == id) {
                     s.submitted = true
                     if (s.pendingStop) cancel(s, id)
@@ -565,7 +649,18 @@ internal class AcpChatBackend(
             } catch (e: CancellationException) { delivery?.rejected(); throw e }
             catch (e: Exception) {
                 delivery?.rejected()
-                if (live === s && queueTurn.value?.id == id) fail(s, L.acp.unconfirmed)
+                if (live === s && queueTurn.value?.id == id) {
+                    if(e is AcpMediaError || (e as? AcpFailure)?.reason=="content") {
+                        mediaError.value=(e as? AcpMediaError)?.hint ?: L.acp.invalidInput
+                        outcome.value="error"
+                        messages.value=messages.value.dropLast(2)
+                        queueTurn.value=null
+                        running(false)
+                        withContext(io) { history.save(chat,messages.value); localIndex.settle(chat,id) }
+                        drafts.change(chat,AcpTextDraft(content))
+                        store.onTurnEnded(kind,chat,true,false)
+                    } else fail(s, L.acp.unconfirmed)
+                }
             }
         }
         return true
@@ -617,20 +712,60 @@ internal class AcpChatBackend(
                         if (e.reason != "snapshot_required") throw e
                         s.api.request("session_recover",s.viewer) { put("after",cursor) }.jsonArray
                     }
-                    for (raw in events) {
-                        if (live !== s) return@launch
-                        val e = raw.jsonObject
-                        val seq = e.getValue("seq").jsonPrimitive.long
-                        require(e.text("generation") == s.viewer.text("generation") && seq == s.seq + 1)
-                        applyEvent(s, e)
-                        s.seq = seq
-                    }
+                    applyPage(s,events)
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (live === s) fail(s, if (isStreaming.value) L.acp.unconfirmed else errorText(e))
             }
         }
+    }
+
+    /** Conflate consecutive display updates on a worker. Protocol and account
+     * boundaries drain the batch before the corresponding side effect. */
+    private suspend fun applyPage(s: Session,events:JsonArray) {
+        var sequence=s.seq
+        val batch=ArrayList<JsonObject>()
+        suspend fun publish(){
+            if(batch.isEmpty()||live!==s)return
+            val prior=messages.value
+            val next=withContext(Dispatchers.Default){
+                var rows=prior
+                for(event in batch) {
+                    val params=event.obj("params")
+                    val update=params.obj("update")
+                    val owner=params.text("sessionId")
+                    val position=event.getValue("seq").jsonPrimitive.long
+                    rows=s.projection.project(owner,update,position,rows)
+                    require(rows.size<=512)
+                }
+                rows
+            }
+            if(live!==s)return
+            val now=messages.value
+            messages.value=if(now===prior) next else next+now.drop(prior.size)
+            activity.value=s.projection.activity.snapshot
+            s.seq=batch.last().getValue("seq").jsonPrimitive.long
+            batch.clear()
+        }
+        for(raw in events){
+            if(live!==s)return
+            val e=raw.jsonObject
+            val seq=e.getValue("seq").jsonPrimitive.long
+            require(e.text("generation")==s.viewer.text("generation") && seq==sequence+1)
+            sequence=seq
+            val update=e.obj("params").obj("update").field("sessionUpdate")
+            if(e.field("kind")=="notification"&&e.field("method")=="session/update" &&
+                update !in setOf("state_update","current_mode_update","available_commands_update","config_option_update")) {
+                batch.add(e)
+            } else {
+                publish()
+                if(live!==s)return
+                applyEvent(s,e)
+                s.seq=seq
+            }
+        }
+        publish()
     }
 
     private suspend fun applyEvent(s: Session, e: JsonObject) {
@@ -646,7 +781,7 @@ internal class AcpChatBackend(
             settingsOpen.value=false
             profiles.observations.value = emptyMap()
             fail(s, L.acp.authChanged)
-            withContext(io) { history.save(s.binding.chat, messages.value) }
+            persist(s,messages.value)
             return
         }
         when (e.text("kind")) {
@@ -668,6 +803,8 @@ internal class AcpChatBackend(
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
                 val update = params.getValue("update").jsonObject
+                s.projection.activity.observe(params.text("sessionId"),requireNotNull(s.binding.peer),update,e.getValue("seq").jsonPrimitive.long)
+                activity.value=s.projection.activity.snapshot
                 if (s.preview != null) {
                     val wasActive = s.preview.state in setOf("running", "requires_action")
                     messages.value = s.preview.apply(params.text("sessionId"), update, messages.value)
@@ -675,38 +812,13 @@ internal class AcpChatBackend(
                         if (s.preview.state in setOf("running", "requires_action") && !wasActive) running(true)
                         if (s.preview.state == "idle" && isStreaming.value) {
                             messages.value = messages.value.map { it.copy(isStreaming = false) }
-                            withContext(io) { history.save(s.binding.chat, messages.value) }
+                            persist(s,messages.value)
                             if (live === s) running(false)
                         }
                     }
                     return
                 }
-                require(params.text("sessionId") == s.binding.peer)
-                val before = messages.value
-                val last = before.lastOrNull()?.takeIf { it.role == MessageRole.ASSISTANT && it.isStreaming } ?: return
-                val row = when (update.text("sessionUpdate")) {
-                    "agent_message_chunk" -> {
-                        val block = update.getValue("content").jsonObject
-                        if (block.text("type") != "text") return
-                        val content = block.getValue("text").jsonPrimitive.content
-                        require(last.content.length + content.length <= 256000)
-                        last.copy(content = last.content + content)
-                    }
-                    "tool_call" -> {
-                        val call = ToolCall(id = update.text("toolCallId"), name = "ACP",
-                            toolType = ToolType.UNKNOWN, command = update.text("title"), status = "RUNNING")
-                        last.copy(toolCalls = last.toolCalls + call)
-                    }
-                    "tool_call_update" -> last.copy(toolCalls = last.toolCalls.map {
-                        if (it.id == update.text("toolCallId")) it.copy(status = when (update["status"]?.jsonPrimitive?.content) {
-                            "completed" -> "SUCCESS"
-                            "failed" -> "FAILED"
-                            else -> it.status
-                        }) else it
-                    })
-                    else -> return
-                }
-                messages.value = before.dropLast(1) + row
+                if(params.text("sessionId")==s.binding.peer)messages.value=s.projection.v1(messages.value,update,live=true)
             }
             "answered", "cancelled" -> if (question.value?.ticket == e.text("ticket")) question.value = null
             "turn_end" -> {
@@ -722,16 +834,18 @@ internal class AcpChatBackend(
     private suspend fun finish(s: Session, reason: String) {
         val before = messages.value
         val last = before.lastOrNull() ?: return
-        val finished = before.dropLast(1) + last.copy(isStreaming = false,
+        val finished = before.dropLast(1).map { if(it.isStreaming)it.copy(isStreaming=false) else it } + last.copy(isStreaming = false,
             toolCalls = last.toolCalls.map { if (it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
             content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else L.acp.unconfirmed })
         val nonce = queueTurn.value?.id
-        withContext(io) {
-            history.save(s.binding.chat, finished)
+        val compact=withContext(io) {
+            val stored=history.save(s.binding.chat, finished)
+            history.media.activity(s.binding.chat,s.projection.activity.snapshot)
             if (reason != "unconfirmed" && nonce != null) localIndex.settle(s.binding.chat, nonce)
+            stored
         }
         if (live !== s) return
-        messages.value = finished
+        messages.value = compact
         outcome.value = reason
         if (reason == "unconfirmed") conversationError.value = L.acp.unconfirmed
         question.value = null
@@ -795,6 +909,11 @@ internal class AcpChatBackend(
         live = null
         canCloseSession.value = false
         controls.value = AcpControlsState()
+        promptCaps.value=AcpPromptCaps()
+        pendingMedia.value=AcpPending()
+        activity.value=AcpActivity()
+        inspector.value=false
+        mediaError.value=null
         settingsOpen.value = false
         settingsBusy.value = false
         question.value = null

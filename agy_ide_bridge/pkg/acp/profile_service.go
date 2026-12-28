@@ -169,6 +169,9 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	}
 	spec.Features.BooleanOptions = chat || options
 	if chat {
+		spec.Features.Plans = true
+		spec.Features.Notices = true
+		spec.Features.Compaction = true
 		spec.Features.TerminalLogin = true
 		spec.Features.URLs = true
 		a.Purpose = "chat"

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 
 internal class AcpOpening(
     val check: AcpPreflight, val draft: AcpBinding, val access: AcpAccess, val dialect: Int, val token: Long,
-    val digest: String, val history: Boolean = false, val excerpt: String? = null,
+    val digest: String, val history: Boolean = false, val excerpt: String? = null, val media:AcpPending? = null,
 )
 
 /** Viewer-scoped, ephemeral login state. No savedState, transcript, telemetry,

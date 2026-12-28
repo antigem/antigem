@@ -57,7 +57,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     },dismissButton={TextButton(onClick=dismiss){Text(L.common.cancel)}})
 }
 
-@Composable internal fun AcpLocalHistory(backend:AcpChatBackend, select:(String)->Unit, fresh:(AcpDraft,String)->Unit, exit:()->Unit) {
+@Composable internal fun AcpLocalHistory(backend:AcpChatBackend, select:(String)->Unit, fresh:(AcpDraft,String,AcpPending)->Unit, exit:()->Unit) {
     val scope = rememberCoroutineScope()
     val list by backend.localItems.collectAsState()
     val active by backend.currentConversation.collectAsState()
@@ -104,7 +104,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
                     }) { Text(if (active?.id==chat) L.acp.activeChat else L.acp.history) }
                     TextButton(enabled=!busy&&!streaming,onClick={run{
                         val (profile,excerpt)=backend.freshContext(item)
-                        fresh(profile,excerpt)
+                        fresh(profile,excerpt,backend.savedMedia(item.binding.chat))
                     }}) { Text(L.acp.fresh) }
                     TextButton(enabled=!busy,onClick={rename=item}) { Text(L.acp.localTitle) }
                     if (active?.id!=chat) {

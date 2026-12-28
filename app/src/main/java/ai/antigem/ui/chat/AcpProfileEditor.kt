@@ -33,6 +33,8 @@ internal class AcpEditor(
     var section by mutableStateOf(AcpSection.GENERAL)
     var json by mutableStateOf("")
     var contextDraft by mutableStateOf<String?>(null)
+    var recoverable by mutableStateOf(AcpPending())
+    var recovered by mutableStateOf(emptySet<String>())
     var once by mutableStateOf("")
     var inputs by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -98,6 +100,8 @@ internal class AcpEditor(
         installs = null
         comparison = null
         contextDraft = null
+        recoverable=AcpPending()
+        recovered=emptySet()
         once = ""
         inputs = ""
         json = ""
@@ -322,6 +326,17 @@ private fun AcpSection.title() = when (this) {
                         ProfileField(L.acp.freshContext,content,lines=6,limit=100000) { e.contextDraft=it }
                         TextButton(onClick={e.contextDraft=null}) { Text(L.acp.clear) }
                     }
+                    if(e.recoverable.items.isNotEmpty()){
+                        Text(L.acp.pendingMediaHelp)
+                        e.recoverable.items.forEach { media ->
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Checkbox(media.id in e.recovered,{ checked ->
+                                    e.recovered=if (checked)e.recovered+media.id else e.recovered-media.id
+                                })
+                                Text(AcpContent.visible(media.name)+" · "+media.size+" B")
+                            }
+                        }
+                    }
                     ProfileBasics(e,item)
                 }
                 AcpSection.INSTALL -> AcpInstaller(e, item, allowLaunch)
@@ -476,7 +491,11 @@ private fun AcpSection.title() = when (this) {
     if (e.dirty) Text(L.acp.saveOnly, style = MaterialTheme.typography.labelLarge)
     if (check.passed && allowLaunch) {
         Button(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
-            e.pending = e.actions.reviewTest(check, chat = true).also { it.excerpt=e.contextDraft }
+            e.pending = e.actions.reviewTest(check, chat = true).also { approval ->
+                approval.excerpt=e.contextDraft
+                if(e.recovered.isNotEmpty())approval.media=AcpPending(e.recoverable.items.filter{it.id in e.recovered},
+                    e.recoverable.annotations.filterKeys{it in e.recovered})
+            }
         } }) { Text(L.acp.chatReview) }
         FilledTonalButton(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
             e.pending = e.actions.reviewTest(check, chat = true, history = true)
@@ -530,6 +549,7 @@ private fun AcpSection.title() = when (this) {
             ProfileLabel(L.acp.reviewChoices,review.checked.report.list("options").pretty())
         }
         review.excerpt?.let { ProfileLabel(L.acp.freshContext,it) }
+        review.media?.let { ProfileLabel(L.acp.pendingMedia,it.items.joinToString("\n") { file->AcpContent.visible(file.name) }) }
         ProfileRow {
             Button(enabled = !e.busy && allowed, onClick = { e.run(scope) {
                 try {

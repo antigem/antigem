@@ -14,7 +14,8 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
     val children: Map<String, Child> get() = childMap.toMap()
     private val userIds = mutableMapOf<String, String>()
     private val agentIds = mutableMapOf<String, String>()
-    private val echoes = mutableMapOf<String, String>()
+    private val echoes = mutableMapOf<String,AcpContent.Display>()
+    private val canonical = mutableSetOf<String>()
     private val directed = mutableMapOf<Pair<String, String>, String>()
     private var active = false
     var state = "idle"
@@ -27,10 +28,21 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
     fun inserted(id: String, local: String, rows: List<ChatMessage>): List<ChatMessage> {
         require(id.length <= 1024 && userIds.getOrPut(id) { local } == local)
         val content = echoes.remove(id) ?: return rows
-        return rows.map { if (it.id == local && it.role == MessageRole.USER) it.copy(content = content) else it }
+        canonical+=id
+        return rows.map { if (it.id == local && it.role == MessageRole.USER) it.copy(content=content.text,attachments=content.files) else it }
     }
 
     private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+    private fun joined(u: JsonObject,before: String="",files:List<ai.antigem.domain.model.ChatAttachment> = emptyList()):AcpContent.Display {
+        val packet=u["content"] ?: return AcpContent.Display(before,files,emptyList())
+        val part=AcpContent.display(packet)
+        if(packet !is JsonObject) return part
+        val text=before+part.text
+        val media=files+part.files
+        require(text.length<=256000 && media.size<=32 && media.sumOf{it.base64?.length?:0}<=3*1024*1024)
+        return part.copy(text=text,files=media)
+    }
+
     private fun text(u: JsonObject, previous: String): String {
         val result = when (val block = u["content"]) {
             null -> previous
@@ -82,16 +94,25 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
                 val id = u.text("messageId")
                 val appId = userIds[id]
                 if (appId == null && restoring) {
-                    val user = ChatMessage(conversationId=chat,role=MessageRole.USER,content=text(u,""))
+                    val part=joined(u)
+                    val user = ChatMessage(conversationId=chat,role=MessageRole.USER,content=part.text,attachments=part.files)
                     userIds[id]=user.id
+                    canonical+=id
                     return rows+user
                 }
                 if (appId == null) {
                     require(echoes.size < 16 || id in echoes)
-                    echoes[id] = text(u, echoes[id].orEmpty())
+                    val old=echoes[id]
+                    echoes[id] = joined(u, old?.text.orEmpty(), old?.files.orEmpty())
                     return rows
                 }
-                return rows.map { if (it.id == appId) it.copy(content = text(u, it.content)) else it }
+                val first=canonical.add(id)
+                return rows.map {
+                    if(it.id!=appId) it else {
+                        val packet=if(first) joined(u) else joined(u,it.content,it.attachments)
+                        it.copy(content=packet.text,attachments=packet.files)
+                    }
+                }
             }
             "agent_message", "agent_message_chunk" -> {
                 val id = u.text("messageId")
@@ -102,7 +123,8 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
                         ?: ChatMessage(conversationId = chat, role = MessageRole.ASSISTANT, content = "", isStreaming = active)
                     agentIds[id] = current.id
                 }
-                val row = current.copy(content = text(u, current.content))
+                val packet=joined(u,current.content,current.attachments)
+                val row = current.copy(content=packet.text,attachments=packet.files)
                 return if (current in rows) rows.map { if (it.id == row.id) row else it } else rows + row
             }
             "tool_call_update" -> {
@@ -110,7 +132,7 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
                 val index = rows.indexOfLast { row -> row.toolCalls.any { it.id == id } }
                 val prior = rows.getOrNull(index)?.toolCalls?.find { it.id == id }
                     ?: ToolCall(id = id, name = "ACP", command = "", toolType = ToolType.UNKNOWN)
-                val call = prior.copy(command = u.string("title") ?: prior.command, status = when (u.string("status")) {
+                val call = prior.copy(command = if ("title" in u) u.string("title").orEmpty() else prior.command, status = when (u.string("status")) {
                     "completed" -> "SUCCESS"
                     "failed" -> "FAILED"
                     "cancelled" -> "TERMINATED"

@@ -73,9 +73,9 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
     var local by remember(backend) { mutableStateOf(false) }
     if (local) {
-        AcpLocalHistory(backend, select, { draft,excerpt ->
+        AcpLocalHistory(backend, select, { draft,excerpt,media ->
             local=false
-            editor=AcpEditor(backend.profiles).apply { open(draft); contextDraft=excerpt }
+            editor=AcpEditor(backend.profiles).apply { open(draft); contextDraft=excerpt; recoverable=media }
         }) { local = false }
         return
     }

@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP12 · Separate ACP track
+
+Added shared ACP media review, transcript inspection and inert rows inside the existing Android and desktop chat windows. The desktop scroll test preserved the older view during live updates. Native media and command paths stay separate. [Evidence](../acp_docs/EVIDENCE.md#acp12). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP11 · Separate ACP track
 
 The local ACP chat surfaces expose dynamic settings and agent commands. Android and desktop share profile disclosure and the option editor. Android confirms local slash-name collisions. Desktop Compose exercised required choices and dependency updates. [Evidence](../acp_docs/EVIDENCE.md#acp11). Migration phase totals and next step are unchanged.

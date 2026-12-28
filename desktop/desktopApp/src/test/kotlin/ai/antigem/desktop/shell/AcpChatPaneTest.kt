@@ -267,6 +267,47 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun richOutputWhileReadingOlderMessagesKeepsTheWindow() {
+        val home=temp.newFolder()
+        val id="acp-"+java.util.UUID.randomUUID()
+        val rows=(0..99).map{
+            ai.antigem.domain.model.ChatMessage("id_$it",id,ai.antigem.domain.model.MessageRole.ASSISTANT,
+                "Message $it",isStreaming=it==99)
+        }
+        var feed by mutableStateOf(ai.antigem.ui.chat.ScreenFeed(id,rows,false))
+        var mounted by mutableStateOf(true)
+        val owner=Any()
+        compose.setContent {
+            if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                val scope=rememberCoroutineScope()
+                val chat=remember { DesktopAcp(scope,home){error("rendering contacted a bridge")} }
+                DisposableEffect(chat) { onDispose { chat.close() } }
+                Box(Modifier.size(540.dp,410.dp)){
+                    DesktopChatFeed(owner,feed,false,true,{},{}){row,_,_->
+                        ai.antigem.ui.chat.AcpMessageRow(chat.chat,row.message)
+                    }
+                }
+            }
+        }
+        try {
+            waitFor("Message 99")
+            compose.onNodeWithTag("chat-feed").performScrollToIndex(1)
+            compose.waitForIdle()
+            compose.onNodeWithText("Message 99").assertDoesNotExist()
+            repeat(12){i->
+                compose.runOnIdle {
+                    feed=ai.antigem.ui.chat.ScreenFeed(id,rows.dropLast(1)+rows.last().copy(content="live $i"),false)
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText("live 11").assertDoesNotExist()
+            compose.onNodeWithTag("chat-feed").assertIsDisplayed()
+        } finally {
+            compose.runOnIdle {mounted=false}
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 

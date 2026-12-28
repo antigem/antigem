@@ -197,11 +197,11 @@ After ACP07, 09–10 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP10–11 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp12)
 
-- [ ] **ACP12.1** Handle all supported input blocks, attachments, resource references, annotations, public agent output, optional thought displays, mentions, copy, search, history, export and pending attachment recovery.
-- [ ] **ACP12.2** Render tool changes, plans, costs, context, compaction, notices, diffs and display terminals. Use stable IDs, batched updates and lazy detail. Keep raw data and rendered content isolated.
-- [ ] **ACP12.3** Implement the full v1/v2 event reducer, unknown-safe rendering, accessible updates and user-selectable verbosity. Share the existing windowed chat feed and platform media path.
-- [ ] **ACP12.T** T12 · Mix media, duplicate text, interleaved tools, plan replacement, terminal bytes, deletions, budget changes, late updates and unknown types. Scroll while streaming. Prove exact reconstruction, bounded storage and no implicit URI access.
-- [ ] **ACP12.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP12.1** Handle all supported input blocks, attachments, resource references, annotations, public agent output, optional thought displays, mentions, copy, search, history, export and pending attachment recovery.
+- [x] **ACP12.2** Render tool changes, plans, costs, context, compaction, notices, diffs and display terminals. Use stable IDs, batched updates and lazy detail. Keep raw data and rendered content isolated.
+- [x] **ACP12.3** Implement the full v1/v2 event reducer, unknown-safe rendering, accessible updates and user-selectable verbosity. Share the existing windowed chat feed and platform media path.
+- [x] **ACP12.T** T12 · Mix media, duplicate text, interleaved tools, plan replacement, terminal bytes, deletions, budget changes, late updates and unknown types. Scroll while streaming. Prove exact reconstruction, bounded storage and no implicit URI access.
+- [x] **ACP12.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Fall back to a safe text transcript with original event positions. Disable only the failing renderer.
 

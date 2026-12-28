@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import ai.antigem.data.agent.acp.AcpContent
+import ai.antigem.data.agent.acp.acpBounded
+
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
@@ -856,9 +859,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             acp.showControls()
             return false
         }
-        if (currentConversation.value?.agent == AgentKind.ACP && _attachments.value.isNotEmpty()) {
-            ai.antigem.ui.components.AppToastHelper.showToast(L.acp.textOnly)
-            return false
+        if (currentConversation.value?.agent == AgentKind.ACP) {
+            if (acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
+            return sendNow(content)
         }
         if (content.isBlank() && _attachments.value.isEmpty()) return false
         // The empty draft isn't a normal chat while its DM is being created. Leave a second
@@ -885,7 +888,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             delivery?.rejected()
             return false
         }
-        val attachments = delivery?.message?.attachments ?: _attachments.value
+        val isAcp=currentConversation.value?.agent==AgentKind.ACP
+        val attachments = delivery?.message?.attachments ?: if(isAcp) acp.pendingMedia.value.items else _attachments.value
         // A failed bridge copy stays in the draft until retried or removed. Never
         // enqueue an empty path, even when a shortcut bypasses the composer.
         if (attachments.any { it.reference && it.path.isBlank() }) {
@@ -907,8 +911,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 return false
             }
             QueueDecision.QUEUED -> {
-                rememberCopies(destination?.chat, ai.antigem.data.files.AttachedFiles.refsOf(attachments))
-                _attachments.value = emptyList()
+                if (isAcp) { if(attachments.isNotEmpty()) acp.removeMedia(attachments.map { it.id }.toSet(),queued=true) }
+                else {
+                    rememberCopies(destination?.chat, ai.antigem.data.files.AttachedFiles.refsOf(attachments))
+                    _attachments.value = emptyList()
+                }
                 return true
             }
             QueueDecision.SEND -> Unit
@@ -1915,6 +1922,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun addAttachmentsFromUris(uris: List<android.net.Uri>, context: android.content.Context) {
         if (uris.isEmpty()) return
         val appContext = context.applicationContext
+        val target=currentConversation.value
+        if (target?.agent==AgentKind.ACP) {
+            acp.importFiles(target.id) {
+                require(uris.size<=AcpContent.MAX_ITEMS)
+                val resolver=appContext.contentResolver
+                var total=0
+                uris.map { uri ->
+                    require(uri.scheme=="content"||uri.scheme=="file")
+                    val name=resolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { cursor ->
+                        if(cursor.moveToFirst())cursor.getString(0) else null
+                    } ?: uri.lastPathSegment ?: L.acp.content
+                    val type=resolver.getType(uri)?:android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                    val bytes=requireNotNull(resolver.openInputStream(uri)).acpBounded(AcpContent.MAX_ITEM)
+                    total+=bytes.size
+                    require(total<=AcpContent.MAX_TOTAL)
+                    AcpContent.selected(name,type,bytes)
+                }
+            }
+            return
+        }
         val draft = activeFiles
         draft.cloud = currentConversation.value?.isCloud == true
         viewModelScope.launch {
@@ -2138,6 +2166,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         PromptExpansion.collapse(ai.antigem.data.files.AttachedFiles.extract(raw, "edit").first)
 
     fun addProjectFileAttachment(filePath: String, fileName: String) {
+        val target=currentConversation.value
+        if(target?.agent==AgentKind.ACP) {
+            acp.importFiles(target.id) {
+                listOf(AcpContent.link(java.net.URI("file",null,filePath,null).toASCIIString(),fileName))
+            }
+            return
+        }
         viewModelScope.launch {
             val file = java.io.File(filePath)
             val ext = fileName.substringAfterLast('.', "").lowercase()
@@ -2163,12 +2198,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeAttachment(attachmentId: String) {
+        if (currentConversation.value?.agent==AgentKind.ACP) {
+            acp.removeMedia(setOf(attachmentId))
+            return
+        }
         val target = _attachments.value.find { it.id == attachmentId }
         _attachments.value = _attachments.value.filter { it.id != attachmentId }
         if (target != null) discardAttachment(target)
     }
 
     fun clearAttachments() {
+        if (currentConversation.value?.agent==AgentKind.ACP) {
+            acp.removeMedia(acp.pendingMedia.value.items.map { it.id }.toSet())
+            return
+        }
         val atts = _attachments.value
         _attachments.value = emptyList()
         atts.forEach { discardAttachment(it) }
@@ -2839,6 +2882,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addAttachment(attachment: ChatAttachment) {
+        val chat=currentConversation.value
+        if(chat?.agent==AgentKind.ACP) {
+            acp.importFiles(chat.id) { listOf(attachment.copy(localUri=null,url=null)) }
+            return
+        }
         _attachments.value = _attachments.value + attachment
     }
 

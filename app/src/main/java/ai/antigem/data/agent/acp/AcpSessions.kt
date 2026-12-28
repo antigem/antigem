@@ -127,8 +127,29 @@ internal class AcpAgentSessions(
 
 /** One new reducer per restoration. Original history is immutable and
  * callbacks are intentionally absent from the input type. */
-internal class AcpReplay(private val root: String, private val chat: String, private val preview: AcpTimeline?) {
+internal class AcpReplay(private val root: String, private val chat: String, private val preview: AcpTimeline?, val activity: AcpActivityBook = AcpActivityBook()) {
     private val speakers = mutableMapOf<String,String>()
+    private val toolNames = mutableMapOf<String,String>()
+    private var serial=0
+
+    fun project(session:String,u:JsonObject,seq:Long,rows:List<ChatMessage>,restoring:Boolean=false,historical:Boolean=false):List<ChatMessage> {
+        var update=u
+        if(preview==null && session==root && u.field("sessionUpdate") in setOf("tool_call","tool_call_update")){
+            val native=u.text("toolCallId")
+            if(u.field("sessionUpdate")=="tool_call"){
+                val index=rows.indexOfLast{row -> row.toolCalls.any { it.id==(toolNames[native]?:native) }}
+                if(index>=0&&index<rows.indexOfLast{it.role==MessageRole.USER}) {
+                    var local:String
+                    do { local="acp-tool-"+(++serial) } while(rows.any { r->r.toolCalls.any { it.id==local } })
+                    toolNames[native]=local
+                }
+            }
+            toolNames[native]?.let { update=u.putText("toolCallId",it) }
+        }
+        activity.observe(session,root,update,seq,historical)
+        return if(preview!=null)preview.apply(session,update,rows,restoring)
+            else if(session==root) v1(rows,update,live=!restoring) else rows
+    }
     fun restore(setup: JsonObject): List<ChatMessage> {
         require(setup.text("session")==root)
         var rows = emptyList<ChatMessage>()
@@ -136,14 +157,13 @@ internal class AcpReplay(private val root: String, private val chat: String, pri
             val item = value.jsonObject
             val session = item.text("session")
             val u = item.obj("update")
-            if (preview!=null) rows = preview.apply(session,u,rows,restoring=true)
-            else if (session == root) rows = v1(rows,u)
+            rows=project(session,u,0,rows,restoring=true,historical=item["replay"]==JsonPrimitive(true))
             require(rows.size <= 512)
         }
         return rows.map { it.copy(isStreaming=false) }
     }
 
-    private fun v1(rows: List<ChatMessage>,u: JsonObject): List<ChatMessage> {
+    fun v1(rows: List<ChatMessage>,u: JsonObject,live:Boolean=false): List<ChatMessage> {
         val kind = u.field("sessionUpdate")
         if (kind=="tool_call" || kind=="tool_call_update") {
             val id = u.text("toolCallId")
@@ -154,7 +174,9 @@ internal class AcpReplay(private val root: String, private val chat: String, pri
                 status=when(u.field("status")){
                     "completed" -> "SUCCESS"
                     "failed" -> "FAILED"
-                    else -> existing?.status ?: "TERMINATED"
+                    "cancelled" -> "TERMINATED"
+                    "in_progress","pending" -> if(live)"RUNNING" else "TERMINATED"
+                    else -> existing?.status ?: if(live)"RUNNING" else "TERMINATED"
                 },
             )
             val i = if (index>=0) index else rows.lastIndex.takeIf { rows.lastOrNull()?.role==MessageRole.ASSISTANT } ?: rows.size
@@ -167,14 +189,19 @@ internal class AcpReplay(private val root: String, private val chat: String, pri
             "user_message_chunk" -> MessageRole.USER
             else -> return rows
         }
+        if(live&&role==MessageRole.USER)return rows
         val message = u.field("messageId")
         val old = if (message.isBlank()) rows.lastOrNull()?.takeIf { it.role==role }
-            else rows.firstOrNull { it.id==speakers[message] && it.role==role }
+            else rows.firstOrNull { it.id==speakers[message] && it.role==role } ?: rows.lastOrNull()?.takeIf {
+                it.isStreaming && it.role==role && it.id !in speakers.values
+            }
         val item = old ?: ChatMessage(conversationId=chat,role=role,content="")
         if (message.isNotBlank()) speakers[message]=item.id
-        val text = item.content + u.obj("content").field("text")
-        require(text.length <= 256000)
-        val copy = item.copy(content=text)
+        val part=AcpContent.display(u["content"])
+        val text = item.content + part.text
+        val files = item.attachments + part.files
+        require(text.length <= 256000 && files.size<=32 && files.sumOf { it.base64?.length?:0 }<=3*1024*1024)
+        val copy = item.copy(content=text,attachments=files,isStreaming=live)
         return if (old==null) rows+copy else rows.map { if (it.id==copy.id) copy else it }
     }
 }

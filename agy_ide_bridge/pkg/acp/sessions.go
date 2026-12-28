@@ -223,6 +223,7 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 	r.session = stage.root
 	r.blocked = stage.setup.Warning
 	stage.setup.Capabilities = caps
+	stage.setup.Prompt = promptCapabilities(c.peer)
 	r.setup = stage.setup
 	return r.setup, nil
 }

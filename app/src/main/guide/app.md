@@ -155,6 +155,14 @@ Use **Agent controls** → **Session settings** to search the agent’s current 
 
 Type a slash at the start of a message to complete an advertised agent command. Selecting a suggestion fills the composer. **Agent controls** → **Agent commands** shows input hints and an exact message preview. **Send to agent** targets this agent. **Literal message** adds a visible leading space. The agent controls how it interprets text. If a name also matches an AntiGem shortcut, the Android composer asks before sending to the agent. Cancel to keep editing. Command lists can change during work.
 
+## Share files and inspect ACP activity
+
+Use the attachment picker on Android or **Attach** on desktop. Choose up to 32 items, at most 1 MiB each and 2 MiB together. The agent must support each selected media type. **Resource link** sends a reference. Choose an HTTPS address or a readable file inside the approved project on the execution host. AntiGem does not fetch a link while preparing the draft. Select a pending item to inspect its size, audience, priority or last-modified time, or to remove it. For an interrupted draft use **History** → **Start fresh** and explicitly select any attachments to recover.
+
+Type an @ and the start of a saved profile name to insert a text mention. A mention does not grant access or launch anyone. Open a tool card for its reported operations. File changes, terminal text and untrusted links stay inert. Use **Show inline image** for a bounded preview of saved image bytes. Unsupported media stays labeled.
+
+**Activity** shows reported work, plans, costs, context, compaction and notices. **Display detail** controls tool cards, activity details and temporary agent-provided thoughts. **Search visible messages** searches the open transcript. **Review export** prepares editable text with common credential patterns removed. Check it for private material before **Copy reviewed transcript**. Raw details, temporary notices, thought content and attachments are excluded.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

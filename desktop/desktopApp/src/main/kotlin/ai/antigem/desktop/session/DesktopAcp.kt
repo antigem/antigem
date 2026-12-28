@@ -55,10 +55,11 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     fun send(draft: DesktopComposer) {
         if (chat.controls.value.held) { chat.showControls(); return }
         val text = draft.field.text
-        if (text.isBlank() || !target().let { it?.available == true }) return
-        when (queue.enqueueIfNeeded(text, emptyList())) {
+        val media=chat.pendingMedia.value.items
+        if ((text.isBlank()&&media.isEmpty()) || !target().let { it?.available == true }) return
+        when (queue.enqueueIfNeeded(text, media)) {
             QueueDecision.FULL -> draft.error = ai.antigem.i18n.L.queue.full
-            QueueDecision.QUEUED -> draft.consumed()
+            QueueDecision.QUEUED -> { draft.consumed(); if(media.isNotEmpty())chat.removeMedia(media.map{it.id}.toSet(),queued=true) }
             QueueDecision.SEND -> if (chat.submit(text)) draft.consumed()
         }
         if (draft.field.text.isEmpty()) target()?.let { chat.drafts.change(it.key.chat,ai.antigem.data.agent.acp.AcpTextDraft("")) }

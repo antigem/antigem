@@ -30,7 +30,7 @@ internal class DesktopMessageRow(val message: ChatMessage) : FeedRow {
         .replace(ERROR_BLOCK) { match -> "Error: " + match.groupValues[1] }
         .trim()
     val copyableText: String = if (message.role == MessageRole.USER) text else MemoryBlocks.strip(text).trim()
-    val blocks: List<MarkdownBlock> = if (message.role == MessageRole.USER) {
+    val blocks: List<MarkdownBlock> = if (message.role == MessageRole.USER || ai.antigem.data.agent.acp.AcpBinding.isAppId(message.conversationId)) {
         emptyList()
     } else {
         parseMarkdownBlocks(buildMessageContentForMarkdown(message), message.toolCalls)
