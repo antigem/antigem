@@ -1,0 +1,89 @@
+package ai.antigem.ui.chat
+
+import ai.antigem.data.agent.acp.AcpChatBackend
+import ai.antigem.i18n.L
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+/** Shared review for the bundled, local-only ACP example. No tap in the
+ * picker constitutes permission to execute a program. */
+@Composable
+internal fun AcpLaunchDialog(backend: AcpChatBackend, select: (String) -> Unit) {
+    val busy by backend.connecting.collectAsState()
+    val review by backend.review.collectAsState()
+    val failure by backend.launchError.collectAsState()
+    val saved by backend.conversations.collectAsState()
+    if (!busy && review == null && failure == null) return
+    AlertDialog(
+        onDismissRequest = backend::dismiss,
+        title = { Text(L.acp.example) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    failure != null -> Text(failure.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    else -> review?.let { plan ->
+                        Text(L.acp.explanation)
+                        Text(plan.program + " --acp-fixture", style = MaterialTheme.typography.bodySmall)
+                        Text(plan.folder, style = MaterialTheme.typography.bodySmall)
+                        Text("SHA-256 · " + plan.fingerprint, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (!busy && saved.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text(L.acp.recent, style = MaterialTheme.typography.titleSmall)
+                    saved.take(10).forEach { item ->
+                        TextButton(onClick = { backend.dismiss(); select(item.id) }) {
+                            Text(item.title + " · " + item.id.takeLast(6))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (failure != null) TextButton(onClick = { backend.startNewChat() }) { Text(L.common.retry) }
+            else Button(enabled = review != null && !busy, onClick = { backend.approveLaunch(select) }) {
+                Text(L.acp.launch)
+            }
+        },
+        dismissButton = { TextButton(onClick = backend::dismiss) { Text(L.common.cancel) } }
+    )
+}
+
+@Composable
+internal fun AcpTurnControls(backend: AcpChatBackend) {
+    val request by backend.question.collectAsState()
+    val reason by backend.outcome.collectAsState()
+    val streaming by backend.isStreaming.collectAsState()
+    val current by backend.currentConversation.collectAsState()
+    val q = request
+    if (q != null) {
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(L.acp.example, style = MaterialTheme.typography.labelLarge)
+                Text(q.title, style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { backend.answer(q.ticket, false) }) { Text(L.acp.deny) }
+                    Button(onClick = { backend.answer(q.ticket, true) }) { Text(L.acp.allowOnce) }
+                }
+            }
+        }
+    } else {
+        Text(when {
+            current?.readOnly == true -> L.acp.saved
+            streaming -> L.acp.working
+            reason == "cancelled" -> L.acp.stopped
+            reason == "end_turn" -> L.acp.finished
+            reason != null -> L.acp.incomplete
+            else -> L.acp.hint
+        }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+    }
+}

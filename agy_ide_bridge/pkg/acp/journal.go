@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
 
@@ -20,7 +21,10 @@ var (
 
 // No payloads, credentials, raw paths or arbitrary user labels in receipts.
 // A crash leaves a reservation, never an invitation to replay the request.
-type Journal struct{ db *sql.DB }
+type Journal struct {
+	db   *sql.DB
+	host string
+}
 
 func hashKey(parts ...string) string {
 	b := encode(parts)
@@ -70,7 +74,17 @@ func openJournal(dir string) (*Journal, error) {
 			return fail()
 		}
 	}
-	return &Journal{db}, nil
+	if _, e = db.Exec("CREATE TABLE IF NOT EXISTS identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), host TEXT NOT NULL)"); e != nil {
+		return fail()
+	}
+	if _, e = db.Exec("INSERT OR IGNORE INTO identity VALUES (1, ?)", uuid.NewString()); e != nil {
+		return fail()
+	}
+	var host string
+	if db.QueryRow("SELECT host FROM identity WHERE singleton=1").Scan(&host) != nil || uuid.Validate(host) != nil {
+		return fail()
+	}
+	return &Journal{db, host}, nil
 }
 
 func changed(res sql.Result, err error) error {

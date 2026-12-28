@@ -51,6 +51,7 @@ type write struct {
 }
 
 type Conn struct {
+	stoppingTurn bool
 	mu           sync.Mutex
 	pipes        Streams
 	limits       Limits
@@ -291,11 +292,23 @@ func (c *Conn) Do(ctx context.Context, cmd Command) (jsontext.Value, error) {
 }
 
 func (c *Conn) call(ctx context.Context, method string, params jsontext.Value) (jsontext.Value, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.limits.Call)
-	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	request, err := c.begin(method, params)
+	if err != nil {
+		return nil, err
+	}
+	return request.await(ctx)
+}
+
+type outbound struct {
+	conn    *Conn
+	id, key string
+	pending *request
+}
+
+func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 	c.mu.Lock()
 	if len(c.wait) >= c.limits.InFlight {
 		c.log.counts.Rejected++
@@ -314,6 +327,13 @@ func (c *Conn) call(ctx context.Context, method string, params jsontext.Value) (
 	if err != nil {
 		return nil, err
 	}
+	return &outbound{c, id, key, pending}, nil
+}
+
+func (o *outbound) await(ctx context.Context) (jsontext.Value, error) {
+	c, id, key, pending := o.conn, o.id, o.key, o.pending
+	ctx, cancel := context.WithTimeout(ctx, c.limits.Call)
+	defer cancel()
 	select {
 	case r := <-pending.done:
 		return r.value, r.err

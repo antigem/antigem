@@ -387,7 +387,7 @@ fun ChatScreen(
     /** A DeepSeek Harness chat (inside the content lambdas use ai.antigem.ui.dsh.isDshChatOnScreen(): capture limit). */
     val isDshChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.DSH
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
-    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && !isDshChat
+    val isAgyChat = currentConv == null || currentConv?.agent == AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
     val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
     val openCodeState by openCodeBackend.state.collectAsState()
@@ -436,6 +436,9 @@ fun ChatScreen(
         } else if (viewModel.setNewChatAgent(agent)) {
             carryDraftToNewChat[0] = true
         }
+    }
+    AcpLaunchDialog(viewModel.acp) { id ->
+        viewModel.selectConversation(id, AgentKind.ACP)
     }
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
@@ -1106,7 +1109,7 @@ fun ChatScreen(
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
     val dshSlashCommands by viewModel.dshBackend.slashCommands.collectAsState()
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
+    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat || currentConv?.agent == AgentKind.ACP) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1114,7 +1117,7 @@ fun ChatScreen(
             isClaudeChat -> claudeBackend.refreshInfoForChat()
             isCodexChat -> codexBackend.refreshSkills(force = false)
             isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
-            isLocalChat || isDshChat -> {}
+            isLocalChat || isDshChat || currentConv?.agent == AgentKind.ACP -> {}
             // Antigravity's list is the chat's own (read again only when the chat, its folder or model changed)
             systemConnectionState.isHubOnline -> ai.antigem.data.remote.SlashCommandsCache.getCommands(agyHubUrl)
         }
@@ -1496,7 +1499,9 @@ fun ChatScreen(
         isUserDragging = { isUserDragging }
     )
 
-    val currentModel = if (isClaudeChat) {
+    val currentModel = if (currentConv?.agent == AgentKind.ACP) {
+        AiModel("acp-example", L.acp.example, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
+    } else if (isClaudeChat) {
         claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
             displayName = when {
@@ -1585,7 +1590,8 @@ fun ChatScreen(
         ai.antigem.ui.components.AgentPicker(
             selected = currentConv?.agent ?: newChatAgent,
             onSelect = pickAgent,
-            agents = enabledAgents,
+            agents = if (!isJarvisTextChat && linkedTeamMember == null && !AuthPreferences.currentRemoteMode)
+                enabledAgents + AgentKind.ACP else enabledAgents,
             statusColors = agentEntries.associate { it.agent to it.color },
             statusLabels = agentEntries.associate { it.agent to it.label },
             onNewJarvisChat = if (showJarvisShortcut) { { showJarvisModeConfirmation = true } } else null,
@@ -1776,7 +1782,7 @@ fun ChatScreen(
             conversations.firstOrNull { it.id == id } ?: jarvisConversations.firstOrNull { it.id == id }
         }
     }
-    val canChooseProject = newChatEmpty && currentConv?.isEmptyDraft(messages, handoff) != false && !isReadOnlyChat && !isLoadingConversation &&
+    val canChooseProject = currentConv?.agent != AgentKind.ACP && newChatEmpty && currentConv?.isEmptyDraft(messages, handoff) != false && !isReadOnlyChat && !isLoadingConversation &&
         !isRunningOrStreaming && voiceCallItems.isEmpty() && (listedConversation == null || currentConv?.id == newChatDraftId)
     val header: @Composable () -> Unit = {
         if (!inputExpanded) ChatHeaderBand { backdrop ->
@@ -1958,7 +1964,7 @@ fun ChatScreen(
     // capture the entire feed and composer in addition to settings and all the overlays.
     // Keep the editor in a single composition and its captures separate from the feed.
     val chatSuggestions: @Composable BoxScope.(Modifier) -> Unit = { belowHeader ->
-        if (!isReadOnlyChat) {
+        if (!isReadOnlyChat && currentConv?.agent != AgentKind.ACP) {
             // Floating Slash Commands & Skills Autocomplete Suggestions
             val mentionProjectPath = when {
                 currentConv?.isCloud == true -> null
@@ -2320,11 +2326,13 @@ fun ChatScreen(
             }
         }
 
+        if (currentConv?.agent == AgentKind.ACP) AcpTurnControls(viewModel.acp)
+
         // Agent prompts docked above the input (both agents): permission requests, then questions
         val dshPendingNow = viewModel.dshBackend.pendingApprovals.collectAsState().value
         val dshOnScreen = ai.antigem.ui.dsh.isDshChatOnScreen()
-        val approvalItems = remember(pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat, dshPendingNow, dshOnScreen) {
-            if (dshOnScreen) {
+        val approvalItems = remember(currentConv?.agent, pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat, dshPendingNow, dshOnScreen) {
+            if (currentConv?.agent == AgentKind.ACP) emptyList() else if (dshOnScreen) {
                 ai.antigem.ui.dsh.dshApprovalItems(dshPendingNow, viewModel.dshBackend, messages)
             } else if (isCodexChat) {
                 ai.antigem.ui.codex.codexApprovalItems(codexPending, viewModel.codexBackend, messages)
@@ -2531,20 +2539,22 @@ fun ChatScreen(
             pickerVisible = showModelSelector || showAttachmentSelector,
             restoreEditor = windowVisible && !showSettingsDialog && !showAttachFromFiles,
             agent = currentConv?.agent ?: newChatAgent,
-            isOnline = if (isAgyChat && (isReconnecting || agyReadFailed)) false
+            isOnline = if (currentConv?.agent == AgentKind.ACP) viewModel.acp.available(currentConv?.id.orEmpty())
+                else if (isAgyChat && (isReconnecting || agyReadFailed)) false
                 else if (isAgyChat && customAgy) systemConnectionState.isReady && enabledModels.isNotEmpty() && currentConv?.isCloud != true
                 else if (ai.antigem.ui.local.isLocalChatOnScreen()) ai.antigem.ui.local.localStateOnScreen() == ai.antigem.data.agent.local.LocalState.READY
                 else if (ai.antigem.ui.dsh.isDshChatOnScreen()) !ai.antigem.ui.dsh.dshStateOnScreen().isBlocking
                 else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.OFFLINE && codexState != ai.antigem.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.antigem.data.agent.codex.CodexState.DISABLED && codexState != ai.antigem.data.agent.codex.CodexState.OUTDATED
                 else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
             isAuth = when {
-                needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
+                currentConv?.agent == AgentKind.ACP || needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
                 isCodexChat -> codexState != CodexState.SIGNED_OUT
                 isClaudeChat -> !claudeChatState.needsSignIn
                 else -> customAgy || systemConnectionState.isAuth
             },
             needsApiModel = needsApiModel,
-            offlineMessage = if (isAgyChat && isReconnecting) L.chat.screen.reconnectingToAntigravity
+            offlineMessage = if (currentConv?.agent == AgentKind.ACP) L.acp.unavailable
+            else if (isAgyChat && isReconnecting) L.chat.screen.reconnectingToAntigravity
             else if (isAgyChat && agyReadFailed) L.chat.screen.antigravityDisconnected
             else if (ai.antigem.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
             else if (ai.antigem.ui.dsh.isDshChatOnScreen()) when (ai.antigem.ui.dsh.dshStateOnScreen()) {
@@ -2575,7 +2585,7 @@ fun ChatScreen(
             thinkingPreference = thinkingPref,
             textFieldState = inputState,
             onPasteUris = ::attachPastedUris,
-            onOpenModelSelector = openChatModelSelector,
+            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ ai.antigem.ui.components.AppToastHelper.showToast(L.acp.hint) }) else openChatModelSelector,
             onOpenThinkingSelector = { showThinkingSelector = true },
             isStreaming = isActivelyRunning,
             isBackgroundActive = isBackgroundActive,
@@ -3105,6 +3115,8 @@ fun ChatScreen(
                                     onAction = agyEntry?.action?.onClick ?: openAgyProvider
                                 )
                             }
+                        } else if (currentConv?.agent == AgentKind.ACP) {
+                            Text(L.acp.example, style = MaterialTheme.typography.titleMedium)
                         } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                             ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                 ai.antigem.ui.components.NewChatCheckingAuthPromptCard()

@@ -78,6 +78,42 @@ def check(host):
     current = host.post("attach", viewer=viewer)
     if viewer["generation"] != current["generation"] or viewer["lease"] == current["lease"]:
         raise RuntimeError("unexpected lease")
+    after = {"generation": current["generation"], "seq": 0}
+    for choice in ("allow_once", "reject_once", "cancel"):
+        nonce = str(uuid.uuid4())
+        host.post("prompt", viewer=current, nonce=nonce, text="Synthetic test")
+        host.post("prompt", viewer=current, nonce=nonce, text="Synthetic test", expect=409)
+        outcome, text, tickets, tools = None, [], [], []
+        while outcome is None:
+            updates = host.post("events", viewer=current, after=after)
+            if not updates:
+                raise RuntimeError("no turn events")
+            for event in updates:
+                if event["generation"] != after["generation"] or event["seq"] != after["seq"] + 1:
+                    raise RuntimeError("cursor gap")
+                after["seq"] = event["seq"]
+                if event["kind"] == "request":
+                    tickets.append(event["ticket"])
+                    if choice == "cancel":
+                        host.post("cancel", viewer=current, nonce=nonce)
+                    else:
+                        host.post("decide",viewer=current,ticket=tickets[-1],choice=choice)
+                elif event["kind"] == "notification":
+                    update = event["params"]["update"]
+                    if update["sessionUpdate"] == "agent_message_chunk":
+                        text.append(update["content"]["text"])
+                    if update["sessionUpdate"].startswith("tool_call"):
+                        tools.append(update["status"])
+                elif event["kind"] == "turn_end":
+                    if event["params"]["nonce"] != nonce:
+                        raise RuntimeError("wrong recipient")
+                    outcome = event["params"]["stopReason"]
+        if len(tickets) != 1 or outcome != ("cancelled" if choice == "cancel" else "end_turn"):
+            raise RuntimeError("wrong result")
+        if choice != "cancel" and (len(text) != 2 or tools != ["pending", "completed" if choice == "allow_once" else "failed"]):
+            raise RuntimeError("missing text or tool update")
+        if host.post("receipt",viewer=current,nonce=nonce)["state"] != outcome:
+            raise RuntimeError("lost receipt")
     host.post("stop", viewer=current)
     host.post("snapshot", viewer=current, expect=409)
 

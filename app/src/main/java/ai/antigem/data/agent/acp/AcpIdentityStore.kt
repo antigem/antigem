@@ -114,11 +114,12 @@ class AcpIdentityStore private constructor(
         commit(book.copy(profiles = book.profiles - expected.id))
     }
 
-    @Synchronized fun reserve(expected: AcpProfile, access: AcpAccess): AcpBinding {
+    @Synchronized fun reserve(expected: AcpProfile, access: AcpAccess, chat: String = "acp-" + UUID.randomUUID()): AcpBinding {
         require(current().profiles[expected.id] == expected)
         require(access.availability(expected) == AcpAvailability.READY)
+        require(chat !in book.chats)
         val binding = AcpBinding(
-            "acp-" + UUID.randomUUID(), expected.id, expected.revision, expected.target,
+            chat, expected.id, expected.revision, expected.target,
             requireNotNull(access.workspace), createdAt = now(),
         )
         commit(book.copy(chats = book.chats + (binding.chat to binding)))

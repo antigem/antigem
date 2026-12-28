@@ -144,6 +144,13 @@ internal class BridgeGeneration(
 
     override suspend fun cancelInvocation(cascadeId: String) = owned(write = true) { hub.cancel(cascadeId) }
 
+    internal fun acpBridge(): ai.antigem.data.agent.acp.AcpBridge {
+        check(!remote && lifetime.isActive)
+        return ai.antigem.data.agent.acp.AcpHttp(route.bridge.toString(), owner.host.profile.value, client) {
+            lifetime.isActive && !rejected.isCompleted
+        }
+    }
+
     /** Pinned, credentialed Codex client transport bound strictly to this generation's lifetime. */
     internal fun codexTransport(): CodexBridgeTransport {
         val watchAuth = Interceptor { chain ->

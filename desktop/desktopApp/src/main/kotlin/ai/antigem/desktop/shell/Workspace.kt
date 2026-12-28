@@ -3,6 +3,7 @@ package ai.antigem.desktop.shell
 import ai.antigem.data.devicelink.*
 import ai.antigem.desktop.profile.*
 import ai.antigem.desktop.session.DesktopCodexController
+import ai.antigem.desktop.session.DesktopAcp
 import ai.antigem.desktop.transport.*
 import ai.antigem.domain.model.AgentKind
 import java.io.IOException
@@ -109,6 +110,27 @@ internal class WorkspaceController(
     private var read: Job? = null
     private var closed = false
 
+    val acp = MutableStateFlow<DesktopAcp?>(null)
+
+    fun openAcp() {
+        val transport = slot ?: return
+        val attached = transport.state.value as? Connection.Attached ?: return
+        val bridge = attached.service as? BridgeGeneration ?: return
+        scope.launch {
+            val folder = roots.data.resolve("acp-profiles").resolve(bridge.owner.host.profile.value)
+            try {
+                withContext(Dispatchers.IO) { privateDirectory(folder) }
+            } catch (_: IOException) {
+                if (slot === transport) mutable.value = mutable.value.copy(readIssue = Issue.STORAGE)
+                return@launch
+            }
+            if (closed || slot !== transport || transport.state.value !== attached) return@launch
+            val owner = acp.value ?: DesktopAcp(scope, folder.toFile(), bridge::acpBridge).also { acp.value = it }
+            if (owner.chat.currentConversation.value != null) owner.visible.value = true
+            else owner.chat.startNewChat()
+        }
+    }
+
     fun openCodex(workspace: Project? = null) {
         val transport = slot ?: return
         val attached = transport.state.value as? Connection.Attached ?: return
@@ -117,6 +139,8 @@ internal class WorkspaceController(
     }
 
     fun disconnect() {
+        acp.value?.close()
+        acp.value = null
         codex.closeCodex()
         attempt?.cancel()
         attempt = null

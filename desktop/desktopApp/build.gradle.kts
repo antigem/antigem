@@ -55,6 +55,7 @@ kotlin {
             "HiddenChats.kt", "PinnedChatsStore.kt", "TeamModels.kt",
             "queue/QueueFiles.kt", "queue/MessageQueueManager.kt", "queue/QueueLimits.kt",
             "acp/AcpIdentity.kt", "acp/AcpIdentityStore.kt", "acp/AcpUnavailable.kt",
+            "acp/AcpChatBackend.kt", "acp/AcpBridge.kt", "acp/AcpHistory.kt", "AcpControls.kt",
             "opencode/JsonHelpers.kt", "claude/BridgeUnreachable.kt",
             "codex/CodexBridgeClient.kt", "codex/CodexChatBackend.kt", "codex/CodexProviders.kt",
             "codex/CodexSettings.kt", "codex/CodexMcpSettings.kt", "codex/CodexTranscript.kt", "codex/CodexSubagents.kt",
@@ -95,7 +96,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/navigation")
         kotlin.include(
             "LinkWireTest.kt", "PairingTest.kt", "NearbyTest.kt", "PeerChannelsTest.kt", "LinkedServicesTest.kt", "HostPermissionsTest.kt",
-            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpIdentityTest.kt",
+            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt",
             "ai/**", "HubProtoJsonTest.kt", "WireProtocolTest.kt",
             "ChatModelCompatibilityTest.kt", "NumberedLinesTest.kt", "TrajectoryIdleTest.kt",
             "TrajectoryToolExposureTest.kt", "TrajectoryToolImagesTest.kt", "TrajectoryStepTypesTest.kt",

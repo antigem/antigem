@@ -79,3 +79,15 @@ Go 1.27.5 passed `go vet ./pkg/acp/... .`, three ACP race runs, a complete bridg
 The initial full run hit the preexisting checkpoint deletion race. The manual test now sets a 90-day automatic retention under the settings mutex before aging its 40-day record. This preserves the manual 30-day deletion assertion. A first unsynchronized fixture change raced with warmup and was corrected. The corrected test passed 30 race-detector repetitions. Production retention is unchanged.
 
 **Recovery** · Disable local access, stop only verified owned processes and preserve unsettled receipts. No external agent account or installation was used. Strict isolation of opaque programs and live Windows process trees remains unverified.
+
+<a id="acp04"></a>
+
+## ACP04 · 28 December 2026
+
+Source based on `b204c710`. The existing full local bridge now supports typed open, prompt, one-use decision, cancel and receipt operations. The [shared Kotlin backend](../../app/src/main/java/ai/antigem/data/agent/acp/AcpChatBackend.kt) drives the Android picker, normal feed and message queue. The desktop local workspace adds the same review and approval controls, uses the desktop composer, queue manager and windowed feed, and keeps native chats separate. The example is text-only, scripted and local. No provider, MCP launch, project mutation, linked execution or installed third-party agent was used.
+
+[Reproduction](../../scripts/acp/README.md). Python host smoke passed five repeated runs including reconnect, nonce conflict, two streamed text chunks, tool states, explicit denial and cancellation. Go vet and three ACP race runs passed. Five repetitions of the foreground approval and cancel test passed under the race detector. The first full Go suite had a Device Link fixture error opening an ephemeral transport. That case passed 12 unchanged repetitions and the serial suite passed 366 cases including subtests, excluding the same two live Codex checks. No Device Link protocol was changed.
+
+`ANTIGEM_ACP_TEST_BRIDGE` pointed at the compiled Linux host throughout the Kotlin integration runs. T04 exercises a deliberate viewer disconnect before first update, reattachment, a pending decision, a single approval, a denial, stop, a rejected late decision, queue receipts, a fresh owner reading six persisted messages read-only and an unavailable bridge leaving native chat selected. Android compilation and 121 selected unit tests passed with no skips. Desktop compilation and 100 selected tests passed with no skips. The desktop Compose test opened the actual review, entered input, accepted the approval and asserted visible messages. Compared the existing app controls and the locally pinned Eta picker, header, backdrop, chat body and input references. The phone UI has not run on hardware. No emulator, APK install, publication or vendor account was used.
+
+**Recovery** · Return to the existing native picker. A review can be dismissed before launch. End the owned fixture through the private channel or shut down the bridge. Keep the application index, queue and read-only history private. A missing service never redirects an ACP turn to another agent.

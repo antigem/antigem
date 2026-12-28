@@ -69,6 +69,10 @@ type localRequest struct {
 	Review   string `json:"review,omitempty"`
 	Trust    bool   `json:"trust,omitempty"`
 	Viewer   Viewer `json:"viewer,omitempty"`
+	Nonce    string `json:"nonce,omitempty"`
+	Text     string `json:"text,omitempty"`
+	Ticket   string `json:"ticket,omitempty"`
+	Choice   string `json:"choice,omitempty"`
 	After    Cursor `json:"after,omitempty"`
 }
 
@@ -136,7 +140,7 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
 	}
 	switch op {
-	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events":
+	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events", "prompt", "decide", "cancel", "receipt":
 	default:
 		return nil, ErrDenied
 	}
@@ -163,7 +167,24 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 			return nil, e
 		}
 		v, e := m.Attach(b, a.Actor)
-		return map[string]any{"viewer": v, "version": p.Version}, e
+		if e != nil {
+			return nil, e
+		}
+		session, err := m.createSession(ctx, v, a)
+		if err != nil {
+			m.Stop(ctx, b, a.Actor)
+			return nil, err
+		}
+		return map[string]any{"viewer": v, "version": p.Version, "session": session}, nil
+	case "prompt":
+		return struct{}{}, m.submit(q.Viewer, a.Actor, q.Nonce, q.Text)
+	case "decide":
+		return struct{}{}, m.decide(q.Viewer, a.Actor, q.Ticket, q.Choice)
+	case "cancel":
+		return struct{}{}, m.cancelTurn(q.Viewer, a.Actor, q.Nonce)
+	case "receipt":
+		state, err := m.receipt(q.Viewer, a.Actor, q.Nonce)
+		return map[string]string{"state": state}, err
 	case "attach":
 		return m.Attach(q.Viewer.Binding, a.Actor)
 	case "detach":

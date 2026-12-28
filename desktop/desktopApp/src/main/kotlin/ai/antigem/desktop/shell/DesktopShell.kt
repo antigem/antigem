@@ -92,6 +92,15 @@ internal fun DesktopShell(
 ) {
     val workspaceState by controller.state.collectAsState()
     val codexSnapshot by controller.codex.state.collectAsState()
+    val acpOwner by controller.acp.collectAsState()
+    val showingAcp = acpOwner?.visible?.collectAsState()?.value == true && workspaceState.attached && workspaceState.peer == null
+    acpOwner?.let { owner ->
+        ai.antigem.ui.chat.AcpLaunchDialog(owner.chat) { id ->
+            nav.closeCompactDrawer()
+            if (nav.isSettingsOpen) nav.closeSettings(nav.visitId)
+            owner.select(id)
+        }
+    }
     val pinnedIds by nav.pinnedStore.ids.collectAsState()
     val surface = MaterialTheme.colorScheme.surface
     val colors = MaterialTheme.colorScheme
@@ -150,11 +159,13 @@ internal fun DesktopShell(
                 onConversationSelected = { id ->
                     if (nav.isSettingsOpen) nav.back(nav.visitId)
                     nav.closeCompactDrawer()
+                    controller.acp.value?.visible?.value = false
                     controller.codex.selectConversation(id)
                 },
                 onNewChat = {
                     if (nav.isSettingsOpen) nav.back(nav.visitId)
                     nav.closeCompactDrawer()
+                    controller.acp.value?.visible?.value = false
                     controller.codex.newChat()
                 },
                 onOpenSettings = {
@@ -177,6 +188,8 @@ internal fun DesktopShell(
         movableContentOf {
             val ws by controller.state.collectAsState()
             val cs by controller.codex.state.collectAsState()
+            val external by controller.acp.collectAsState()
+            val active = external?.takeIf { it.visible.collectAsState().value && ws.attached && ws.peer == null }
             val currentRestored = latestRestored.value
             val currentAppearance = latestAppearance.value
             val currentOnAppearanceChange = latestOnAppearanceChange.value
@@ -199,6 +212,8 @@ internal fun DesktopShell(
                     onBack = { id -> nav.back(id) },
                     onDone = { id -> nav.closeSettings(id) },
                 )
+            } else if (active != null) {
+                AcpChatPane(active)
             } else if (ws.attached && ws.peer == null && cs.open) {
                 CodexChatPane(
                     controller = controller.codex,
@@ -266,6 +281,7 @@ internal fun DesktopShell(
                     WorkspaceStatusPanel(
                         state = ws,
                         check = controller::check,
+                        openAcp = controller::openAcp,
                         openCodex = if (ws.peer == null && DesktopCodexRegistration.enabled && !cs.open) {
                             { controller.openCodex() }
                         } else null,
@@ -338,7 +354,7 @@ internal fun DesktopShell(
                                     )
                                 }
                                 AgentLogo(
-                                    if (codexSnapshot.sessionReady) AgentKind.CODEX else AgentKind.AGY,
+                                    if (showingAcp) AgentKind.ACP else if (codexSnapshot.sessionReady) AgentKind.CODEX else AgentKind.AGY,
                                     Modifier.size(20.dp),
                                     background = surface,
                                 )
@@ -348,6 +364,7 @@ internal fun DesktopShell(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 val headerTitle = when {
                                     nav.isSettingsOpen -> L.desktopNav.settingsTitle
+                                    showingAcp -> L.acp.example
                                     codexSnapshot.currentConversation != null -> codexSnapshot.currentConversation!!.title
                                     else -> L.settings.shell.antigem
                                 }
@@ -370,6 +387,7 @@ internal fun DesktopShell(
                                         pulsing = workspaceState.loading || workspaceState.hub == HubState.STARTING || codexSnapshot.isStreaming,
                                     )
                                     val sub = when {
+                                        showingAcp -> T.local
                                         codexSnapshot.selectedWorkspace != null -> codexSnapshot.selectedWorkspace!!.name
                                         workspaceState.attached && workspaceState.peer != null -> T.peer
                                         workspaceState.attached -> T.local
@@ -391,7 +409,12 @@ internal fun DesktopShell(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                if (!nav.isSettingsOpen && codexSnapshot.currentConversation != null && codexSnapshot.messages.isNotEmpty()) {
+                                if (!nav.isSettingsOpen && !showingAcp && workspaceState.attached && workspaceState.peer == null) {
+                                    TextButton(onClick = controller::openAcp, modifier = Modifier.testTag("open-acp")) {
+                                        Text("ACP")
+                                    }
+                                }
+                                if (!showingAcp && !nav.isSettingsOpen && codexSnapshot.currentConversation != null && codexSnapshot.messages.isNotEmpty()) {
                                     IconButton(
                                         onClick = { showPromptsDialog = true },
                                         modifier = Modifier.size(36.dp).testTag("header-prompts-button"),
@@ -404,7 +427,7 @@ internal fun DesktopShell(
                                         )
                                     }
                                 }
-                                if (!nav.isSettingsOpen && codexSnapshot.sessionReady) {
+                                if (!showingAcp && !nav.isSettingsOpen && codexSnapshot.sessionReady) {
                                     HeaderChatMoreButton(
                                         conversation = codexSnapshot.currentConversation,
                                         isPinned = codexSnapshot.currentConversation?.id?.let { it in pinnedIds } == true,

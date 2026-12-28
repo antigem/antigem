@@ -61,6 +61,9 @@ func Fixture(input io.Reader, output io.Writer) int {
 				continue
 			}
 			pending = msg.ID
+			if !send(frame{Method: "session/update", Params: jsontext.Value(`{"sessionId":"local-example","update":{"sessionUpdate":"tool_call","toolCallId":"check","kind":"read","title":"Read built-in sample","status":"pending"}}`)}) {
+				return 1
+			}
 			if !send(frame{ID: encode("sample"), Method: "session/request_permission", Params: jsontext.Value(`{"sessionId":"local-example","toolCall":{"toolCallId":"check","title":"Read the built-in sample","kind":"read"},"options":[{"optionId":"yes","kind":"allow_once","name":"Allow once"},{"optionId":"no","kind":"reject_once","name":"Deny"}]}`)}) {
 				return 1
 			}
@@ -82,8 +85,13 @@ func Fixture(input io.Reader, output io.Writer) int {
 				} `json:"outcome"`
 			}
 			text := "Access declined."
+			status := "failed"
 			if json.Unmarshal(msg.Result, &answer) == nil && answer.Outcome.Kind == "selected" && answer.Outcome.Option == "yes" {
 				text = "The built-in sample is available."
+				status = "completed"
+			}
+			if !send(frame{Method: "session/update", Params: encode(map[string]any{"sessionId": id, "update": map[string]string{"sessionUpdate": "tool_call_update", "toolCallId": "check", "status": status}})}) {
+				return 1
 			}
 			for _, part := range []string{text, " No project files were accessed."} {
 				if !send(frame{Method: "session/update", Params: encode(map[string]any{"sessionId": id, "update": map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]string{"type": "text", "text": part}}})}) {

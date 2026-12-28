@@ -58,6 +58,8 @@ type Manager struct {
 }
 
 type run struct {
+	session, turn              string
+	blocked                    bool
 	owner, chat, claim, secret string
 	grant                      Authority
 	root                       os.FileInfo
@@ -120,6 +122,9 @@ func (m *Manager) Review(a Authority, chat string, s Launch) (Review, error) {
 		return Review{}, ErrCapacity
 	}
 	p.review.ID = rand.Text()
+	p.review.Host = m.journal.host
+	p.review.Chat = chat
+	p.review.WorkspaceID = hashKey(s.Workspace)
 	p.review.Expires = now.Add(time.Minute).UnixMilli()
 	m.proposals[p.review.ID] = proposal{a.Actor, chat, a, p}
 	review := p.review

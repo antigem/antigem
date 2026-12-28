@@ -81,11 +81,11 @@ After ACP02 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record
 
 After ACP03 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp04)
 
-- [ ] **ACP04.1** Connect a shared Kotlin ACP backend to an opt-in fixture profile on Android and desktop. Use real picker, composer, queue, streaming, one-use approval and stop paths. No Rust model, API key, network or installation is needed for this fixture.
-- [ ] **ACP04.2** Implement v1 initialization, session/new, session/prompt, public text updates, tool activity, session/request_permission and cancellation. Advertise only implemented callbacks. Give one prompt one durable submission identity.
-- [ ] **ACP04.3** Show the final stop reason, interrupted states and read-only saved history. Propagate an explicit backend unavailable reason without changing agents.
-- [ ] **ACP04.T** T04 · Ask, deny, allow once, cancel with a live approval, reconnect and reopen a transcript in a fixture. Exactly one user line, one effect for the approval and one terminal outcome. Repeat native chat regressions with ACP disabled.
-- [ ] **ACP04.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP04.1** Connect a shared Kotlin ACP backend to an opt-in fixture profile on Android and desktop. Use real picker, composer, queue, streaming, one-use approval and stop paths. No Rust model, API key, network or installation is needed for this fixture.
+- [x] **ACP04.2** Implement v1 initialization, session/new, session/prompt, public text updates, tool activity, session/request_permission and cancellation. Advertise only implemented callbacks. Give one prompt one durable submission identity.
+- [x] **ACP04.3** Show the final stop reason, interrupted states and read-only saved history. Propagate an explicit backend unavailable reason without changing agents.
+- [x] **ACP04.T** T04 · Ask, deny, allow once, cancel with a live approval, reconnect and reopen a transcript in a fixture. Exactly one user line, one effect for the approval and one terminal outcome. Repeat native chat regressions with ACP disabled.
+- [x] **ACP04.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Hide the test entry, preserve transcripts and restore the previous picker selection.
 

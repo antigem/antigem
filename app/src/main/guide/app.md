@@ -95,6 +95,12 @@ Turn on **Show agent icons on chats** to add an icon beside each title. Turn on 
 ## Preview math and diagrams
 Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
+## Try ACP without an account
+
+In a new chat on a local bridge, open the agent picker and choose **ACP**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
+
+Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose ACP again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
+
 ## Find Codex subagents
 Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats** and **All projects**.
 

@@ -104,6 +104,9 @@ func (c *Conn) receive(raw []byte) error {
 	if f.Params.Kind() != '{' {
 		return c.reject(f.ID, -32602)
 	}
+	if c.stoppingTurn && f.Method == "session/request_permission" {
+		return c.enqueue(frame{ID: f.ID, Result: jsontext.Value(`{"outcome":{"outcome":"cancelled"}}`)}, "")
+	}
 	if !c.features.allows(f.Method, f.Params) {
 		return c.reject(f.ID, -32601)
 	}
@@ -159,6 +162,16 @@ func (c *Conn) complete(key string, f frame) error {
 			c.peer = peer
 			if peer.Version == 1 && c.pref == PreferPreview {
 				c.features = ClientFeatures{}
+			}
+		}
+	}
+	if p.method == "session/prompt" && c.peer.Version == 1 {
+		c.stoppingTurn = false
+		for incoming, request := range c.incoming {
+			if request.event.Method == "session/request_permission" {
+				if e := c.cancelCallback(incoming); e != nil {
+					return e
+				}
 			}
 		}
 	}

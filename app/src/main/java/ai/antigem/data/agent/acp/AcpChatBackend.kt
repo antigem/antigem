@@ -1,0 +1,429 @@
+package ai.antigem.data.agent.acp
+
+import ai.antigem.data.agent.AgentChatBackend
+import ai.antigem.data.agent.ChatSessionStore
+import ai.antigem.data.agent.queue.*
+import ai.antigem.domain.model.*
+import ai.antigem.i18n.L
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.serialization.json.*
+
+internal data class AcpReview(val program: String, val folder: String, val fingerprint: String, val chat: String)
+internal data class AcpQuestion(val ticket: String, val title: String)
+
+/** Single active process for the opt-in example. The UI dispatcher serializes
+ * publication. A viewer can leave a chat without transferring work elsewhere. */
+internal class AcpChatBackend(
+    private val scope: CoroutineScope,
+    private val store: ChatSessionStore,
+    private val directory: File,
+    private val endpoint: () -> AcpBridge,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : AgentChatBackend {
+    override val kind = AgentKind.ACP
+    override val conversations = MutableStateFlow<List<Conversation>>(emptyList())
+    override val currentConversation = MutableStateFlow<Conversation?>(null)
+    override val messages = MutableStateFlow<List<ChatMessage>>(emptyList())
+    override val isStreaming = MutableStateFlow(false)
+    override val queueTurn = MutableStateFlow<QueueTurn?>(null)
+    override val isLoadingConversation = MutableStateFlow(false)
+    override val conversationError = MutableStateFlow<String?>(null)
+    val review = MutableStateFlow<AcpReview?>(null)
+    val question = MutableStateFlow<AcpQuestion?>(null)
+    val connecting = MutableStateFlow(false)
+    val launchError = MutableStateFlow<String?>(null)
+    val outcome = MutableStateFlow<String?>(null)
+
+    private class Proposal(val api: AcpBridge, val data: JsonObject, val scope: AcpAccess, val target: AcpTarget)
+    private class Session(val api: AcpBridge, var viewer: JsonObject, val binding: AcpBinding, val access: AcpAccess) {
+        var seq = 0L
+        var pendingStop = false
+        var submitted = false
+    }
+
+    private var proposal: Proposal? = null
+    private var live: Session? = null
+    private var watcher: Job? = null
+    private var epoch = 0L
+    private val history = AcpHistory(directory)
+    private var index: AcpIdentityStore? = null
+    private var disposed = false
+
+    @Synchronized private fun db(): AcpIdentityStore {
+        check(!disposed)
+        return index ?: AcpIdentityStore.open(directory).also { index = it }
+    }
+
+    private fun errorText(error: Exception): String = when ((error as? AcpFailure)?.reason) {
+        "stale", "conflict", "review_required", "snapshot_required" -> L.acp.unconfirmed
+        "storage", "limit" -> L.acp.storage
+        else -> L.acp.unavailable
+    }
+
+    override fun startNewChat(draft: Conversation?) {
+        if (connecting.value || isStreaming.value) return
+        val token = ++epoch
+        connecting.value = true
+        launchError.value = null
+        proposal = null
+        review.value = null
+        scope.launch {
+            try {
+                val api = endpoint()
+                // Older local transcripts stay available during a bridge outage.
+                val existing = withContext(io) {
+                    db().bindings().filter { it.peer != null && it.target.host.connection == api.connection }
+                        .sortedByDescending { it.createdAt }
+                }
+                if (token != epoch) return@launch
+                val prior = conversations.value.associateBy { it.id }
+                conversations.value = existing.map { record ->
+                    prior[record.chat]
+                        ?: record.conversation(L.acp.example, AcpAvailability.MISSING_PROFILE)
+                }
+                val chat = "acp-" + UUID.randomUUID()
+                val data = api.request("review") { put("chat", chat) }.jsonObject
+                require(data.text("chat") == chat && data.text("profile") == "fixture")
+                val host = AcpHost(data.text("host"), data.text("platform"), api.connection)
+                val account = AcpAccount(true)
+                val access = AcpAccess(true, host, setOf(1), data.text("workspaceId"), account, true)
+                val target = AcpTarget(host, account, data.text("sha256"), 1)
+                if (token != epoch) return@launch
+                proposal = Proposal(api, data, access, target)
+                review.value = AcpReview(data.text("program"), data.text("workspace"), target.fingerprint, chat)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch == token) launchError.value = errorText(e)
+            } finally {
+                if (epoch == token) connecting.value = false
+            }
+        }
+    }
+
+    fun dismiss() {
+        epoch++
+        connecting.value = false
+        launchError.value = null
+        review.value = null
+        proposal = null
+    }
+
+    fun approveLaunch(open: (String) -> Unit) {
+        val p = proposal ?: return
+        val prompt = review.value ?: return
+        if (connecting.value || isStreaming.value) return
+        val token = ++epoch
+        connecting.value = true
+        proposal = null
+        review.value = null
+        scope.launch {
+            var issued: JsonObject? = null
+            try {
+                val draft = withContext(io) {
+                    val db = db()
+                    val profile = db.profiles().firstOrNull { it.target == p.target && it.enabled }
+                        ?: db.edit(db.create(L.acp.example, p.target), enabled = true)
+                    db.reserve(profile, p.scope, prompt.chat)
+                }
+                val result = p.api.request("start") {
+                    put("review", p.data.text("id"))
+                    put("trust", true)
+                }.jsonObject
+                val viewer = result.getValue("viewer").jsonObject
+                issued = viewer
+                require(viewer.text("chat") == draft.chat && result.getValue("version").jsonPrimitive.int == p.target.protocol)
+                val b = withContext(io) { db().bind(draft, result.text("session")) }
+                if (token != epoch || disposed) return@launch
+                release()
+                val session = Session(p.api, viewer, b, p.scope)
+                live = session
+                issued = null
+                val c = b.conversation(L.acp.example, AcpAvailability.READY)
+                conversations.value = listOf(c) + conversations.value.map { it.copy(readOnly = true) }
+                currentConversation.value = c
+                messages.value = emptyList()
+                outcome.value = null
+                conversationError.value = null
+                open(c.id)
+                watch(session)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (token == epoch) launchError.value = errorText(e)
+            } finally {
+                if (token == epoch) connecting.value = false
+                issued?.let { stopProcess(p.api, it) }
+            }
+        }
+    }
+
+    override fun selectConversation(id: String) {
+        val c = conversations.value.find { it.id == id } ?: return
+        if (live?.binding?.chat == id) {
+            currentConversation.value = c
+            store.currentConversation.value = c
+            return
+        }
+        if (isStreaming.value) return
+        dismiss()
+        release()
+        val token = epoch
+        val archived = c.copy(readOnly = true, isRunning = false)
+        currentConversation.value = archived
+        store.currentConversation.value = archived
+        messages.value = emptyList()
+        conversationError.value = null
+        outcome.value = null
+        isLoadingConversation.value = true
+        scope.launch {
+            try {
+                val restored = withContext(io) { history.load(id) }
+                if (epoch == token) messages.value = restored
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (epoch == token) conversationError.value = L.acp.storage }
+            finally { if (epoch == token) isLoadingConversation.value = false }
+        }
+    }
+
+    fun key(id: String) = live?.binding?.takeIf { it.chat == id }?.queueKey
+    fun available(id: String) = key(id) != null && conversationError.value == null && !connecting.value
+
+    private fun running(value: Boolean) {
+        isStreaming.value = value
+        val old = currentConversation.value ?: return
+        val c = old.copy(isRunning = value, updatedAt = System.currentTimeMillis(),
+            title = if (messages.value.isEmpty()) old.title else messages.value.first().content.take(60))
+        currentConversation.value = c
+        if (store.currentConversation.value?.id == c.id) store.currentConversation.value = c
+        conversations.value = conversations.value.map { if (it.id == c.id) c else it }
+    }
+
+    fun submit(content: String, delivery: QueueDelivery? = null): Boolean {
+        val s = live
+        if (s == null || !available(s.binding.chat) || isStreaming.value || content.isBlank() ||
+            content.length > 64000 || messages.value.size >= 510 || delivery?.message?.attachments?.isNotEmpty() == true) {
+            delivery?.defer()
+            return false
+        }
+        val id = delivery?.message?.id ?: UUID.randomUUID().toString()
+        val chat = s.binding.chat
+        val user = ChatMessage(id = id, conversationId = chat, role = MessageRole.USER, content = content)
+        val agent = ChatMessage(conversationId = chat, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
+        messages.value += listOf(user, agent)
+        outcome.value = null
+        s.pendingStop = false
+        s.submitted = false
+        queueTurn.value = QueueTurn(chat, id)
+        running(true)
+        scope.launch {
+            try {
+                withContext(io) {
+                    require(db().resolve(s.binding.queueKey, s.access) == s.binding)
+                    history.save(chat, messages.value)
+                }
+                if (live !== s) { delivery?.defer(); return@launch }
+                s.api.request("prompt", s.viewer) { put("nonce", id); put("text", content) }
+                delivery?.accepted()
+                if (live === s && queueTurn.value?.id == id) {
+                    s.submitted = true
+                    if (s.pendingStop) cancel(s, id)
+                }
+            } catch (e: CancellationException) { delivery?.rejected(); throw e }
+            catch (e: Exception) {
+                delivery?.rejected()
+                if (live === s && queueTurn.value?.id == id) fail(s, L.acp.unconfirmed)
+            }
+        }
+        return true
+    }
+
+    override fun sendMessage(content: String, delivery: QueueDelivery?) { submit(content, delivery) }
+
+    fun answer(ticket: String, allow: Boolean) {
+        val s = live ?: return
+        if (ticket != question.value?.ticket) return
+        question.value = null
+        scope.launch {
+            try {
+                s.api.request("decide", s.viewer) {
+                    put("ticket", ticket)
+                    put("choice", if (allow) "allow_once" else "reject_once")
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (live === s && isStreaming.value) conversationError.value = errorText(e) }
+        }
+    }
+
+    private suspend fun cancel(s: Session, id: String) {
+        try { s.api.request("cancel", s.viewer) { put("nonce", id) } }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { if (live === s && queueTurn.value?.id == id) fail(s, L.acp.unconfirmed) }
+    }
+    override fun stopStreaming() {
+        val s = live ?: return
+        val id = queueTurn.value?.id ?: return
+        if (s.pendingStop) return
+        s.pendingStop = true
+        if (s.submitted) scope.launch { cancel(s, id) }
+    }
+    override suspend fun interruptForQueue(turn: QueueTurn, message: PendingMessage): Boolean = false
+
+    private fun watch(s: Session) {
+        watcher?.cancel()
+        watcher = scope.launch {
+            try {
+                while (isActive && live === s) {
+                    val events = s.api.request("events", s.viewer) {
+                        put("after", buildJsonObject {
+                            put("generation", s.viewer.text("generation"))
+                            put("seq", s.seq)
+                        })
+                    }.jsonArray
+                    for (raw in events) {
+                        if (live !== s) return@launch
+                        val e = raw.jsonObject
+                        val seq = e.getValue("seq").jsonPrimitive.long
+                        require(e.text("generation") == s.viewer.text("generation") && seq == s.seq + 1)
+                        applyEvent(s, e)
+                        s.seq = seq
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (live === s) fail(s, if (isStreaming.value) L.acp.unconfirmed else errorText(e))
+            }
+        }
+    }
+
+    private suspend fun applyEvent(s: Session, e: JsonObject) {
+        val params = e["params"]?.jsonObject
+        when (e.text("kind")) {
+            "request" -> if (e.text("method") == "session/request_permission" && params != null) {
+                require(params.text("sessionId") == s.binding.peer)
+                val tool = params.getValue("toolCall").jsonObject
+                question.value = AcpQuestion(e.text("ticket"), tool["title"]?.jsonPrimitive?.content ?: L.acp.example)
+            }
+            "notification" -> if (e.text("method") == "session/update" && params != null) {
+                require(params.text("sessionId") == s.binding.peer)
+                val update = params.getValue("update").jsonObject
+                val before = messages.value
+                val last = before.lastOrNull()?.takeIf { it.role == MessageRole.ASSISTANT && it.isStreaming } ?: return
+                val row = when (update.text("sessionUpdate")) {
+                    "agent_message_chunk" -> {
+                        val block = update.getValue("content").jsonObject
+                        if (block.text("type") != "text") return
+                        val content = block.getValue("text").jsonPrimitive.content
+                        require(last.content.length + content.length <= 256000)
+                        last.copy(content = last.content + content)
+                    }
+                    "tool_call" -> {
+                        val call = ToolCall(id = update.text("toolCallId"), name = "ACP",
+                            toolType = ToolType.UNKNOWN, command = update.text("title"), status = "RUNNING")
+                        last.copy(toolCalls = last.toolCalls + call)
+                    }
+                    "tool_call_update" -> last.copy(toolCalls = last.toolCalls.map {
+                        if (it.id == update.text("toolCallId")) it.copy(status = when (update["status"]?.jsonPrimitive?.content) {
+                            "completed" -> "SUCCESS"
+                            "failed" -> "FAILED"
+                            else -> it.status
+                        }) else it
+                    })
+                    else -> return
+                }
+                messages.value = before.dropLast(1) + row
+            }
+            "answered", "cancelled" -> if (question.value?.ticket == e.text("ticket")) question.value = null
+            "turn_end" -> {
+                requireNotNull(params)
+                if (params.text("nonce") != queueTurn.value?.id) return
+                val reason = params.text("stopReason")
+                finish(s, reason)
+            }
+            "closed" -> throw AcpFailure("offline")
+        }
+    }
+
+    private suspend fun finish(s: Session, reason: String) {
+        val before = messages.value
+        val last = before.lastOrNull() ?: return
+        val finished = before.dropLast(1) + last.copy(isStreaming = false,
+            toolCalls = last.toolCalls.map { if (it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
+            content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else L.acp.unconfirmed })
+        withContext(io) { history.save(s.binding.chat, finished) }
+        if (live !== s) return
+        messages.value = finished
+        outcome.value = reason
+        if (reason == "unconfirmed") conversationError.value = L.acp.unconfirmed
+        question.value = null
+        queueTurn.value = null
+        running(false)
+        store.onTurnEnded(kind, s.binding.chat, reason !in listOf("end_turn", "cancelled"), reason == "cancelled")
+    }
+
+    private fun fail(s: Session, message: String) {
+        conversationError.value = message
+        if (isStreaming.value) outcome.value = "unconfirmed"
+        if (isStreaming.value) {
+            val original = messages.value
+            val item = original.lastOrNull()
+            if (item?.isStreaming == true) messages.value = original.dropLast(1) +
+                item.copy(isStreaming = false, content = item.content.ifEmpty { message })
+            queueTurn.value = null
+            question.value = null
+            running(false)
+            store.onTurnEnded(kind, s.binding.chat, true, false)
+        }
+    }
+
+    override fun retryConnections() {
+        val s = live ?: return
+        if (watcher?.isActive == true) return
+        watcher = scope.launch {
+            try {
+                val viewer = s.api.request("attach", s.viewer).jsonObject
+                if (live !== s) return@launch
+                check(viewer.text("chat") == s.binding.chat &&
+                    viewer.text("generation") == s.viewer.text("generation"))
+                s.viewer = viewer
+                if (outcome.value != "unconfirmed") conversationError.value = null
+                watcher = null
+                watch(s)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (live === s) fail(s, L.acp.unconfirmed) }
+        }
+    }
+    override fun onAppForegrounded() { if (watcher?.isActive == false) retryConnections() }
+    override fun deleteConversation(id: String) = Unit
+    override fun forkConversation(id: String) = Unit
+
+    private fun stopProcess(api: AcpBridge, viewer: JsonObject) {
+        scope.launch(io + NonCancellable) {
+            try { api.request("stop", viewer) } catch (_: Exception) {
+                // The host expires an abandoned fixture. Never retry a stop on a new owner.
+            }
+        }
+    }
+
+    private fun release() {
+        watcher?.cancel()
+        watcher = null
+        live?.let { previous ->
+            stopProcess(previous.api, previous.viewer)
+            conversations.value = conversations.value.map { if (it.id == previous.binding.chat) it.copy(readOnly = true) else it }
+        }
+        live = null
+        question.value = null
+    }
+
+    @Synchronized fun close() {
+        disposed = true
+        dismiss()
+        release()
+        index?.close()
+        index = null
+    }
+}

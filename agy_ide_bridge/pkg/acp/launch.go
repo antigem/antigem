@@ -31,16 +31,19 @@ type Launch struct {
 }
 
 type Review struct {
-	ID        string   `json:"id"`
-	Profile   string   `json:"profile"`
-	Revision  uint64   `json:"revision"`
-	Program   string   `json:"program"`
-	Workspace string   `json:"workspace"`
-	SHA256    string   `json:"sha256"`
-	Args      []string `json:"args"`
-	EnvNames  []string `json:"envNames"`
-	Platform  string   `json:"platform"`
-	Expires   int64    `json:"expires"`
+	Host        string   `json:"host"`
+	Chat        string   `json:"chat"`
+	WorkspaceID string   `json:"workspaceId"`
+	ID          string   `json:"id"`
+	Profile     string   `json:"profile"`
+	Revision    uint64   `json:"revision"`
+	Program     string   `json:"program"`
+	Workspace   string   `json:"workspace"`
+	SHA256      string   `json:"sha256"`
+	Args        []string `json:"args"`
+	EnvNames    []string `json:"envNames"`
+	Platform    string   `json:"platform"`
+	Expires     int64    `json:"expires"`
 }
 
 type plan struct {

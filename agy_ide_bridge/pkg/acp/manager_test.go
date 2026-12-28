@@ -208,14 +208,20 @@ func TestReceiptLifecycleAndDisconnect(t *testing.T) {
 		_, err := l.m.dispatch(ctx, v, actor, "once", "session/prompt", jsontext.Value(`{"sessionId":"local-example","prompt":[{"type":"text","text":"private-canary"}]}`))
 		wait <- err
 	}()
-	events, e := l.m.Events(ctx, v, actor, pos)
-	if e != nil || events[0].Kind != "request" {
-		t.Fatal(e)
+	for {
+		events, e := l.m.Events(ctx, v, actor, pos)
+		if e != nil {
+			t.Fatal(e)
+		}
+		pos = events[len(events)-1].Cursor
+		if events[len(events)-1].Kind == "request" {
+			break
+		}
 	}
-	if _, e = l.m.dispatch(ctx, v, actor, "once", "session/prompt", jsontext.Value(`{}`)); e != ErrConflict {
+	if _, e := l.m.dispatch(ctx, v, actor, "once", "session/prompt", jsontext.Value(`{}`)); e != ErrConflict {
 		t.Fatal("nonce reused", e)
 	}
-	if _, e = l.m.Snapshot(v, "other"); e != ErrStale {
+	if _, e := l.m.Snapshot(v, "other"); e != ErrStale {
 		t.Fatal("unexpected access")
 	}
 	l.revoke()

@@ -337,6 +337,7 @@ internal fun ConnectionsWorkbench(
             WorkspaceStatusPanel(
                 state = state,
                 check = controller::check,
+                openAcp = controller::openAcp,
                 openCodex = if (state.peer == null && DesktopCodexRegistration.enabled) {
                     onOpenCodex ?: { controller.openCodex() }
                 } else null,
@@ -358,6 +359,7 @@ internal fun WorkspaceStatusPanel(
     state: WorkspaceState,
     check: (AgentKind?) -> Unit,
     openCodex: (() -> Unit)? = null,
+    openAcp: (() -> Unit)? = null,
 ) {
     val linked = state.peer != null
     val idle = !state.listing && state.checking == null
@@ -420,6 +422,7 @@ internal fun WorkspaceStatusPanel(
                 }
             }
         }
+        if (!linked && openAcp != null) OutlinedButton(onClick = openAcp) { Text(L.acp.example) }
         state.readIssue?.let { Alert(it.message()) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Heading(T.projects)

@@ -39,3 +39,9 @@ For compiler comparisons build the same bridge revision and embedded app version
 ## Private host smoke check
 
 From the app root, pass the absolute path of a trusted locally built Linux bridge to `python3 -B scripts/acp/smoke.py`. It starts one loopback-only instance using an empty temporary home and a fresh bridge credential. It disables the vendor managers, verifies that an uncredentialed request is rejected, and exercises review, decline, explicit launch, heartbeat, detach, reattachment and termination of the built-in inert agent. The process exits before its test state is removed. Do not point this check at an existing instance.
+
+## Kotlin integration tests
+
+For the Android JVM and desktop tests, set `ANTIGEM_ACP_TEST_BRIDGE` to the absolute path of a freshly compiled, trusted host executable. It must run on the test machine. Build it with the current app version embedded. The tests create an isolated home, select loopback, turn off the vendor managers and discard logs. The launcher is never installed. The tests that require it use an explicit assumption when the variable is absent. A skipped case is not runtime evidence. Re-run the test task if only the binary changed.
+
+Run `:app:testDebugUnitTest --tests '*Acp*Test'` and `-p desktop :desktopApp:test --tests '*Acp*Test'` through the app wrapper. Inspect the XML results to ensure the process-backed cases actually ran. The shared backend fixture detaches before the first event, reattaches to the original process and exercises both decision outcomes, stop, one terminal callback per turn and read-only local history. The desktop Compose case drives the actual review, input, approval and windowed feed.
