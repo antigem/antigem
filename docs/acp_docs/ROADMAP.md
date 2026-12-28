@@ -139,11 +139,11 @@ After ACP06 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [Record](PR
 
 After ACP03, 06–07 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp08)
 
-- [ ] **ACP08.1** Support existing executables and reviewed binary, npx and uvx routes. Identify missing runtimes and choose a compatible host. Separate inspect, acquire, install, authenticate and launch grants.
-- [ ] **ACP08.2** Stage verified artifacts outside the project, protect extraction and dependency resolution, journal activation and pin a last working version. Refuse automatic execution when trust or platform policy is insufficient.
-- [ ] **ACP08.3** Implement update diff, opt-in check policy, coexistence for active versions, cancellation, repair, uninstall and data retention choices. Keep unmanaged installations untouched.
-- [ ] **ACP08.T** T08 · Use synthetic archives and fake package managers. Exercise partial downloads, dependency changes, invalid integrity, traversal, low disk, locked binaries, interrupted activation and rollback while a chat remains active.
-- [ ] **ACP08.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP08.1** Support existing executables and reviewed binary, npx and uvx routes. Identify missing runtimes and choose a compatible host. Separate inspect, acquire, install, authenticate and launch grants.
+- [x] **ACP08.2** Stage verified artifacts outside the project, protect extraction and dependency resolution, journal activation and pin a last working version. Refuse automatic execution when trust or platform policy is insufficient.
+- [x] **ACP08.3** Implement update diff, opt-in check policy, coexistence for active versions, cancellation, repair, uninstall and data retention choices. Keep unmanaged installations untouched.
+- [x] **ACP08.T** T08 · Use synthetic archives and fake package managers. Exercise partial downloads, dependency changes, invalid integrity, traversal, low disk, locked binaries, interrupted activation and rollback while a chat remains active.
+- [x] **ACP08.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Revert activation atomically. Keep previous binaries until their leases close. Never delete a user-managed installation.
 

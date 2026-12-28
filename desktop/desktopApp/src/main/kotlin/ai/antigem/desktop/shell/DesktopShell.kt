@@ -364,7 +364,7 @@ internal fun DesktopShell(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 val headerTitle = when {
                                     nav.isSettingsOpen -> L.desktopNav.settingsTitle
-                                    showingAcp -> L.acp.example
+                                    showingAcp -> acpOwner?.chat?.agentLabel?.collectAsState()?.value ?: "ACP"
                                     codexSnapshot.currentConversation != null -> codexSnapshot.currentConversation!!.title
                                     else -> L.settings.shell.antigem
                                 }

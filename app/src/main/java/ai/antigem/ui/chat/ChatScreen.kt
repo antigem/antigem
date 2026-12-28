@@ -1500,7 +1500,7 @@ fun ChatScreen(
     )
 
     val currentModel = if (currentConv?.agent == AgentKind.ACP) {
-        AiModel("acp-example", L.acp.example, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
+        AiModel("acp-profile", viewModel.acp.agentLabel.collectAsState().value, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
     } else if (isClaudeChat) {
         claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
@@ -2585,7 +2585,7 @@ fun ChatScreen(
             thinkingPreference = thinkingPref,
             textFieldState = inputState,
             onPasteUris = ::attachPastedUris,
-            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ ai.antigem.ui.components.AppToastHelper.showToast(L.acp.hint) }) else openChatModelSelector,
+            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ ai.antigem.ui.components.AppToastHelper.showToast(if (viewModel.acp.example.value) L.acp.hint else L.acp.promptHint) }) else openChatModelSelector,
             onOpenThinkingSelector = { showThinkingSelector = true },
             isStreaming = isActivelyRunning,
             isBackgroundActive = isBackgroundActive,
@@ -3116,7 +3116,7 @@ fun ChatScreen(
                                 )
                             }
                         } else if (currentConv?.agent == AgentKind.ACP) {
-                            Text(L.acp.example, style = MaterialTheme.typography.titleMedium)
+                            Text(viewModel.acp.agentLabel.collectAsState().value, style = MaterialTheme.typography.titleMedium)
                         } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                             ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                 ai.antigem.ui.components.NewChatCheckingAuthPromptCard()

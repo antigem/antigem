@@ -61,6 +61,10 @@ internal object AcpDocuments {
                 put("id", entry.id)
                 entry.version?.let { put("version", it) }
                 entry.adapter?.let { put("adapter", it) }
+                entry.terms?.let { put("terms", it) }
+                entry.license?.let { put("license", it) }
+                entry.status?.let { put("status", it) }
+                if (entry.authors.isNotEmpty()) put("publisher", entry.authors.joinToString())
                 route?.let { d ->
                     put("kind", d.kind)
                     d.spec?.let { put("package", it) }

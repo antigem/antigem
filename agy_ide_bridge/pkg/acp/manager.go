@@ -18,6 +18,7 @@ import (
 // Authority is issued inside the host. It is never deserialized from an
 // agent, a prompt or a viewer request. Revocation also cancels live runs.
 type Authority struct {
+	lease                              *os.File
 	Actor, Profile, Account, Workspace string
 	Revision                           uint64
 	Fingerprint, Purpose               string
@@ -230,6 +231,9 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 
 func (m *Manager) retire(r *run, err error) {
 	r.cancel()
+	if r.grant.lease != nil {
+		_ = r.grant.lease.Close()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err == nil {

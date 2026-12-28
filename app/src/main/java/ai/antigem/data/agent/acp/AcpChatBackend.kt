@@ -14,7 +14,7 @@ import kotlinx.serialization.json.*
 internal data class AcpReview(val program: String, val folder: String, val fingerprint: String, val chat: String, val dialect: Int)
 internal data class AcpQuestion(val ticket: String, val title: String)
 
-/** Single active process for the opt-in example. The UI dispatcher serializes
+/** Single active process for the selected profile. The UI dispatcher serializes
  * publication. A viewer can leave a chat without transferring work elsewhere. */
 internal class AcpChatBackend(
     private val scope: CoroutineScope,
@@ -31,6 +31,8 @@ internal class AcpChatBackend(
     override val queueTurn = MutableStateFlow<QueueTurn?>(null)
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
+    val agentLabel = MutableStateFlow(L.acp.example)
+    val example = MutableStateFlow(true)
     val profiles by lazy { AcpProfileActions(AcpProfileStore(directory), endpoint) }
     val catalog by lazy { AcpCatalogStore(directory) }
     val browsing = MutableStateFlow(false)
@@ -82,14 +84,16 @@ internal class AcpChatBackend(
                 val api = endpoint()
                 // Older local transcripts stay available during a bridge outage.
                 val existing = withContext(io) {
-                    db().bindings().filter { it.peer != null && it.target.host.connection == api.connection }
-                        .sortedByDescending { it.createdAt }
+                    val records = db()
+                    val labels = records.profiles().associate { it.id to it.label }
+                    records.bindings().filter { it.peer != null && it.target.host.connection == api.connection }
+                        .sortedByDescending { it.createdAt }.map { it to (labels[it.profile] ?: "ACP") }
                 }
                 if (token != epoch) return@launch
                 val prior = conversations.value.associateBy { it.id }
-                conversations.value = existing.map { record ->
+                conversations.value = existing.map { (record,label) ->
                     prior[record.chat]
-                        ?: record.conversation(L.acp.example, AcpAvailability.MISSING_PROFILE)
+                        ?: record.conversation(label, AcpAvailability.MISSING_PROFILE)
                 }
                 val chat = "acp-" + UUID.randomUUID()
                 val data = api.request("review") { put("chat", chat); put("dialect", dialect) }.jsonObject
@@ -155,6 +159,8 @@ internal class AcpChatBackend(
                 val session = Session(p.api, viewer, b, p.scope)
                 live = session
                 issued = null
+                agentLabel.value = L.acp.example
+                example.value = true
                 val c = b.conversation(L.acp.example, AcpAvailability.READY)
                 conversations.value = listOf(c) + conversations.value.map { it.copy(readOnly = true) }
                 currentConversation.value = c
@@ -174,6 +180,50 @@ internal class AcpChatBackend(
         }
     }
 
+    suspend fun startProfile(approval: AcpTestReview, open: (String) -> Unit) {
+        check(approval.chat && !disposed && !connecting.value && !isStreaming.value)
+        val token = ++epoch
+        val checked = approval.checked
+        val data = approval.inspection
+        val account = checked.draft.account.let { if (it == "no-login") AcpAccount(true) else AcpAccount(false,it) }
+        val host = AcpHost(checked.host, data.text("platform"), checked.api.connection)
+        val allowed = checked.report.obj("protocol").list("allowed").map { it.jsonPrimitive.int }.toSet()
+        val access = AcpAccess(true, host, allowed, data.text("workspaceId"), account, true)
+        val fingerprint = (data.text("sha256") + checked.report.text("fingerprint")).encodeToByteArray().acpHash()
+        val target = AcpTarget(host, account, fingerprint, data.getValue("dialect").jsonPrimitive.int)
+        var issued: JsonObject? = null
+        connecting.value = true
+        try {
+            profiles.current(checked)
+            val draft = withContext(io) { db().reserveProfile(checked.draft, target, access, data.text("chat")) }
+            val response = profiles.start(approval)
+            val viewer = response.getValue("viewer").jsonObject
+            issued = viewer
+            val dialect = response.getValue("version").jsonPrimitive.int
+            require(dialect in allowed && viewer.text("chat") == draft.chat)
+            val binding = withContext(io) { db().bind(draft, response.text("session"), dialect) }
+            if (token != epoch || disposed) throw AcpFailure("stale")
+            release()
+            val session = Session(checked.api, viewer, binding, access)
+            val conversation = binding.conversation(checked.draft.label, AcpAvailability.READY)
+            live = session
+            issued = null
+            agentLabel.value = checked.draft.label
+            example.value = false
+            conversations.value = listOf(conversation) + conversations.value
+            currentConversation.value = conversation
+            messages.value = emptyList()
+            conversationError.value = null
+            outcome.value = null
+            browsing.value = false
+            open(binding.chat)
+            watch(session)
+        } finally {
+            if (token == epoch) connecting.value = false
+            issued?.let { stopProcess(checked.api, it) }
+        }
+    }
+
     override fun selectConversation(id: String) {
         val c = conversations.value.find { it.id == id } ?: return
         if (live?.binding?.chat == id) {
@@ -186,6 +236,8 @@ internal class AcpChatBackend(
         release()
         val token = epoch
         val archived = c.copy(readOnly = true, isRunning = false)
+        agentLabel.value = c.title
+        example.value = false
         currentConversation.value = archived
         store.currentConversation.value = archived
         messages.value = emptyList()
@@ -331,7 +383,7 @@ internal class AcpChatBackend(
                     s.api.request("decide", s.viewer) { put("ticket", e.text("ticket")); put("choice", "cancel") }
                     return
                 }
-                question.value = AcpQuestion(e.text("ticket"), title ?: L.acp.example)
+                question.value = AcpQuestion(e.text("ticket"), title ?: agentLabel.value)
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
                 val update = params.getValue("update").jsonObject

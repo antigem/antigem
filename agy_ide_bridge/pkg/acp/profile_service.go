@@ -108,6 +108,34 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	if err != nil {
 		return nil, err
 	}
+	var lease *os.File
+	defer func() {
+		if lease != nil {
+			lease.Close()
+		}
+	}()
+	chat := op == "profile_chat_review" || op == "profile_start"
+	if len(out.Issues) == 0 && out.Managed != "" {
+		v, l, err := s.installer.Lease(ctx, q.Input.ID, out.Managed, chat)
+		if err != nil {
+			return nil, err
+		}
+		lease = l
+		if v.Program != out.Program || v.Source.Kind != out.Runtime {
+			return nil, ErrStale
+		}
+		spec.Args = append(v.Prefix, spec.Args...)
+		out.Args = spec.Args
+		parts := []string{quoteToken(spec.Program, runtime.GOOS == "windows")}
+		for _, arg := range out.Args {
+			parts = append(parts, quoteToken(arg, runtime.GOOS == "windows"))
+		}
+		out.Illustration = strings.Join(parts, " ")
+		out.Fingerprint = hashKey(out.Fingerprint, v.Build, v.Stamp.Digest, v.Lock, v.Program)
+		spec.Settings = &out
+	} else if len(out.Issues) == 0 && within(s.cfg.State, spec.Program) {
+		return nil, ErrDenied
+	}
 	if len(out.Issues) == 0 {
 		if _, e := inspect(spec.Program, false); e != nil {
 			out.Issues = append(out.Issues, profileIssue{Code: "executable_unavailable", Field: "program"})
@@ -134,10 +162,15 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	a := Authority{Actor: localActor, Profile: spec.Profile, Revision: spec.Revision, Account: spec.Account,
 		Context: context.Background(), Workspace: spec.Workspace, Launch: true, Write: false, Decide: false,
 		Fingerprint: out.Fingerprint, Purpose: "initialize"}
+	if chat {
+		a.Purpose = "chat"
+		a.Write = true
+		a.Decide = true
+	}
 	switch op {
-	case "profile_review":
+	case "profile_review", "profile_chat_review":
 		return m.Review(a, q.Chat, spec)
-	case "profile_test":
+	case "profile_test", "profile_start":
 		if !q.Trust {
 			return nil, ErrDenied
 		}
@@ -147,14 +180,35 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		}
 		run, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
+		a.lease = lease
 		b, peer, e := m.Start(run, a, q.Review, true)
 		if e != nil {
 			return nil, e
+		}
+		lease = nil // transferred to the admitted run until process exit
+		if chat {
+			viewer, e := m.Attach(b, a.Actor)
+			var session string
+			if e == nil {
+				session, e = m.createSession(ctx, viewer, a)
+			}
+			if e != nil {
+				stop, done := context.WithTimeout(context.Background(), 5*time.Second)
+				defer done()
+				_ = m.Stop(stop, b, a.Actor)
+				return nil, e
+			}
+			return map[string]any{"viewer": viewer, "version": peer.Version, "session": session}, nil
 		}
 		stop, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()
 		if e = m.Stop(stop, b, a.Actor); e != nil {
 			return nil, e
+		}
+		if out.Managed != "" {
+			if e = s.installer.MarkTested(ctx, q.Input.ID, out.Managed, out.Fingerprint); e != nil {
+				return nil, e
+			}
 		}
 		return map[string]any{"initialized": true, "version": peer.Version}, nil
 	}

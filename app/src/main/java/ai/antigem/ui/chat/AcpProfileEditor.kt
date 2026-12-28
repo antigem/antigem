@@ -22,10 +22,10 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-internal enum class AcpSection { GENERAL, ARGUMENTS, ENV, SESSION, PRESETS, JSON, CHECK, HISTORY }
+internal enum class AcpSection { GENERAL, INSTALL, ARGUMENTS, ENV, SESSION, PRESETS, JSON, CHECK, HISTORY }
 
 internal class AcpEditor(
-    val actions: AcpProfileActions, val listing: AcpListing? = null,
+    val actions: AcpProfileActions, val listing: AcpListing? = null, val library: AcpLibrary? = null,
 ) {
     var entries by mutableStateOf(AcpDraftList(emptyList(), emptyList()))
     var draft by mutableStateOf<AcpDraft?>(null)
@@ -37,6 +37,8 @@ internal class AcpEditor(
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var info by mutableStateOf<String?>(null)
+    var installer by mutableStateOf<AcpInstallSession?>(null)
+    var installs by mutableStateOf<JsonObject?>(null)
     var pending by mutableStateOf<AcpTestReview?>(null)
     var checked by mutableStateOf<AcpPreflight?>(null)
     var history by mutableStateOf<List<AcpDraft>>(emptyList())
@@ -59,7 +61,16 @@ internal class AcpEditor(
             catch (e: CancellationException) { throw e }
             catch (e: AcpConflict) { conflict = e.latest }
             catch (e: AcpFailure) {
-                error = if (e.reason in setOf("stale", "conflict", "review_required")) L.acp.reviewChanged else L.acp.testFailed
+                error = when (e.reason) {
+                    "stale","conflict","review_required" -> L.acp.reviewChanged
+                    "installation_policy" -> L.acp.installUnsupported
+                    "installation_busy" -> L.acp.installBusy
+                    "installation_integrity" -> L.acp.dependenciesChanged
+                    "installation_runtime" -> L.acp.missingRuntime
+                    "installation_stale" -> L.acp.identityChanged
+                    "installation_space","installation_fetch" -> L.acp.installFailure
+                    else -> L.acp.testFailed
+                }
             }
             catch (e: AcpFieldError) {
                 error = (if (e.reason == "sensitive") L.acp.sensitive else L.acp.badConfig) + " · " + e.field.take(80)
@@ -79,6 +90,8 @@ internal class AcpEditor(
         confirmDiscard = false
         section = AcpSection.GENERAL
         history = emptyList()
+        installer = null
+        installs = null
         comparison = null
         once = ""
         inputs = ""
@@ -113,6 +126,8 @@ internal class AcpEditor(
             draft = next
             base = next
             history = emptyList()
+            installer = null
+            installs = null
             conflict = null
             resetCheck()
         }
@@ -144,7 +159,7 @@ internal class AcpEditor(
     SelectionContainer { Text(value.ifBlank { L.acp.emptyField }, style = MaterialTheme.typography.bodySmall) }
 }
 
-@Composable internal fun AcpProfileDialog(editor: AcpEditor, allowLaunch: Boolean, close: () -> Unit) {
+@Composable internal fun AcpProfileDialog(editor: AcpEditor, allowLaunch: Boolean, start: suspend (AcpTestReview) -> Unit, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val e = editor
     LaunchedEffect(e) { e.run(scope) { e.refresh() } }
@@ -182,7 +197,7 @@ internal class AcpEditor(
                         ProfileLabel(L.acp.exportProfile, e.exporting.orEmpty())
                     }
                     e.conflict != null -> ConflictPanel(e, item, requireNotNull(e.conflict))
-                    e.pending != null -> ConnectionApproval(e, requireNotNull(e.pending), allowLaunch)
+                    e.pending != null -> ConnectionApproval(e, requireNotNull(e.pending), allowLaunch, start)
                     else -> ProfileForm(e, item, allowLaunch)
                 }
             }
@@ -267,6 +282,7 @@ internal class AcpEditor(
 
 private fun AcpSection.title() = when (this) {
     AcpSection.GENERAL -> L.acp.form
+    AcpSection.INSTALL -> L.acp.install
     AcpSection.ARGUMENTS -> L.acp.arguments
     AcpSection.ENV -> L.acp.variables
     AcpSection.SESSION -> L.acp.advanced
@@ -296,6 +312,7 @@ private fun AcpSection.title() = when (this) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (e.section) {
                 AcpSection.GENERAL -> ProfileBasics(e, item)
+                AcpSection.INSTALL -> AcpInstaller(e, item, allowLaunch)
                 AcpSection.ARGUMENTS -> ArgumentEditor(e)
                 AcpSection.ENV -> EnvironmentEditor(e)
                 AcpSection.SESSION -> SessionEditor(e)
@@ -426,6 +443,9 @@ private fun AcpSection.title() = when (this) {
     })
     if (e.dirty) Text(L.acp.saveOnly, style = MaterialTheme.typography.labelLarge)
     if (check.passed && allowLaunch) {
+        Button(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
+            e.pending = e.actions.reviewTest(check, chat = true)
+        } }) { Text(L.acp.chatReview) }
         FilledTonalButton(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
             e.pending = e.actions.reviewTest(check)
         } }) { Text(L.acp.testConnection) }
@@ -455,11 +475,11 @@ private fun AcpSection.title() = when (this) {
     }
 }
 
-@Composable private fun ConnectionApproval(e: AcpEditor, review: AcpTestReview, allowed: Boolean) {
+@Composable private fun ConnectionApproval(e: AcpEditor, review: AcpTestReview, allowed: Boolean, start: suspend (AcpTestReview) -> Unit) {
     val scope = rememberCoroutineScope()
     val details = review.inspection
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(L.acp.testWarning)
+        Text(if (review.chat) L.acp.chatWarning else L.acp.testWarning)
         ProfileLabel(L.acp.target, details.text("platform") + " · " + review.checked.host.takeLast(12))
         ProfileLabel(L.acp.program, details.text("program"))
         ProfileLabel(L.acp.argumentList, details.list("args").pretty())
@@ -470,15 +490,19 @@ private fun AcpSection.title() = when (this) {
         ProfileRow {
             Button(enabled = !e.busy && allowed, onClick = { e.run(scope) {
                 try {
-                    val version = e.actions.test(review)
-                    e.info = L.acp.testPassed + " · ACP v" + version
+                    if (review.chat) start(review)
+                    else {
+                        val version = e.actions.test(review)
+                        e.info = L.acp.testPassed + " · ACP v" + version
+                        e.installs = null
+                    }
                 } finally {
                     e.pending = null
                     e.checked = null
                     e.once = ""
                     e.inputs = ""
                 }
-            } }) { Text(L.acp.testApprove) }
+            } }) { Text(if (review.chat) L.acp.startChat else L.acp.testApprove) }
             TextButton(enabled = !e.busy, onClick = { e.pending = null }) { Text(L.common.cancel) }
         }
     }

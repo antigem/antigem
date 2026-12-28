@@ -17,6 +17,8 @@ internal fun AcpChatPane(owner: DesktopAcp) {
     val backend = owner.chat
     val current by backend.currentConversation.collectAsState()
     val messages by backend.messages.collectAsState()
+    val label by backend.agentLabel.collectAsState()
+    val example by backend.example.collectAsState()
     val busy by backend.isStreaming.collectAsState()
     val loading by backend.isLoadingConversation.collectAsState()
     val error by backend.conversationError.collectAsState()
@@ -33,7 +35,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             DesktopChatFeed(chat.id, feed, false, busy, {}, {}, modifier = Modifier.fillMaxSize()) { row, _, _ ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text(if (row.message.role == MessageRole.USER) L.voice.agyVoiceCallUi.you else L.acp.example,
+                    Text(if (row.message.role == MessageRole.USER) L.voice.agyVoiceCallUi.you else label,
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     for (tool in row.message.toolCalls) {
                         Text(tool.command + " · " + tool.status, style = MaterialTheme.typography.bodySmall)
@@ -56,7 +58,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
             Row(Modifier.widthIn(max = 780.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(draft.field, { draft.change(it) }, Modifier.weight(1f),
-                    placeholder = { Text(L.acp.hint) }, maxLines = 6)
+                    placeholder = { Text(if (example) L.acp.hint else L.acp.promptHint) }, maxLines = 6)
                 if (busy) OutlinedButton(onClick = owner::stop) { Text(L.common.stop) }
                 Button(enabled = error == null && draft.field.text.isNotBlank(), onClick = { owner.send(draft) }) {
                     Text(if (busy) L.acp.queue else L.common.send)

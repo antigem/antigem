@@ -66,6 +66,7 @@ type layer struct {
 
 type profileDocument struct {
 	layer
+	Managed  string           `json:"managed,omitempty"`
 	Format   int              `json:"formatVersion"`
 	Label    string           `json:"label"`
 	Account  string           `json:"account,omitempty"`
@@ -96,6 +97,7 @@ type environmentView struct {
 }
 
 type ProfileReport struct {
+	Managed      string            `json:"managed,omitempty"`
 	Host         string            `json:"host"`
 	Platform     string            `json:"platform"`
 	Account      string            `json:"account"`
@@ -696,7 +698,7 @@ func (r *resolver) resolve() error {
 		r.separator = "\\"
 		r.pathSeparator = ";"
 	}
-	r.report = ProfileReport{Host: r.host.Host, Platform: r.host.OS + "/" + r.host.CPU, Revision: q.Revision, Account: doc.Account,
+	r.report = ProfileReport{Managed: doc.Managed, Host: r.host.Host, Platform: r.host.OS + "/" + r.host.CPU, Revision: q.Revision, Account: doc.Account,
 		Runtime: "existing", Cwd: "${workspace.path}", Protocol: ProfileProtocol{Preferred: 1, Allowed: []int{1}},
 		Origins:  map[string]string{"runtime": "default", "cwd": "default", "protocol": "default"},
 		Policies: map[string]bool{}, Timeouts: map[string]int{}}

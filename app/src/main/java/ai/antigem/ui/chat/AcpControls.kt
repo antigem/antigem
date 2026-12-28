@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = true, select: (String) -> Unit) {
     val browsing by backend.browsing.collectAsState()
-    if (browsing) return AcpBrowser(backend, allowLaunch)
+    if (browsing) return AcpBrowser(backend, allowLaunch, select)
     val busy by backend.connecting.collectAsState()
     val review by backend.review.collectAsState()
     val failure by backend.launchError.collectAsState()
@@ -69,6 +69,8 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = tru
 @Composable
 internal fun AcpTurnControls(backend: AcpChatBackend) {
     val request by backend.question.collectAsState()
+    val agentLabel by backend.agentLabel.collectAsState()
+    val example by backend.example.collectAsState()
     val reason by backend.outcome.collectAsState()
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
@@ -76,7 +78,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     if (q != null) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text(L.acp.example, style = MaterialTheme.typography.labelLarge)
+                Text(agentLabel, style = MaterialTheme.typography.labelLarge)
                 Text(q.title, style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { backend.answer(q.ticket, false) }) { Text(L.acp.deny) }
@@ -91,7 +93,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
             reason == "cancelled" -> L.acp.stopped
             reason == "end_turn" -> L.acp.finished
             reason != null -> L.acp.incomplete
-            else -> L.acp.hint
+            else -> if (example) L.acp.hint else agentLabel
         }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
     }
 }

@@ -18,7 +18,10 @@ internal data class AcpDraft(
 ) {
     val label get() = document.field("label")
     val account get() = document.field("account").ifBlank { "no-login" }
-    fun copyAsNew() = AcpDraft(document = document.putValue("enabled", JsonPrimitive(false)), project = project)
+    fun copyAsNew(): AcpDraft {
+        val copy = if ("managed" in document) document.putValue("managed",null).putText("program","") else document
+        return AcpDraft(document = copy.putValue("enabled", JsonPrimitive(false)), project = project)
+    }
     fun input(once: JsonObject = JsonObject(emptyMap()), inputs: JsonObject = JsonObject(emptyMap())) = buildJsonObject {
         put("id", id); put("revision", revision.coerceAtLeast(1)); put("project", project)
         put("document", AcpDocuments.parse(document.toString()))

@@ -69,13 +69,15 @@ private fun checkedDate(time: Long) = DateFormat.getDateTimeInstance(DateFormat.
 }
 
 @Composable
-internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
+internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (String) -> Unit) {
     var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
     val currentEditor = editor
     if (currentEditor != null) {
-        AcpProfileDialog(currentEditor, allowLaunch) { editor = null }
+        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null }
         return
     }
+    val facts by backend.profiles.observations.collectAsState()
+    val observed = if (allowLaunch && backend.profiles.observationsCurrent()) facts else emptyMap()
     val store = backend.catalog
     val scope = rememberCoroutineScope()
     var library by remember { mutableStateOf<AcpLibrary?>(null) }
@@ -135,9 +137,9 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                     if (!busy) TextButton(onClick = { perform() }) { Text(L.common.retry) }
                 } else when (page) {
                     CatalogPage.LIST -> {
-                        val found by produceState<List<AcpListing>>(emptyList(), catalog, filters) {
+                        val found by produceState<List<AcpListing>>(emptyList(), catalog, filters, observed) {
                             value = withContext(Dispatchers.Default) {
-                                filters.search(catalog.catalogs, host, catalog.saved, catalog.recent)
+                                filters.search(catalog.catalogs, host, catalog.saved, catalog.recent, observed)
                             }
                         }
                         LaunchedEffect(filters) { state.scrollToItem(0) }
@@ -190,7 +192,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                             }
                         }
                         CatalogRow {
-                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles) }) { Text(L.acp.profiles) }
+                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, library = catalog) }) { Text(L.acp.profiles) }
                             TextButton(onClick = { navigate(CatalogPage.MANUAL) }) { Text(L.acp.manual) }
                             if (allowLaunch) TextButton(onClick = { backend.dismiss(); backend.reviewExample(1) }) { Text(L.acp.example) }
                         }
@@ -205,14 +207,14 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                                 Column(Modifier.width(275.dp).verticalScroll(rememberScrollState())) {
                                     Text(entry.name, style = MaterialTheme.typography.titleMedium)
                                     TextButton(onClick = { compare = compare - entry.key }) { Text(L.acp.clear) }
-                                    AgentFacts(entry, catalog, host)
+                                    AgentFacts(entry, catalog, host, observed[entry.key])
                                 }
                             }
                         }
                     }
                     CatalogPage.DETAILS -> catalog.entries[selected]?.let { item ->
                         CatalogRow {
-                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, item) }) { Text(L.acp.profileSetup) }
+                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, item, catalog) }) { Text(L.acp.profileSetup) }
                             val saved = item.key in catalog.saved
                             FilterChip(saved, { perform { store.favorite(item.key) } },
                                 label = { Text(if (saved) L.acp.unfavorite else L.acp.favorite) }, enabled = !busy)
@@ -227,7 +229,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                             ) { Text(L.acp.clear) }
                         }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            AgentFacts(item, catalog, host)
+                            AgentFacts(item, catalog, host, observed[item.key])
                             if (item.icon != null) AgentIcon(item, store)
                         }
                     }
@@ -237,7 +239,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
     }
 }
 
-@Composable private fun AgentFacts(item: AcpListing, library: AcpLibrary, host: AcpHostFacts) {
+@Composable private fun AgentFacts(item: AcpListing, library: AcpLibrary, host: AcpHostFacts, observed: AcpObservation?) {
     val index = library.catalogs.first { it.source == item.source }
     Text(item.description.orEmpty())
     CatalogFact(L.acp.agentId, item.id)
@@ -246,8 +248,14 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
     CatalogFact(L.acp.release, item.version)
     CatalogFact(L.acp.target, listOfNotNull(host.os, host.arch, host.libc).joinToString(" · "))
     CatalogFact(L.acp.compatibility, item.match(host).reason())
-    CatalogFact(L.acp.testStatus, L.acp.untested)
-    Text(L.acp.evidenceUnknown, style = MaterialTheme.typography.bodySmall)
+    CatalogFact(L.acp.testStatus, if (observed?.tested == true) L.acp.tested else L.acp.untested)
+    if (observed == null) Text(L.acp.evidenceUnknown, style = MaterialTheme.typography.bodySmall)
+    else {
+        CatalogFact(L.acp.installed, observed.installed)
+        CatalogFact(L.acp.protocol, observed.protocol?.let { "ACP v$it" })
+        CatalogFact(L.acp.accountLabel, observed.account)
+        CatalogFact(L.acp.workspace, observed.project)
+    }
     item.status?.let { CatalogFact(L.acp.catalogFact, it) }
     CatalogFact(L.acp.publisher, item.authors.joinToString())
     CatalogFact(L.acp.license, item.license)

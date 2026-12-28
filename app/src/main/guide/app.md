@@ -115,6 +115,18 @@ In **Arguments**, add one item per argument. Empty items, repeated flags and spa
 
 **Revisions** lets you inspect changes and restore a prior revision. Save to apply it to future launches. Concurrent edits can be merged field by field, reloaded or saved with **Save a copy**. **Portable template** removes local values and leaves slots to fill. **Import profile** supports AntiGem profile JSON or a command, arguments and environment map. Review the imported draft and bind credentials locally. Never paste credentials into profile text.
 
+## Install and start an ACP agent
+
+Open **Profiles** and save the draft first. In **Installation**, use **Locate on host** to resolve an existing program and inspect its digest without running it. **Use existing program** copies the exact path to your draft. AntiGem won't remove files installed by you. For an adapter, also check that its underlying tool is installed and signed in on that host.
+
+For a managed catalog route choose **Review installation**. Confirm the publisher, license, target and download. Supply an independently verified SHA-256 when the publisher's field is missing. **Saved copy** can point to an already downloaded archive on the execution host. A matching digest verifies the supplied bytes. It cannot establish the publisher's trustworthiness. If local setup is unavailable, use a compatible execution host or an existing program.
+
+For npx select npm and Node. For uvx select uv and Python. Leave the path fields empty to locate them on the host. Enter an explicit package entry point when several are available. **Acquire** resolves pinned dependencies or downloads an archive. **Stage** prepares private files from that verified input. Both package steps can use the network. If a package needs install scripts, a source build or a platform-specific launcher, arrange its installation separately.
+
+Use **Check status** to resume an interrupted step. Choose **Use in draft**, save, run **Check without starting** and approve a **Test connection**. Return to **Installation** → **Check status** and choose **Activate** for the tested version. Then check the profile again and choose **Review chat launch**. Verify the account, executable, arguments and working directory before **Start chat**. Starting an agent can use its own subscription or credentials. Billing depends on that agent.
+
+**Check catalog for updates** compares saved catalog data locally. Refresh its source separately for newer listings. Review changes to arguments and environment before replacing draft values. **Verify files** checks for drift. For repair, stage a fresh copy. **Roll back** restores the previous tested version for new chats. Select the matching version in the draft and save it. Existing chats keep the running version. To uninstall, disable the active version, finish any chat using it, then **Remove managed files**. Profiles, account data and chats remain separate.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

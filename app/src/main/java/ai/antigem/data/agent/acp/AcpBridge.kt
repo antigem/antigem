@@ -18,6 +18,7 @@ import kotlin.coroutines.resumeWithException
 /** Implemented by the private local adapter. No arbitrary URLs or wire methods. */
 internal interface AcpBridge {
     val connection: String
+    fun isCurrent(): Boolean = true
     suspend fun post(action: String, body: JsonObject): JsonElement
 }
 
@@ -29,6 +30,7 @@ internal class AcpHttp(
     client: OkHttpClient,
     private val current: () -> Boolean,
 ) : AcpBridge {
+    override fun isCurrent() = current()
     private val root = base.toHttpUrl().also {
         require(it.scheme == "http" && it.host in setOf("127.0.0.1", "::1") && it.encodedPath == "/" &&
             it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null)
@@ -40,12 +42,15 @@ internal class AcpHttp(
             chain.proceed(chain.request())
         }.build()
 
+    private val setup by lazy { http.newBuilder().readTimeout(12, TimeUnit.MINUTES).callTimeout(12, TimeUnit.MINUTES).build() }
+
     override suspend fun post(action: String, body: JsonObject): JsonElement {
         require(action.matches(Regex("[a-z_]+")) && current())
         val request = Request.Builder().url(root.newBuilder().addPathSegments("api/acp").addPathSegment(action).build())
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return suspendCancellableCoroutine { cont ->
-            val call = http.newCall(request)
+            val client = if (action in setOf("install_acquire","install_stage","install_verify")) setup else http
+            val call = client.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(AcpFailure("offline"))

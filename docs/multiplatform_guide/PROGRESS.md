@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP08 · Separate ACP track
+
+Android and desktop now share explicit host installation controls and reviewed profile chats. On Linux a scripted process stayed attached during an upgrade and rollback. Fixed a test-only DL loopback port selection issue exposed during ACP08 regression. The fixture now checks TCP and UDP availability together. Unchanged production transport and grants. [Evidence](../acp_docs/EVIDENCE.md#acp08). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP07 · Separate ACP track
 
 Shared ACP launch editor, private revision store, masked preflight and initialization-only approval work through the local host. Remote Android browsing keeps checks disabled. No package or credential installation. [Evidence](../acp_docs/EVIDENCE.md#acp07). Migration phase totals and next step are unchanged.

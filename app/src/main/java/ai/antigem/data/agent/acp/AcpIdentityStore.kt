@@ -126,12 +126,30 @@ class AcpIdentityStore private constructor(
         return binding
     }
 
-    @Synchronized fun bind(draft: AcpBinding, peer: String): AcpBinding {
+    /** Pin the selected draft and its public launch fingerprint atomically
+     * before handing work to the host. A later revision cannot retarget it. */
+    @Synchronized internal fun reserveProfile(
+        selected: AcpDraft, target: AcpTarget, access: AcpAccess, chat: String,
+    ): AcpBinding {
+        val old = current().profiles[selected.id]
+        require(selected.revision > 0 && (old == null || old.revision <= selected.revision))
+        val next = AcpProfile(selected.id, selected.label, selected.revision, target, true)
+        require(access.availability(next) == AcpAvailability.READY && chat !in book.chats)
+        val binding = AcpBinding(chat, next.id, next.revision, target, requireNotNull(access.workspace), createdAt = now())
+        commit(book.copy(profiles = book.profiles + (next.id to next), chats = book.chats + (chat to binding)))
+        return binding
+    }
+
+    @Synchronized fun bind(draft: AcpBinding, peer: String, dialect: Int = draft.target.protocol): AcpBinding {
         val stored = current().chats[draft.chat]
-        val bound = draft.copy(peer = peer)
+        val bound = draft.copy(peer = peer, target = draft.target.copy(protocol = dialect))
         if (stored == bound) return bound
         require(stored == draft && draft.peer == null && draft.parent == null)
-        commit(book.copy(chats = book.chats + (draft.chat to bound)))
+        val profile = book.profiles[draft.profile]
+        val updated = if (dialect != draft.target.protocol && profile?.revision == draft.revision && profile.target == draft.target) {
+            book.profiles + (profile.id to profile.copy(target = bound.target))
+        } else book.profiles
+        commit(book.copy(chats = book.chats + (draft.chat to bound), profiles = updated))
         return bound
     }
 

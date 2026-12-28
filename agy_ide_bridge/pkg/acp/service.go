@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"gemini-server/pkg/acp/internal/install"
 	"io"
 	"net"
 	"net/http"
@@ -24,6 +25,7 @@ type Local struct {
 	manager   *Manager
 	closed    bool
 	profiles  profileService
+	installer *install.Store
 }
 
 const localActor = "local-operator"
@@ -50,6 +52,7 @@ func (s *Local) open() (*Manager, error) {
 			return nil, e
 		}
 		s.manager = m
+		s.installer = install.New(s.cfg.State)
 	}
 	return s.manager, nil
 }
@@ -57,6 +60,9 @@ func (s *Local) Close() error {
 	s.mu.Lock()
 	s.closed = true
 	s.profiles.clear()
+	if s.installer != nil {
+		s.installer.Stop()
+	}
 	m := s.manager
 	s.mu.Unlock()
 	if m != nil {
@@ -66,20 +72,21 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
-	Input       *ProfileInput  `json:"input,omitzero"`
-	Fingerprint string         `json:"fingerprint,omitempty"`
-	Secret      *profileSecret `json:"secret,omitzero"`
-	Dialect     int            `json:"dialect,omitempty"`
-	Contract    int            `json:"contract"`
-	Chat        string         `json:"chat,omitempty"`
-	Review      string         `json:"review,omitempty"`
-	Trust       bool           `json:"trust,omitempty"`
-	Viewer      Viewer         `json:"viewer,omitempty"`
-	Nonce       string         `json:"nonce,omitempty"`
-	Text        string         `json:"text,omitempty"`
-	Ticket      string         `json:"ticket,omitempty"`
-	Choice      string         `json:"choice,omitempty"`
-	After       Cursor         `json:"after,omitempty"`
+	Installation *install.Request `json:"installation,omitzero"`
+	Input        *ProfileInput    `json:"input,omitzero"`
+	Fingerprint  string           `json:"fingerprint,omitempty"`
+	Secret       *profileSecret   `json:"secret,omitzero"`
+	Dialect      int              `json:"dialect,omitempty"`
+	Contract     int              `json:"contract"`
+	Chat         string           `json:"chat,omitempty"`
+	Review       string           `json:"review,omitempty"`
+	Trust        bool             `json:"trust,omitempty"`
+	Viewer       Viewer           `json:"viewer,omitempty"`
+	Nonce        string           `json:"nonce,omitempty"`
+	Text         string           `json:"text,omitempty"`
+	Ticket       string           `json:"ticket,omitempty"`
+	Choice       string           `json:"choice,omitempty"`
+	After        Cursor           `json:"after,omitempty"`
 }
 
 func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -110,6 +117,20 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	result, err := s.operate(r.Context(), op, input)
 	if err != nil {
 		switch {
+		case errors.Is(err, install.ErrUnsafe), errors.Is(err, install.ErrPolicy):
+			fail(403, "installation_policy")
+		case errors.Is(err, install.ErrBusy):
+			fail(409, "installation_busy")
+		case errors.Is(err, install.ErrSpace):
+			fail(507, "installation_space")
+		case errors.Is(err, install.ErrIntegrity):
+			fail(409, "installation_integrity")
+		case errors.Is(err, install.ErrRuntime):
+			fail(409, "installation_runtime")
+		case errors.Is(err, install.ErrStale):
+			fail(409, "installation_stale")
+		case errors.Is(err, install.ErrFetch):
+			fail(503, "installation_fetch")
 		case errors.Is(err, ErrGap):
 			fail(409, "snapshot_required")
 		case errors.Is(err, ErrStale):
@@ -146,7 +167,15 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
 	}
 	switch op {
-	case "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate":
+	case "install_locate", "install_state", "install_preview", "install_acquire", "install_stage", "install_verify", "install_activate", "install_disable", "install_cancel", "install_remove", "install_rollback":
+		if q.Installation == nil {
+			return nil, ErrDenied
+		}
+		if _, err := s.open(); err != nil {
+			return nil, err
+		}
+		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
+	case "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
 	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events", "prompt", "decide", "cancel", "receipt":
 	default:

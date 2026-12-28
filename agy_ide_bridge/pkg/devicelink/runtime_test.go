@@ -2,23 +2,47 @@ package devicelink
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
 
+// A free UDP port can already be in use by a TCP listener or a recently
+// closed connection. Reserve TCP first for tests which also enable fallback.
+// Retry only the port selection when UDP has a conflicting allocation.
+func loopbackPair(t *testing.T) *net.UDPConn {
+	t.Helper()
+	ip := net.IPv4(127, 0, 0, 1)
+	for range 16 {
+		tcp, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: ip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := tcp.Addr().(*net.TCPAddr).Port
+		socket, err := net.ListenUDP("udp4", &net.UDPAddr{IP: ip, Port: port})
+		tcp.Close()
+		if err == nil {
+			return socket
+		}
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatal(err)
+		}
+	}
+	t.Fatal("no shared TCP and UDP loopback port")
+	return nil
+}
+
 func endpoint(t *testing.T) netip.AddrPort {
 	t.Helper()
-	socket, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	socket := loopbackPair(t)
 	defer socket.Close()
 	return socket.LocalAddr().(*net.UDPAddr).AddrPort()
 }

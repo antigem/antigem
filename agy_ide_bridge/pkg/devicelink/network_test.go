@@ -27,9 +27,14 @@ func endpointFor(t *testing.T, d *device, addr string, tcp bool) *network {
 	if err != nil {
 		t.Fatal(err)
 	}
-	socket, err := net.ListenPacket("udp", addr)
-	if err != nil {
-		t.Fatal(err)
+	var socket net.PacketConn
+	if tcp && addr == "127.0.0.1:0" {
+		socket = loopbackPair(t)
+	} else {
+		socket, err = net.ListenPacket("udp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Cleanup(func() { socket.Close() })
 	n, err := listen(t.Context(), socket, cert, d.pins, tcp, false, new(serviceRegistry))
