@@ -25,11 +25,11 @@ Use `.1–.3` for source and deliverables, `.T` for the named scenario plus [app
 
 Start here · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp00)
 
-- [ ] **ACP00.1** Inventory the two tagged baseline schemas and the separate experimental feeds. Record file hashes, upstream changes, prose rules, direction, capability paths, fields, variants, errors and negotiation examples. Define a row per obligation with an owner and fixture ID.
-- [ ] **ACP00.2** Qualify the [approved stable Go upgrade](INVENTORY.md#go) against the unchanged bridge. Evaluate Ironpark first, then compare the [other candidates](INVENTORY.md#sdk) including generated types and a small owned transport. Read dependency licenses, inspect number and unknown-field handling, cancellation, bounded decoding, weight and maintenance. Prove both codecs can coexist. Record a choice with fallback.
-- [ ] **ACP00.3** Build a local two-way scripted agent harness with an injected clock, synthetic vault and isolated workspace. Capture a baseline of package size, idle work and native chat behavior. Agree display, retention and command-execution boundaries.
-- [ ] **ACP00.T** T00 · Record the compiler-only comparison separately from SDK and bridge changes. Feed a minimal and full schema, then add one nested field, enum, method and changed default. Inventory flags all changes and leaves implementation coverage open. Offline fixtures cannot launch arbitrary packages.
-- [ ] **ACP00.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP00.1** Inventory the two tagged baseline schemas and the separate experimental feeds. Record file hashes, upstream changes, prose rules, direction, capability paths, fields, variants, errors and negotiation examples. Define a row per obligation with an owner and fixture ID.
+- [x] **ACP00.2** Qualify the [approved stable Go upgrade](INVENTORY.md#go) against the unchanged bridge. Evaluate Ironpark first, then compare the [other candidates](INVENTORY.md#sdk) including generated types and a small owned transport. Read dependency licenses, inspect number and unknown-field handling, cancellation, bounded decoding, weight and maintenance. Prove both codecs can coexist. Record a choice with fallback.
+- [x] **ACP00.3** Build a local two-way scripted agent harness with an injected clock, synthetic vault and isolated workspace. Capture a baseline of package size, idle work and native chat behavior. Agree display, retention and command-execution boundaries.
+- [x] **ACP00.T** T00 · Record the compiler-only comparison separately from SDK and bridge changes. Feed a minimal and full schema, then add one nested field, enum, method and changed default. Inventory flags all changes and leaves implementation coverage open. Offline fixtures cannot launch arbitrary packages.
+- [x] **ACP00.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Keep candidate dependencies isolated and production registration off.
 

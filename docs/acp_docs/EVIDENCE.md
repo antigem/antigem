@@ -1,0 +1,47 @@
+# ACP implementation evidence
+
+[Progress](PROGRESS.md) · [Release gates](ACCEPTANCE.md) · [Offline reproduction](../../scripts/acp/README.md)
+
+<a id="acp00"></a>
+
+## ACP00 · 28 December 2026 · Offline client contract
+
+Base `978514d4` on Linux x86_64. Scope is the bridge compiler, offline contract and fixtures. This phase exposes no agent or app command. Device interaction, package installation and live accounts have independent gates in ACP18 and ACP22–23.
+
+### Inventory
+
+[Locked inputs](../../scripts/acp/lock.json) contain the checksums for the two [reviewed tagged pairs](INVENTORY.md), their experimental counterparts and the derived JSON Lines ledger. Python 3 with `-B` ran `scripts/acp/ledger.py`, `test_ledger.py`, `generate.py --check` and a same-input `--compare scripts/acp/spec`. Four tests passed. The 11,393 structural and prose rows comprise 3,760 v1, 4,460 v2 and 3,173 disabled experimental differences. In each minimal and full schema the synthetic field, enum, method and default changes produced exactly four differences. The baseline tables cover 29 and 22 method names with recipient and notification class, and 19 and 25 named updates respectively. No count is a measure of execution support.
+
+### Compiler and dependency decision
+
+The owner approved the upgrade. Compared the same app version and bridge source in isolated copies. `go test -p=2 -count=1 -json ./...` passed 334 tests including subtests on each baseline, with opt-in `TestPluginLive` and `TestLiveCodexVoiceWS` excluded on every run. Two external services are unnecessary for this offline gate. The final Go suite including the fixture and generated tables passed 339 cases, with those same two exclusions. ACP race tests and vet passed. No production SDK dependency was added.
+
+| Compiler / module | Linux bytes, stripped | Median ready µs | Median RSS KiB |
+| --- | ---: | ---: | ---: |
+| 1.26.12 / 1.26.12 | 22,958,242 | 10,609 | 23,540 |
+| 1.27.5 / 1.26.12 | 23,269,536 | 15,427 | 19,356 |
+| 1.27.5 / 1.27.5 | 23,269,536 | 17,998 | 19,344 |
+
+Five alternating launches of each in private Link-only mode, sampled at 250 ms with [idle.py](../../scripts/acp/idle.py). There was competing build work. Ready times overlapped and are unsuitable as a regression threshold. The Linux binary grew by 311,294 bytes before any ACP code was linked. The older binary and module were run separately without touching live stores.
+
+| Standalone probe | Bytes / xz -6 | Median ns / decode | Typical allocated bytes / decode | Observed |
+| --- | ---: | ---: | ---: | --- |
+| Ironpark 0.10.0 | 6,725,792 / 1,454,228 | 1,136 | 560 | Accepted v1 and v2 examples and retained an unknown update. Includes draft surface and normalization rules. |
+| Coder 0.20.0 | 2,670,752 / 943,064 | 910 | 128 | v1 example only. Its baseline method map lacks session/options, session/set_title, auth/status and auth/status_update. |
+| Local Go JSON subset | 2,531,488 / 904,076 | 349 | 48 | Decoded both examples with raw preservation of the unknown update. Only the tested fields exist in this probe. |
+
+Five processes per [probe](../../scripts/acp/probe/), each with 10,000 common v1 decodes. All rejected the null stop-reason example. These are unequal amounts of validation and standalone executable sizes. They cannot predict production throughput or app size. Both SDK stdio implementations use scanners (50 MiB and 10 MiB respectively). Ironpark’s stdio read ignores cancellation until the stream is interrupted. The existing bridge already owns process and attachment lifetimes. A second SDK-managed process owner would complicate stop and approval routing.
+
+**Decision** · Generate baseline vocabulary from the exact paired schemas. Use Go 1.27.5 standard JSON types with raw value preservation, bounded framing and app-managed lifetime. Own the validation and update handling for both dialects and retain the independently pinned Ironpark probe as a cross-check and fallback if maintaining the codecs becomes impractical. See [license and toolchain review](INVENTORY.md#sdk). The eligible macOS build floor for this toolchain is 13. No claim of a packaged macOS release.
+
+**Boundaries** · The scripted peer accepts only supplied streams and fixed synthetic exchanges. It has an injected clock, empty temporary project and fake secret map. It never opens a listener, launches a package, approves a real command, requests a real credential or persists output. The peer tests exercise same-ID opposite-direction requests, denial, Unicode fragmentation, unknown slots, duplicate keys, mismatched types, EOF and no project effects. User content stays out of logs. Later callbacks default unavailable until the host can enforce the requested authority.
+
+### Build and recovery observations
+
+Both `:app:buildAgyIdeBridge` and `:app:buildAgyIdeBridgeLinux` passed with `-Pabi=arm64` and `-Pabi=x86_64` offline. The NDK 27.1 API 24 x86_64 candidate originally produced 4 KiB alignment. The x86-only external linker option gave 16 KiB for all four Android LOAD segments. All four ARM64 segments retained 64 KiB. Cross-compiled the static Linux arm64, amd64 and arm builds and the Windows and macOS amd64 and arm64 targets. These are compile results, separate from running on those systems.
+
+An initial archive omitted the shared IPC fixture and a long Go temporary path exceeded the Unix socket limit. Restored the test resources and used short paths for all three comparisons. One interim checkpoint cleanup race failed before the unchanged full reruns passed. The invalid Gradle argument `arm64-v8a` was corrected to the app’s `arm64` selector. No existing assertions were weakened.
+
+Rollback keeps the original module directive and compiler together, retains the fixture inputs for review, and removes no user data. Switching off the new contract requires no migration or agent process changes.
+
+The additional Android armv7 API 24 cross-build passed with the NDK and the same external-linker alignment, all four LOAD segments at 16 KiB. This does not change the shipped 32-bit runtime policy. Netcap passed all 13 test-bearing packages with Go 1.27.5 in its own unchanged module. Desktop Gradle compiled and passed 38 tests across MessageQueueManagerTest, QueueFilesTest and DesktopCodexTest. No APK, external CLI, account or hardware session was installed or exercised.

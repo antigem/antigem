@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · Planning only.** 0/24 phases accepted, 0/72 numbered work items, 0/24 scenario groups and 0/24 exit reviews completed. The plan and research are available. No ACP app implementation, runtime tests, agent launches, installs or live-account checks are claimed.
+**28 December 2026 · ACP00 accepted for the tested scope.** 1/24 phases accepted, 3/72 numbered work items, 1/24 scenario groups and 1/24 exit reviews completed. [Evidence](EVIDENCE.md#acp00)
 
-**Next when implementation is requested** — [ACP00.1](ROADMAP.md#acp00). Re-read the current source and upstream releases, lock both schema revisions and create the field-level compatibility ledger before picking a library. Use the [initial inventory](INVENTORY.md) and [SDK comparison](INVENTORY.md#sdk). The owner allows the latest stable Go toolchain. Evaluate Ironpark first under [ACP00.2](INVENTORY.md#go). Preserve the existing native integrations and other work in progress.
+**Next step** — [ACP01.1](ROADMAP.md#acp01) · Bind profiles and existing conversation, queue, notification and history identities.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -12,7 +12,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 
 | Phase | Scope | State | Work | Scenario | Exit |
 | --- | --- | --- | --- | --- | --- |
-| <a id="acp00"></a>[ACP00](ROADMAP.md#acp00) | Freeze the compatibility contract | Planned | 0/3 | T00 pending | Pending |
+| <a id="acp00"></a>[ACP00](ROADMAP.md#acp00) | Freeze the compatibility contract | Accepted | 3/3 | [T00 passed](EVIDENCE.md#acp00) | Reviewed |
 | <a id="acp01"></a>[ACP01](ROADMAP.md#acp01) | Preserve identities and existing chats | Planned | 0/3 | T01 pending | Pending |
 | <a id="acp02"></a>[ACP02](ROADMAP.md#acp02) | Build the duplex connection | Planned | 0/3 | T02 pending | Pending |
 | <a id="acp03"></a>[ACP03](ROADMAP.md#acp03) | Own subprocesses on the execution host | Planned | 0/3 | T03 pending | Pending |
@@ -48,13 +48,17 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | User scope | First-class app ACP, v1 and the newer dialect, future extensibility, complete browsing, manual agents and detailed user control | Actual supported combinations, measured usability and release readiness |
 | Execution | Following the Go/Kotlin discussion, put app-managed ACP in existing agy_ide_bridge, Kotlin for common app behavior and OS adapters. Keep standalone Rust separate. | ACP00 records exact library and deployment results. Confirm genuinely new or conflicting platform choices before implementation under app rules. |
 | Host reach | Target existing Android, Termux, chroot, desktop, linked and headless design. Keep remote-only phone support and offline Local isolation. | Availability per artifact, OS restrictions, signed packaging and authenticated remote operations |
-| Go upgrade | Owner approved the latest stable Go release for the bridge on 28 December 2026. The reviewed candidate is 1.27.5. | Confirm the stable patch at ACP00.2 and qualify the build matrix. SDK selection remains open. |
+| Go upgrade | Owner approved the latest stable Go release for the bridge on 28 December 2026. The reviewed candidate is 1.27.5. | ACP00 qualified 1.27.5 for the offline matrix. Use generated vocabulary and host-owned Go codecs. Live platform qualification remains open. |
 | Versions | v1 enabled by default, v2 Preview explicitly selectable, experimental extensions separately gated | Confirm current upstream stability and move defaults only with compatibility evidence |
 | Catalog and installation | Public registry, manual entry and reviewed custom sources. Proposed managed installs where permitted, pin versions and preserve existing installations. | Channel policies, trust anchors, integrity gap handling, dependency licensing and live package trials |
 | Permissions | Least access, owner approval, no credential borrowing, exact grants, protected history and local-only diagnostics by default | Retention limits and measured resource defaults by target |
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP00
+
+Locked both dialects and separate experimental overlays, generated the baseline vocabulary, added an isolated two-way test peer and moved the bridge to Go 1.27.5. Chose host-owned standard-library framing and validation with the external SDKs confined to a comparison module. The app has no ACP launch entry yet. [Results and recovery](EVIDENCE.md#acp00).
 
 ### 28 December 2026 · Toolchain clarification
 

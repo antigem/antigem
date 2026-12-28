@@ -1,8 +1,8 @@
 # Universal ACP in AntiGem
 
-**App implementation plan · 28 December 2026 · 0 of 24 phases accepted**
+**App implementation plan · 28 December 2026 · 1 of 24 phases accepted**
 
-[Start with ACP00](ROADMAP.md#acp00) · [Progress and handoff](PROGRESS.md) · [Original discussion](DISCUSSION.md) · [App rules](../../AGENTS.md)
+[Next ACP01](ROADMAP.md#acp01) · [Progress and handoff](PROGRESS.md) · [Original discussion](DISCUSSION.md) · [App rules](../../AGENTS.md)
 
 A user on a phone should be able to find an agent, see whether it runs on their laptop, connect an existing account, review exactly what it can access and start a chat. If the phone disconnects during a tool request, the user should come back to the right question in the right project. An advanced user should be able to bring an unlisted adapter, two different account environments and a new model selector without waiting for an AntiGem release.
 
@@ -36,4 +36,4 @@ The initial release target is a **full ACP v1 client and a separately selectable
 - **Usability** means measuring whether representative users can complete supported tasks unaided. [The 99% target](ACCEPTANCE.md#usability) is a release goal with a denominator and a confidence check. No success percentage has been measured.
 - **Continuity** means preserving identity, unsent work, approval scope and the distinction between accepted, finished and uncertain activity through disconnects, upgrades and rollback.
 
-This plan adds no runtime, dependencies, installation permission or access to live accounts. The documents describe proposed app behavior. Resolve outstanding choices in [the decision log](PROGRESS.md#decisions) before enabling the affected feature.
+Track implementation separately in the phase ledger. The design pages describe the target experience. No installation permission or access to live accounts is implied. Resolve outstanding choices in [the decision log](PROGRESS.md#decisions) before enabling the affected feature.

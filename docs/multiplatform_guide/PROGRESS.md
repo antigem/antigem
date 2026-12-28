@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP00 · Separate ACP track
+
+Go 1.27.5 bridge compiler qualification and Android x86_64 linker alignment. Shared queue and desktop Codex regressions passed. No new runtime service or device claim. [Evidence](../acp_docs/EVIDENCE.md#acp00). Migration phase totals and next step are unchanged.
+
 2026-12-18 · Planning — documented a static Kotlin dependency and feature map and proposed phase sequence. No desktop runtime, library combination, package, device measurement or platform behavior has been validated in this pass.
 
 2026-12-18 · Scope revision — interleaved DL00–DL30 into the existing sequence and added a server evidence column. Earlier Kotlin-only scope is superseded. All rows remain planned.

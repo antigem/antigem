@@ -343,7 +343,10 @@ val buildAgyIdeBridge = tasks.register<Exec>("buildAgyIdeBridge") {
   } else {
     environment("CGO_ENABLED", "0")
   }
-  commandLine("go", "build", "-ldflags=-s -w -checklinkname=0", "-o", rawFile.absolutePath, "main.go")
+  // NDK r27 links the x86_64 bridge with 4 KiB LOAD alignment by default.
+  // Keep arm64 on Go's internal linker and support 16 KiB pages on both ABIs.
+  val externalFlags = if (isX86) " -extldflags=-Wl,-z,max-page-size=16384" else ""
+  commandLine("go", "build", "-ldflags=-s -w -checklinkname=0$externalFlags", "-o", rawFile.absolutePath, "main.go")
 }
 
 // The rooted Ubuntu chroot runs a plain Linux build of the bridge: the Android one asks for Android's linker

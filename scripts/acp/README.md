@@ -1,0 +1,37 @@
+# ACP offline qualification
+
+Run from the app root after preparing the reviewed Go toolchain and dependencies. The input files never enter the app bundle. [Provenance](spec/README.md) · [Delivery plan](../../docs/acp_docs/ROADMAP.md) · [Results](../../docs/acp_docs/EVIDENCE.md)
+
+```sh
+python3 -B scripts/acp/ledger.py
+python3 -B scripts/acp/test_ledger.py
+python3 -B scripts/acp/generate.py --check
+(cd agy_ide_bridge && GOPROXY=off go test -race ./pkg/acp/...)
+```
+
+`ledger.py --rows` produces a reproducible JSON Lines ledger. Each ID addresses one published method, structural rule, capability, error, discriminator, description or manually reviewed ordering requirement. Description hashes point back to the exact schema text. `side` gives the receiving side when declared, otherwise shared. `owner` and `fixture` identify the implementing phase and test family. The inventory deliberately leaves all baseline rows pending and every experimental difference disabled. Read actual evidence independently. The field count includes schema metadata and repeated shapes.
+
+For updates, prepare separate candidate v1 and v2 directories in the same layout. Run `ledger.py --compare CANDIDATE_ROOT`. Exit 1 reports a change, including removals. Read prose and license changes and update the metadata, phase assignments, tests and prose obligations. Review `ledger.py --print-lock` before replacing the lock. Only then run `generate.py` and review its baseline method and update tables. Never promote experimental input by copying it over the baseline. Run the same comparison with the original inputs to exercise rollback.
+
+## Isolated candidate probe
+
+The nested module pins SDKs for comparison only. It does not affect the bridge module. Prepare its module cache separately, then run offline with the same Go release as the bridge. All responses are synthetic. No vendor CLI or real account is involved.
+
+```sh
+cd scripts/acp/probe
+out=$(mktemp -d)
+for choice in ironpark coder local
+do
+    GOPROXY=off go build -trimpath -tags "$choice" -ldflags="-s -w" -o "$out/$choice" .
+    wc -c < "$out/$choice"
+    xz -6c "$out/$choice" | wc -c
+    for run in 1 2 3 4 5
+    do
+        "$out/$choice"
+    done
+done
+```
+
+The probe compares one common prompt-response decode, a malformed response, and v2 acceptance and unfamiliar update retention where implemented. The local version decodes just the tested fields. Do not extrapolate these numbers to full conformance or whole-app memory. A missing capability is reported separately.
+
+For compiler comparisons build the same bridge revision and embedded app version in an isolated copy. Include the shared Device Link test resources at their original relative paths. Use default short socket paths. Change the compiler first, then the module directive. In the bridge directory use `CGO_ENABLED=0 go build -ldflags="-s -w -checklinkname=0" -o OUTPUT main.go` for each Linux baseline. On Linux, `python3 -B scripts/acp/idle.py OLD COMPILER DIRECTIVE` from the app root runs only those trusted bridge builds in Link-only mode using private temporary Unix sockets. It records five alternating samples, reads process RSS after 250 ms and checks shutdown. This is a short host baseline. Physical-device costs require the separate campaign in ACP22.
