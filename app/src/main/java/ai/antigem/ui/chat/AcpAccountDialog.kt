@@ -93,6 +93,7 @@ import kotlinx.serialization.json.*
                         TextButton(onClick = { perform(true) { login.browser(request.text("ticket"),"cancel") } }) { Text(L.common.cancel) }
                     }
                 }
+                AcpInboxButton(login.decisions,login.label)
                 val terminal = review
                 when {
                     logout -> {

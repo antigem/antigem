@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · ACP12 accepted for the tested scope.** 13/24 phases accepted, 39/72 numbered work items, 13/24 scenario groups and 13/24 exit reviews completed. [Evidence](EVIDENCE.md#acp12)
+**28 December 2026 · ACP13 accepted for the tested scope.** 14/24 phases accepted, 42/72 numbered work items, 14/24 scenario groups and 14/24 exit reviews completed. [Evidence](EVIDENCE.md#acp13)
 
-**Next step** — [ACP13.1](ROADMAP.md#acp13) · Validate attributed decisions and add a pending inbox for permissions and forms.
+**Next step** — [ACP14.1](ROADMAP.md#acp14) · Enable independent v1 text-file operations with root, revision and editor checks.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -25,7 +25,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp10"></a>[ACP10](ROADMAP.md#acp10) | Restore, list and manage sessions | Accepted | 3/3 | [T10 passed](EVIDENCE.md#acp10) | Reviewed |
 | <a id="acp11"></a>[ACP11](ROADMAP.md#acp11) | Adapt controls to each agent | Accepted | 3/3 | [T11 passed](EVIDENCE.md#acp11) | Reviewed |
 | <a id="acp12"></a>[ACP12](ROADMAP.md#acp12) | Render complete working conversations | Accepted | 3/3 | [T12 passed](EVIDENCE.md#acp12) | Reviewed |
-| <a id="acp13"></a>[ACP13](ROADMAP.md#acp13) | Answer approvals and questions safely | Planned | 0/3 | T13 pending | Pending |
+| <a id="acp13"></a>[ACP13](ROADMAP.md#acp13) | Answer approvals and questions safely | Accepted | 3/3 | [T13 passed](EVIDENCE.md#acp13) | Reviewed |
 | <a id="acp14"></a>[ACP14](ROADMAP.md#acp14) | Serve scoped v1 file requests | Planned | 0/3 | T14 pending | Pending |
 | <a id="acp15"></a>[ACP15](ROADMAP.md#acp15) | Manage terminals and running work | Planned | 0/3 | T15 pending | Pending |
 | <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Planned | 0/3 | T16 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP13
+
+A typed decision inbox handles permission choices, form validation, external websites and concurrent child requests. Android’s generic notification opens the original chat. Only the host accepts decisions and the first authorized winner consumes the request. [Results and recovery](EVIDENCE.md#acp13).
 
 ### 28 December 2026 · ACP12
 

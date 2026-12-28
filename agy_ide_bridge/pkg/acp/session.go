@@ -197,7 +197,7 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 	}
 	c.stoppingTurn = true
 	for key, p := range c.incoming {
-		if p.event.Method != "session/request_permission" {
+		if p.event.Method != "session/request_permission" && p.event.Method != "elicitation/create" {
 			continue
 		}
 		if err = c.cancelCallback(key); err != nil {
@@ -205,74 +205,4 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 		}
 	}
 	return nil
-}
-
-type permission struct {
-	Session string `json:"sessionId"`
-	Options []struct {
-		ID   string `json:"optionId"`
-		Kind string `json:"kind"`
-	} `json:"options"`
-}
-
-func (m *Manager) decide(v Viewer, actor, ticket, choice string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	r, err := m.viewer(v, actor)
-	if err != nil {
-		return err
-	}
-	if v.Lease != r.writer || !r.grant.Decide || !r.workspaceCurrent() {
-		return ErrDenied
-	}
-	c := r.process.conn
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.auth.blocked {
-		return ErrAccount
-	}
-	for key, cb := range c.incoming {
-		if cb.event.Ticket != ticket || cb.event.Method != "session/request_permission" {
-			continue
-		}
-		var req permission
-		if json.Unmarshal(cb.event.Params, &req) != nil {
-			return ErrDenied
-		}
-		if req.Session != r.session {
-			if choice == "cancel" && c.activity != nil && c.activity.nodes[req.Session] != nil {
-				return c.cancelCallback(key)
-			}
-			return ErrDenied
-		}
-		if r.turn == "" && (c.activity == nil || c.activity.nodes[r.session] == nil || !c.activity.nodes[r.session].active) {
-			return ErrDenied
-		}
-		if choice == "cancel" {
-			return c.cancelCallback(key)
-		}
-		if choice != "allow_once" && choice != "reject_once" {
-			return ErrDenied
-		}
-		selected := ""
-		seen := map[string]bool{}
-		for _, o := range req.Options {
-			if o.ID == "" || seen[o.ID] {
-				return ErrProtocol
-			}
-			seen[o.ID] = true
-			if o.Kind == choice {
-				if selected != "" {
-					return ErrDenied
-				}
-				selected = o.ID
-			}
-		}
-		if selected == "" {
-			return ErrDenied
-		}
-		result := encode(map[string]any{"outcome": map[string]string{"outcome": "selected", "optionId": selected}})
-		return c.answer(key, cb, frame{ID: cb.id, Result: result}, "answered")
-	}
-	return ErrStale
 }

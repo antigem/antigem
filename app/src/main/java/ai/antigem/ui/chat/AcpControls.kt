@@ -96,7 +96,9 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
         if (controls.held) Text(L.acp.controlsRequired,color=MaterialTheme.colorScheme.error)
         if (settings) AcpSettingsDialog(backend)
     }
-    if (q != null) {
+    val inbox by backend.decisions.collectAsState()
+    if(!example)inbox?.let { AcpInboxButton(it,agentLabel) }
+    if (q != null && example) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(agentLabel, style = MaterialTheme.typography.labelLarge)

@@ -211,11 +211,11 @@ After ACP10–11 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Rec
 
 After ACP09, 12 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp13)
 
-- [ ] **ACP13.1** Implement attributed permission decisions, expiring tickets, persistent choice disclosure, caller checks, per-request cancellation and late-answer refusal. Separate app grants from choices managed by the agent.
-- [ ] **ACP13.2** Implement form and URL elicitation with request- and session-scoped correlation. Support simultaneous questions across child sessions. Keep sensitive sign-in outside chat.
-- [ ] **ACP13.3** Add pending-decision inbox, screen-off notification, rotation recovery and desktop keyboard navigation. Arrange exactly one authorized winner across multiple viewers.
-- [ ] **ACP13.T** T13 · Cancel both dialects at each decision boundary. Race two answers, invalidate a modified command, reject forged URLs, stale forms, secret requests and foreign sessions. No second answer or silent allow.
-- [ ] **ACP13.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP13.1** Implement attributed permission decisions, expiring tickets, persistent choice disclosure, caller checks, per-request cancellation and late-answer refusal. Separate app grants from choices managed by the agent.
+- [x] **ACP13.2** Implement form and URL elicitation with request- and session-scoped correlation. Support simultaneous questions across child sessions. Keep sensitive sign-in outside chat.
+- [x] **ACP13.3** Add pending-decision inbox, screen-off notification, rotation recovery and desktop keyboard navigation. Arrange exactly one authorized winner across multiple viewers.
+- [x] **ACP13.T** T13 · Cancel both dialects at each decision boundary. Race two answers, invalidate a modified command, reject forged URLs, stale forms, secret requests and foreign sessions. No second answer or silent allow.
+- [x] **ACP13.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable the affected callback in new negotiations. Resolve live requests conservatively and show unresolved effects.
 

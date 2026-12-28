@@ -16,11 +16,13 @@ internal class AcpLogin(
     val api: AcpBridge, val viewer: JsonObject, val label: String, val opening: AcpOpening? = null,
     initial: JsonObject = JsonObject(emptyMap()),
 ) {
+    val decisions=AcpDecisions(api,{viewer})
     val view = MutableStateFlow(initial)
     private var closed = false
     private fun checkLive() { if (closed || !api.isCurrent()) throw AcpFailure("stale") }
     fun clear() {
         closed = true
+        decisions.clear()
         view.value = JsonObject(emptyMap())
     }
 
@@ -45,6 +47,7 @@ internal class AcpLogin(
         }
         val revision = next.getValue("epoch").jsonPrimitive.long
         if (revision >= (view.value.field("epoch").toLongOrNull() ?: 0)) view.value = next
+        if (opening!=null && (next.field("busy")=="true" || decisions.inbox.value?.pending?.isNotEmpty()==true)) decisions.refresh()
     }
 
     suspend fun reviewTerminal(id: String) = call("terminal_review") { put("methodId",id) }

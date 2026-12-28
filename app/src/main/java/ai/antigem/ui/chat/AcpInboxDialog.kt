@@ -1,0 +1,234 @@
+package ai.antigem.ui.chat
+
+import ai.antigem.data.agent.acp.*
+import ai.antigem.i18n.L
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+
+@Composable internal fun AcpInboxButton(requests:AcpDecisions,label:String) {
+    val box by requests.inbox.collectAsState()
+    val model=box ?: return
+    if(model.pending.isEmpty())return
+    val open by requests.open.collectAsState()
+    val selected by requests.selected.collectAsState()
+    val index=model.pending.indexOfFirst{it.ticket==selected}.coerceAtLeast(0)
+    val current=model.pending[index]
+    FilledTonalButton(onClick={requests.open.value=true},modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }){
+        Text(L.acp.waitingForYou+" · "+model.pending.size)
+    }
+    if (open) key(current.ticket) {
+        InboxSheet(requests,label,model,index,current)
+    }
+}
+
+@Composable private fun InboxSheet(requests:AcpDecisions,label:String,box:AcpInbox,index:Int,d:AcpDecision){
+    val scope=rememberCoroutineScope()
+    val browser=LocalUriHandler.current
+    val drafts by requests.answers.collectAsState()
+    val values=drafts[d.ticket]?:AcpAnswers.defaults(d)
+    var reviewed by remember {mutableStateOf<JsonObject?>(null)}
+    var confirm by remember {mutableStateOf<AcpDecisionChoice?>(null)}
+    var sending by remember {mutableStateOf(false)}
+    var issue by remember {mutableStateOf<String?>(null)}
+    fun dismiss(){requests.open.value=false}
+    fun act(job:suspend ()->Unit){
+        if(sending)return
+        sending=true;issue=null
+        scope.launch{
+            try {job()}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                issue=when((e as? AcpFailure)?.reason){
+                    "invalid_form"->L.acp.invalidAnswer
+                    "browser"->L.acp.authBrowserFailed
+                    else->L.acp.decisionGone
+                }
+                reviewed=null
+                confirm=null
+            } finally {sending=false}
+        }
+    }
+    LaunchedEffect(d.ticket){
+        delay((d.expires-System.currentTimeMillis()).coerceIn(1000L,1800000L)+150)
+        try {requests.refresh()}catch(e:CancellationException){throw e}catch(_:Exception){issue=L.acp.decisionGone}
+    }
+    Dialog(onDismissRequest=::dismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.padding(12.dp).widthIn(max=690.dp).fillMaxWidth().heightIn(max=790.dp).fillMaxHeight()
+            .imePadding().onPreviewKeyEvent { event ->
+                if(event.type!=KeyEventType.KeyDown||sending)false
+                else when{
+                    event.key==Key.Escape->{dismiss();true}
+                    event.isAltPressed&&event.key==Key.DirectionLeft->{requests.select(index-1);true}
+                    event.isAltPressed&&event.key==Key.DirectionRight->{requests.select(index+1);true}
+                    else->false
+                }
+            },shape=MaterialTheme.shapes.extraLarge){
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text(L.acp.inbox+" · "+(index+1)+"/"+box.pending.size,style=MaterialTheme.typography.titleLarge,
+                        modifier=Modifier.weight(1f))
+                    TextButton(onClick=::dismiss){Text(L.acp.close)}
+                }
+                if(box.pending.size>1)ProfileRow {
+                    TextButton(enabled=!sending&&index>0,onClick={requests.select(index-1)}){Text(L.acp.formPrevious)}
+                    TextButton(enabled=!sending&&index<box.pending.lastIndex,onClick={requests.select(index+1)}){Text(L.acp.formNext)}
+                }
+                if(sending)LinearProgressIndicator(Modifier.fillMaxWidth())
+                issue?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    ProfileLabel(L.acp.requestedBy,AcpContent.visible(label)+" · "+box.profile)
+                    ProfileLabel(L.acp.target,box.host+" · "+AcpContent.visible(box.workspace))
+                    ProfileLabel(L.acp.decisionAccount,AcpContent.visible(box.account))
+                    if(d.session.isEmpty()) ProfileLabel(L.acp.scopeRequest,d.request)
+                    else{
+                        ProfileLabel(L.acp.parentSession,AcpContent.visible(box.root))
+                        if(d.session!=box.root)ProfileLabel(L.acp.childSession,AcpContent.visible(d.session))
+                    }
+                    ProfileLabel(L.acp.expiry,DateFormat.getDateTimeInstance().format(Date(d.expires)))
+                    HorizontalDivider()
+                    Text(AcpContent.visible(d.title),style=MaterialTheme.typography.titleMedium)
+                    if(d.description.isNotBlank())Text(AcpContent.visible(d.description))
+                    when (d.kind) {
+                        "permission"->{
+                            Text(L.acp.decisionWarning,style=MaterialTheme.typography.bodySmall)
+                            val subject=d.subject
+                            if (subject?.field("type") !in listOf("command","tool_call"))Text(L.acp.noSubject)
+                            if(subject!=null)ProfileLabel(L.acp.reportedAction,AcpContent.visible(subject.pretty()))
+                            val chosen=confirm
+                            if(chosen!=null){
+                                Text(L.acp.persistent)
+                                ProfileLabel(L.acp.agentRemembers,choiceTitle(chosen)+" · "+AcpContent.visible(chosen.name))
+                                Button(enabled=!sending,onClick={act{requests.answer(d,"select",chosen,true)}}){
+                                    Text(L.acp.confirmRemember)
+                                }
+                                TextButton(onClick={confirm=null}){Text(L.acp.backToList)}
+                            }else{
+                                d.options.forEach { option ->
+                                    OutlinedButton(enabled=!sending&&option.known&&(!option.persistent||box.persistent),
+                                        onClick={if(option.persistent) confirm=option else act{requests.answer(d,"select",option)}}){
+                                        Column{
+                                            Text(choiceTitle(option))
+                                            Text(AcpContent.visible(option.name),style=MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                                if(!box.persistent&&d.options.any{it.persistent})Text(L.acp.persistentOff)
+                            }
+                        }
+                        "form"-> {
+                            Text(L.acp.requestFormHelp,style=MaterialTheme.typography.bodySmall)
+                            val submitted=reviewed
+                            if(submitted==null){
+                                FormEditor(requireNotNull(d.form),values){requests.edit(d,it)}
+                                Button(enabled=!sending,onClick={
+                                    try{reviewed=AcpAnswers.review(d,values);issue=null}
+                                    catch(_:Exception){issue=L.acp.invalidAnswer}
+                                }){Text(L.acp.reviewAnswer)}
+                            }else{
+                                ProfileLabel(L.acp.answerRequest,AcpContent.visible(submitted.pretty()))
+                                ProfileRow{
+                                    TextButton(onClick={reviewed=null}){Text(L.acp.editMore)}
+                                    Button(enabled=!sending,onClick={act{requests.answer(d,"accept",form=submitted)}}){Text(L.acp.submitAnswer)}
+                                }
+                            }
+                        }
+                        "url"-> {
+                            Text(L.acp.authWebNotice)
+                            Text(AcpContent.visible(d.host),style=MaterialTheme.typography.titleLarge)
+                            Text(AcpContent.visible(d.url))
+                            Button(enabled=!sending&&d.url.isNotBlank(),onClick={
+                                act {requests.answer(d,"accept",opener=browser::openUri)}
+                            }){Text(L.acp.formBrowser)}
+                        }
+                    }
+                }
+                ProfileRow{
+                    TextButton(enabled=!sending,onClick={act{requests.answer(d,"cancel")}}){Text(L.acp.cancelRequest)}
+                    if(d.kind!="permission") TextButton(enabled=!sending,onClick={act{requests.answer(d,"decline")}}){Text(L.acp.decline)}
+                    TextButton(enabled=!sending,onClick={act{requests.refresh()}}){Text(L.acp.recheckDecision)}
+                }
+            }
+        }
+    }
+}
+
+private fun choiceTitle(item:AcpDecisionChoice)=when(item.kind){
+    "allow_once"->L.acp.allowOnce
+    "reject_once"->L.acp.denyOnce
+    "allow_always"->L.acp.allowAlways
+    "reject_always"->L.acp.denyAlways
+    else->L.acp.unknown
+}
+
+@Composable private fun FormEditor(form:JsonObject,values:JsonObject,edit:(JsonObject)->Unit){
+    if(form.field("title").isNotBlank())Text(AcpContent.visible(form.field("title")),style=MaterialTheme.typography.titleMedium)
+    if(form.field("description").isNotBlank())Text(AcpContent.visible(form.field("description")))
+    for (value in form.list("fields")){
+        val field=value.jsonObject
+        val name=field.text("key")
+        val type=field.field("type")
+        val label=AcpContent.visible(field.field("title").ifBlank{name})
+        val required=field.field("required")=="true"
+        val current=values[name]
+        val choices=field.list("choices")
+        key(name){
+            HorizontalDivider()
+            Text(label+if (required) " · "+L.acp.requiredField else "",style=MaterialTheme.typography.titleSmall)
+            if(field.field("description").isNotBlank())Text(AcpContent.visible(field.field("description")))
+            val limits=listOf("format","minLength","maxLength","minimum","maximum","minItems","maxItems","pattern")
+                .filter{it in field}.joinToString(" · "){it+" "+AcpContent.visible(field.field(it))}
+            if(limits.isNotBlank())Text(limits,style=MaterialTheme.typography.labelSmall)
+            fun write(v:JsonElement?){edit(values.putValue(name,v))}
+            if(!required) {
+                FilterChip(current!=null,{
+                    if(current!=null) write(null)
+                    else write(field["default"]?: when(type){
+                        "array"->JsonArray(emptyList())
+                        "boolean"->JsonNull
+                        else->JsonPrimitive("")
+                    })
+                },label={Text(L.acp.includeOptional)})
+            }
+            if(required||current!=null){
+                when {
+                    type=="boolean"->ProfileRow{
+                        FilterChip(current==JsonPrimitive(true),{write(JsonPrimitive(true))},label={Text(L.acp.yesChoice)})
+                        FilterChip(current==JsonPrimitive(false),{write(JsonPrimitive(false))},label={Text(L.acp.noChoice)})
+                    }
+                    choices.isNotEmpty()->{
+                        if(type=="array")Text(L.acp.multiSelection)
+                        val selected=current as? JsonArray?:JsonArray(emptyList())
+                        var limit by remember {mutableIntStateOf(36)}
+                        choices.take(limit).forEach { raw->
+                            val o=raw.jsonObject
+                            val id=o.getValue("const")
+                            FilterChip(if(type=="array")id in selected else current==id,{
+                                if(type=="array") write(JsonArray(if(id in selected) selected-id else selected+id))
+                                else write(id)
+                            },label={Text(AcpContent.visible(o.field("title")))})
+                            if(o.field("description").isNotBlank())Text(AcpContent.visible(o.field("description")),style=MaterialTheme.typography.bodySmall)
+                        }
+                        if(limit<choices.size)TextButton(onClick={limit+=36}){Text(L.acp.more)}
+                    }
+                    else->ProfileField(label,current?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        lines=if(type=="string")4 else 1,limit=65536){write(JsonPrimitive(it))}
+                }
+            }
+        }
+    }
+}

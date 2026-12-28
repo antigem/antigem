@@ -73,6 +73,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Answer       DecisionReply    `json:"answer,omitzero"`
 	Blocks       []jsontext.Value `json:"blocks,omitempty"`
 	Control      ControlRequest   `json:"control,omitzero"`
 	Session      SessionRequest   `json:"session,omitzero"`
@@ -141,6 +142,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrInvalidForm):
+			fail(400, "invalid_form")
 		case errors.Is(err, ErrContent):
 			fail(400, "content")
 		case errors.Is(err, ErrControls):
@@ -203,6 +206,18 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "decisions", "decision_answer":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		if op == "decisions" {
+			return m.decisions(q.Viewer, localActor)
+		}
+		if !q.Trust {
+			return nil, ErrDenied
+		}
+		return m.resolveDecision(q.Viewer, localActor, q.Ticket, q.Answer)
 	case "session_controls", "session_config", "session_accept":
 		if op != "session_controls" && !q.Trust {
 			return nil, ErrDenied
@@ -277,6 +292,15 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 	case "prompt":
 		return struct{}{}, m.submitContent(q.Viewer, a.Actor, q.Nonce, q.Text, q.Blocks)
 	case "decide":
+		// Compatibility for the original fixed offline example only. A
+		// profile decision always needs the complete proof and option ID.
+		inbox, e := m.decisions(q.Viewer, a.Actor)
+		if e != nil {
+			return nil, e
+		}
+		if inbox.Profile != "fixture" {
+			return nil, ErrDenied
+		}
 		return struct{}{}, m.decide(q.Viewer, a.Actor, q.Ticket, q.Choice)
 	case "cancel":
 		return struct{}{}, m.cancelTurn(q.Viewer, a.Actor, q.Nonce)

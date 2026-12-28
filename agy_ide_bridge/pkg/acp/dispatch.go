@@ -113,6 +113,30 @@ func (c *Conn) receive(raw []byte) error {
 				}
 				return nil
 			}
+			if c.peer.Version == 1 && c.features.Children && params.Update.Tag == "subagent_update" {
+				var relation struct {
+					Update struct {
+						Child string `json:"sessionId"`
+					} `json:"update"`
+				}
+				if json.Unmarshal(f.Params, &relation) != nil || !c.knownSession(params.Session) || !validID(relation.Update.Child) ||
+					relation.Update.Child == params.Session || relation.Update.Child == c.controls.session {
+					return ErrProtocol
+				}
+				if c.children == nil {
+					c.children = map[string]string{}
+				}
+				if prior, ok := c.children[relation.Update.Child]; ok && prior != params.Session || !ok && len(c.children) >= 127 {
+					return ErrProtocol
+				}
+				c.children[relation.Update.Child] = params.Session
+			}
+			switch params.Update.Tag {
+			case "tool_call", "tool_call_update", "terminal_update":
+				if err := c.withdrawChanged(f.Params); err != nil {
+					return err
+				}
+			}
 			switch params.Update.Tag {
 			case "config_option_update", "available_commands_update", "current_mode_update":
 				if err := c.controlsUpdate(f.Params); err != nil {
@@ -153,10 +177,16 @@ func (c *Conn) receive(raw []byte) error {
 			return c.reject(f.ID, -32800)
 		}
 	}
+	if c.stoppingTurn && f.Method == "elicitation/create" {
+		return c.enqueue(frame{ID: f.ID, Result: encode(map[string]string{"action": "cancel"})}, "")
+	}
 	if c.stoppingTurn && f.Method == "session/request_permission" {
 		return c.enqueue(frame{ID: f.ID, Result: jsontext.Value(`{"outcome":{"outcome":"cancelled"}}`)}, "")
 	}
 	if !c.features.allows(f.Method, f.Params) {
+		if f.Method == "elicitation/create" && (c.features.Forms || c.features.URLs) {
+			return c.reject(f.ID, -32602)
+		}
 		return c.reject(f.ID, -32601)
 	}
 	if len(c.incoming) >= c.limits.InFlight || c.held+len(f.Params) > c.limits.History {
@@ -167,7 +197,26 @@ func (c *Conn) receive(raw []byte) error {
 	}
 	ticket := uuid.NewString()
 	var browser *BrowserRequest
-	if f.Method == "elicitation/create" {
+	var decision *Decision
+	original := len(f.Params)
+	if c.managed {
+		var e error
+		decision, e = c.offer(f, ticket)
+		if e != nil {
+			return c.reject(f.ID, -32602)
+		}
+		if decision != nil {
+			original = max(original, len(encode(decision)))
+			if c.held+original > c.limits.History {
+				if decision.external != "" {
+					delete(c.auth.urls, decision.external)
+				}
+				return c.reject(f.ID, -32603)
+			}
+			f.Params = encode(map[string]string{"sessionId": decision.Session, "mode": decision.Kind})
+		}
+	}
+	if decision == nil && f.Method == "elicitation/create" {
 		var kind struct {
 			Mode string `json:"mode"`
 		}
@@ -181,9 +230,9 @@ func (c *Conn) receive(raw []byte) error {
 		}
 	}
 	event := c.emit(Event{Kind: "request", Method: f.Method, Ticket: ticket, Params: f.Params})
-	cb := &callback{id: f.ID, event: event, browser: browser}
+	cb := &callback{id: f.ID, event: event, browser: browser, decision: decision, bytes: original}
 	c.incoming[key] = cb
-	c.held += len(f.Params)
+	c.held += original
 	cb.timer = time.AfterFunc(c.limits.Decision, func() {
 		c.mu.Lock()
 		var err error
@@ -265,15 +314,30 @@ func (c *Conn) complete(key string, f frame) error {
 		}
 		c.emit(Event{Kind: "inserted", Method: p.method, Params: encode(map[string]string{"messageId": p.work.accepted})})
 	}
+	if e := c.closeAuthRequests(key); e != nil {
+		return e
+	}
 	if p.method == "session/prompt" && c.peer.Version == 1 {
 		c.stoppingTurn = false
+		clear(c.toolDetails)
 		for incoming, request := range c.incoming {
-			if request.event.Method == "session/request_permission" {
+			if request.event.Method == "session/request_permission" || request.event.Method == "elicitation/create" {
 				if e := c.cancelCallback(incoming); e != nil {
 					return e
 				}
 			}
 		}
+	}
+	// A trusted caller can issue session/new directly through the receipt
+	// dispatcher. Bind its confirmed ID before an adjacent callback arrives.
+	if c.managed && p.method == "session/new" && c.stage == nil && err == nil && c.controls.session == "" {
+		var opened struct {
+			ID string `json:"sessionId"`
+		}
+		if json.Unmarshal(f.Result, &opened) != nil || !validID(opened.ID) {
+			return ErrProtocol
+		}
+		c.controls.session = opened.ID
 	}
 	if stage := c.stage; stage != nil && stage.method == p.method {
 		c.stage = nil
@@ -299,6 +363,9 @@ func (c *Conn) complete(key string, f frame) error {
 
 func (c *Conn) cancelCallback(key string) error {
 	cb := c.incoming[key]
+	if cb.decision != nil && cb.decision.external != "" {
+		delete(c.auth.urls, cb.decision.external)
+	}
 	if cb.browser != nil {
 		delete(c.auth.urls, cb.browser.id)
 	}
@@ -318,7 +385,7 @@ func (c *Conn) answer(key string, cb *callback, f frame, kind string) error {
 	}
 	cb.timer.Stop()
 	delete(c.incoming, key)
-	c.held -= len(cb.event.Params)
+	c.held -= cb.bytes
 	c.emit(Event{Kind: kind, Method: cb.event.Method, Ticket: cb.event.Ticket})
 	return nil
 }
@@ -340,6 +407,9 @@ func (c *Conn) Reply(generation, ticket string, body jsontext.Value, fault *Faul
 	for key, cb := range c.incoming {
 		if cb.event.Ticket != ticket {
 			continue
+		}
+		if cb.decision != nil || cb.browser != nil {
+			return ErrDenied
 		}
 		f := frame{ID: cb.id, Result: body}
 		if fault != nil {

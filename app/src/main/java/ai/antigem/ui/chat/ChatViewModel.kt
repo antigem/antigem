@@ -676,7 +676,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * agent is used, so a Claude chat never goes to Antigravity just because its list was not there yet.
      */
     fun openChatFromOutside(id: String, agent: AgentKind) {
-        if (agent == AgentKind.ACP) { selectConversation(id, agent); return }
+        if (agent == AgentKind.ACP) { selectConversation(id, agent); acp.openDecisions(id); return }
         if (agent !in enabledAgents.value) {
             ai.antigem.ui.components.AppToastHelper.showToast(
                 L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.homescreen.HomeIcons.agentLabel(agent)),

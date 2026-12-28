@@ -58,6 +58,8 @@ internal class AcpChatBackend(
     val catalog by lazy { AcpCatalogStore(directory) }
     val browsing = MutableStateFlow(false)
     val review = MutableStateFlow<AcpReview?>(null)
+    val decisions=MutableStateFlow<AcpDecisions?>(null)
+    val alerts=MutableStateFlow<AcpInbox?>(null)
     val question = MutableStateFlow<AcpQuestion?>(null)
     val connecting = MutableStateFlow(false)
     val launchError = MutableStateFlow<String?>(null)
@@ -180,6 +182,7 @@ internal class AcpChatBackend(
                 release()
                 val session = Session(p.api, viewer, b, p.scope)
                 live = session
+                bindDecisions(session)
                 issued = null
                 agentLabel.value = L.acp.example
                 example.value = true
@@ -270,6 +273,7 @@ internal class AcpChatBackend(
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
         live = session
+        if (!warning) bindDecisions(session)
         agentLabel.value = state.check.draft.label
         example.value = false
         conversations.value = listOf(conversation) + conversations.value
@@ -668,18 +672,30 @@ internal class AcpChatBackend(
 
     override fun sendMessage(content: String, delivery: QueueDelivery?) { submit(content, delivery) }
 
+    private fun bindDecisions(s: Session) {
+        decisions.value=AcpDecisions(s.api,{s.viewer}) { inbox ->
+            if (live===s) {
+                alerts.value=inbox.takeIf { it.pending.isNotEmpty() }
+                question.value=inbox.pending.firstOrNull()?.let { AcpQuestion(it.ticket,it.title) }
+            }
+        }
+    }
+
+    fun openDecisions(id: String) {
+        if (alerts.value?.chat==id && live?.binding?.chat==id) decisions.value?.open?.value=true
+    }
+
+    /** The bundled example's shortcut maps only a unique, advertised
+     * one-use option. All other options go through the full review UI. */
     fun answer(ticket: String, allow: Boolean) {
-        val s = live ?: return
-        if (ticket != question.value?.ticket) return
-        question.value = null
+        val agent=decisions.value ?: return
+        val d=agent.inbox.value?.pending?.singleOrNull { it.ticket==ticket } ?: return
+        val kind=if (allow)"allow_once" else "reject_once"
+        val choice=d.options.singleOrNull { it.kind==kind } ?: return
         scope.launch {
-            try {
-                s.api.request("decide", s.viewer) {
-                    put("ticket", ticket)
-                    put("choice", if (allow) "allow_once" else "reject_once")
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (live === s && isStreaming.value) conversationError.value = errorText(e) }
+            try { agent.answer(d,"select",choice) }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){ if(decisions.value===agent)agent.open.value=true }
         }
     }
 
@@ -776,6 +792,7 @@ internal class AcpChatBackend(
             return
         }
         if (e.field("method") == "auth/status_update" && params?.get("blocked") == JsonPrimitive(true)) {
+            decisions.value?.clear(); decisions.value=null; alerts.value=null
             question.value = null
             controls.value = AcpControlsState()
             settingsOpen.value=false
@@ -790,16 +807,8 @@ internal class AcpChatBackend(
                 val preview = s.preview ?: error("Unexpected preview acknowledgment")
                 messages.value = preview.inserted(requireNotNull(params).text("messageId"), nonce, messages.value)
             }
-            "request" -> if (e.text("method") == "session/request_permission" && params != null) {
-                val origin = params.text("sessionId")
-                val title = if (s.preview == null) params.getValue("toolCall").jsonObject["title"]?.jsonPrimitive?.content
-                    else params.text("title")
-                if (origin != s.binding.peer) {
-                    require(s.preview?.children?.containsKey(origin) == true)
-                    s.api.request("decide", s.viewer) { put("ticket", e.text("ticket")); put("choice", "cancel") }
-                    return
-                }
-                question.value = AcpQuestion(e.text("ticket"), title ?: agentLabel.value)
+            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create")) {
+                decisions.value?.refresh()
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
                 val update = params.getValue("update").jsonObject
@@ -820,7 +829,8 @@ internal class AcpChatBackend(
                 }
                 if(params.text("sessionId")==s.binding.peer)messages.value=s.projection.v1(messages.value,update,live=true)
             }
-            "answered", "cancelled" -> if (question.value?.ticket == e.text("ticket")) question.value = null
+            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create") &&
+                alerts.value?.pending?.any { it.ticket==e.field("ticket") } == true) decisions.value?.refresh()
             "turn_end" -> {
                 requireNotNull(params)
                 if (params.text("nonce") != queueTurn.value?.id) return
@@ -848,13 +858,17 @@ internal class AcpChatBackend(
         messages.value = compact
         outcome.value = reason
         if (reason == "unconfirmed") conversationError.value = L.acp.unconfirmed
-        question.value = null
+        question.value = alerts.value?.pending?.firstOrNull()?.let { AcpQuestion(it.ticket,it.title) }
         queueTurn.value = null
         running(s.preview?.state in setOf("running", "requires_action"))
         store.onTurnEnded(kind, s.binding.chat, reason !in listOf("end_turn", "cancelled"), reason == "cancelled")
     }
 
     private fun fail(s: Session, message: String) {
+        decisions.value?.clear()
+        decisions.value=null
+        alerts.value=null
+        question.value=null
         conversationError.value = message
         if (isStreaming.value) outcome.value = "unconfirmed"
         if (isStreaming.value) {
@@ -879,6 +893,8 @@ internal class AcpChatBackend(
                 check(viewer.text("chat") == s.binding.chat &&
                     viewer.text("generation") == s.viewer.text("generation"))
                 s.viewer = viewer
+                bindDecisions(s)
+                decisions.value?.refresh()
                 settingsSnapshot(s)
                 if (outcome.value != "unconfirmed") conversationError.value = null
                 watcher = null
@@ -907,6 +923,9 @@ internal class AcpChatBackend(
             conversations.value = conversations.value.map { if (it.id == previous.binding.chat) it.copy(readOnly = true) else it }
         }
         live = null
+        decisions.value?.clear()
+        decisions.value=null
+        alerts.value=null
         canCloseSession.value = false
         controls.value = AcpControlsState()
         promptCaps.value=AcpPromptCaps()

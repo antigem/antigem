@@ -170,7 +170,7 @@ object AgentNotifier {
     @Volatile private var genericWaiting = 0
     @Volatile private var teamWaiting = 0
 
-    /** Teams (docs/teams/07-pets.md § 2): its Needs-you count joins the pet's badge. */
+    /** Teams (docs/teams/07-pets.md ` 2): its Needs-you count joins the pet's badge. */
     fun setTeamWaiting(n: Int) {
         teamWaiting = n
         _waitingChats.value = genericWaiting + teamWaiting
@@ -250,6 +250,7 @@ object AgentNotifier {
             _vibrateNeeds.value = p.getBoolean("vibrate_needs_you", true)
         }
         AttentionHub.scope.launch { AttentionHub.chats.collect { onChats(it) } }
+        AttentionHub.scope.launch { viewModel.acp.alerts.collect { AttentionHub.acpInbox(it) } }
         AttentionHub.scope.launch {
             combine(viewModel.currentConversation, AttentionHub.appVisible) { c, visible -> c?.id to visible }
                 .distinctUntilChanged()
@@ -262,6 +263,10 @@ object AgentNotifier {
     private fun onChats(now: Map<String, ChatState>) {
         val visible = AttentionHub.appVisible.value
         val open = vm?.currentConversation?.value?.id
+        for ((id, prior) in prev) if (prior.agent == ai.antigem.domain.model.AgentKind.ACP && id !in now) {
+            cancelFor(id)
+            if (_banner.value?.chatId==id) dismissBanner()
+        }
         for (c in now.values) {
             val before = prev[c.id]
             if (c.waiting != before?.waiting) onWaitingChanged(c, visible, open)
@@ -360,7 +365,7 @@ object AgentNotifier {
     }
 
     private fun titleOf(c: ChatState): String? =
-        vm?.allConversations?.value?.firstOrNull { it.id == c.id }?.title?.takeIf { it.isNotBlank() }
+        if(c.agent==ai.antigem.domain.model.AgentKind.ACP) L.acp.needsYou else vm?.allConversations?.value?.firstOrNull { it.id == c.id }?.title?.takeIf { it.isNotBlank() }
 
     private fun updateWorkingLine(now: Map<String, ChatState>) {
         val working = now.values.filter { it.state == AttentionHub.WORKING && eligible(it) }

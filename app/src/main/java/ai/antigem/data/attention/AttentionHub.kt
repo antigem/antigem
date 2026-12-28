@@ -1,5 +1,6 @@
 package ai.antigem.data.attention
 
+import ai.antigem.data.agent.acp.acpHash
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyBridgeService
 import ai.antigem.domain.model.AgentKind
@@ -100,6 +101,22 @@ object AttentionHub {
         _appVisible.value = visible
     }
 
+    /** Opens a chat only. Keep actual ticket secrets, subjects and answers
+     * inside the generation-bound inbox. Called on this hub's dispatcher. */
+    internal fun acpInbox(value:ai.antigem.data.agent.acp.AcpInbox?) {
+        val prior=_chats.value
+        val kept=prior.filterValues { it.agent!=AgentKind.ACP }
+        if(value==null || value.pending.isEmpty() || !ai.antigem.data.agent.acp.AcpBinding.isAppId(value.chat)){
+            _chats.value=kept
+            return
+        }
+        val requests=value.pending.map { task ->
+            Item(task.ticket.encodeToByteArray().acpHash(),QUESTION,"ACP","","",emptyList(),task.created)
+        }
+        val chat=ChatState(AgentKind.ACP,value.chat,WORKING,null,requests,requests.first().since,0,"","",++agySeq)
+        _chats.value=kept+(value.chat to chat)
+    }
+
     // ------------------------------------------------------------------ the bridge's feed
 
     /** One `attention` message from the bridge socket (any thread). */
@@ -126,7 +143,7 @@ object AttentionHub {
                     }
                 }.onFailure { Log.w(TAG, "reading the attention feed failed: ${it.message}") }.getOrNull()
             } ?: return@launch
-            val kept = _chats.value.filterValues { it.agent == AgentKind.AGY }
+            val kept = _chats.value.filterValues { it.agent == AgentKind.AGY || it.agent==AgentKind.ACP }
             _chats.value = kept + list.associateBy { it.id }
         }
     }
@@ -254,7 +271,7 @@ object AttentionHub {
      * The item can be answered without opening the chat ([action] approve / deny, a simple question's option, or a
      * DeepSeek Harness plan review: approve, or deny = keep planning).
      */
-    fun canAnswerOutside(c: ChatState, item: Item): Boolean = when (item.kind) {
+    fun canAnswerOutside(c: ChatState, item: Item): Boolean = c.agent!=AgentKind.ACP && when (item.kind) {
         APPROVAL -> true
         QUESTION -> (c.agent == AgentKind.CLAUDE || c.agent == AgentKind.DSH) && item.options.isNotEmpty()
         PLAN -> c.agent == AgentKind.DSH
@@ -273,6 +290,7 @@ object AttentionHub {
         val gone = Result.failure<Unit>(IllegalStateException("This request is no longer waiting."))
         val c = _chats.value[chatId]
         val agent = c?.agent ?: agentHint ?: return gone
+        if (agent==AgentKind.ACP || ai.antigem.data.agent.acp.AcpBinding.isAppId(chatId)) return gone
         val result = if (agent == AgentKind.AGY) {
             val item = c?.waiting?.find { it.id == itemId } ?: return gone
             if (item.kind != APPROVAL) return Result.failure(IllegalStateException("Open the chat to answer this question."))

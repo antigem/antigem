@@ -163,6 +163,14 @@ Type an @ and the start of a saved profile name to insert a text mention. A ment
 
 **Activity** shows reported work, plans, costs, context, compaction and notices. **Display detail** controls tool cards, activity details and temporary agent-provided thoughts. **Search visible messages** searches the open transcript. **Review export** prepares editable text with common credential patterns removed. Check it for private material before **Copy reviewed transcript**. Raw details, temporary notices, thought content and attachments are excluded.
 
+## Review ACP requests
+
+For a profile chat, open **Waiting for your decision**. Check the program, host, project, account, session and exact request. Use **Next request** and **Previous request** for concurrent questions. On desktop use Alt+Right and Alt+Left. Closing the inbox leaves requests pending until answered, canceled or expired. A chat notification only opens the original chat. It cannot grant access.
+
+For forms, turn on **questions** under the profile’s **Advanced** access limits and review a new chat launch. Include only the optional fields you intend to send. Choose **Review answer**, correct any issues and use **Send answer**. Never enter credentials. Review a complete web address before opening the external browser. Opening it cannot confirm that the operation succeeded.
+
+One-time and remembered options belong to the agent. Remembered choices require the profile’s **persistentGrants** option and an extra confirmation. They never extend AntiGem file or terminal permissions. **Decline** refuses an interaction. **Cancel request** ends the request without choosing an offered option. A changed command or a decision from another authorized viewer invalidates the old request.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

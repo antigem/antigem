@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -305,6 +307,52 @@ class AcpChatPaneTest {
         } finally {
             compose.runOnIdle {mounted=false}
             compose.waitForIdle()
+        }
+    }
+
+    @Test fun switchInboxRequestsWithKeyboardWithoutApproving() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember { DesktopAcp(scope,home){api} }
+                    DisposableEffect(owner){onDispose {owner.close()}}
+                    LaunchedEffect(owner){
+                        val actions=owner.chat.profiles
+                        val draft=actions.storage.save(ai.antigem.data.agent.acp.decisionDraft(requireNotNull(peer),project,2))
+                        owner.chat.startProfile(actions.reviewTest(actions.preflight(draft),chat=true),owner::select)
+                        check(owner.chat.submit("one"))
+                    }
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(720.dp,640.dp)){AcpChatPane(owner)}
+                }
+            }
+            val waiting=L.acp.waitingForYou+" · 2"
+            try {
+                waitFor(waiting)
+                compose.onNodeWithText(waiting).performClick()
+                waitFor(L.acp.inbox+" · 1/2")
+                compose.onNodeWithText(L.acp.close).performSemanticsAction(SemanticsActions.RequestFocus)
+                compose.onNodeWithText(L.acp.close).performKeyInput {
+                    keyDown(Key.AltLeft);pressKey(Key.DirectionRight);keyUp(Key.AltLeft)
+                }
+                waitFor(L.acp.inbox+" · 2/2")
+                compose.onNodeWithText(L.acp.close).performClick()
+                waitFor(waiting)
+                compose.onNodeWithText(waiting).performClick()
+                waitFor(L.acp.inbox+" · 2/2")
+                compose.onNodeWithText(L.acp.cancelRequest).performClick()
+                waitFor(L.acp.inbox+" · 1/1")
+                compose.onNodeWithText(L.acp.decline).performClick()
+                waitFor(L.acp.finished)
+            } finally {
+                compose.runOnIdle {mounted=false}
+                compose.waitForIdle()
+            }
         }
     }
 

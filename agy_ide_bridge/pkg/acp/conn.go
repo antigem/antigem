@@ -43,10 +43,12 @@ type request struct {
 	done    chan result
 }
 type callback struct {
-	browser *BrowserRequest
-	id      jsontext.Value
-	event   Event
-	timer   *time.Timer
+	decision *Decision
+	bytes    int
+	browser  *BrowserRequest
+	id       jsontext.Value
+	event    Event
+	timer    *time.Timer
 }
 type write struct {
 	key  string
@@ -54,6 +56,10 @@ type write struct {
 }
 
 type Conn struct {
+	toolDetails     map[[2]string]jsontext.Value
+	managed         bool
+	children        map[string]string
+	decisionWinners map[string]string
 	controls        controlBook
 	stage           *replayStage
 	onAccountChange func()

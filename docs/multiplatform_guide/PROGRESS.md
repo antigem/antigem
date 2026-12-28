@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP13 · Separate ACP track
+
+ACP approvals now use the shared inbox and the existing Android attention path with open-only generic notifications. Desktop Compose covered keyboard navigation and rotation-style dialog reentry. Physical background delivery and rotation remain unverified. [Evidence](../acp_docs/EVIDENCE.md#acp13). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP12 · Separate ACP track
 
 Added shared ACP media review, transcript inspection and inert rows inside the existing Android and desktop chat windows. The desktop scroll test preserved the older view during live updates. Native media and command paths stay separate. [Evidence](../acp_docs/EVIDENCE.md#acp12). Migration phase totals and next step are unchanged.

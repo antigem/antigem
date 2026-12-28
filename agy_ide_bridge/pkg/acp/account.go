@@ -235,6 +235,38 @@ func (c *Conn) accountView() AccountView {
 
 // Only request-scoped authentication URLs can be serviced before a session.
 // Keep the complete URL exclusively with the pending decision.
+func secureBrowserTarget(raw string) (string, error) {
+	if len(raw) > 4096 || !authText(raw, 4096) || strings.ContainsAny(raw, "\\ \t\n\r") {
+		return "", ErrProtocol
+	}
+	u, e := url.Parse(raw)
+	if e != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Host == "" || u.Port() != "" && u.Port() != "443" || u.Fragment != "" {
+		return "", ErrProtocol
+	}
+	h := strings.ToLower(u.Hostname())
+	if !strings.Contains(h, ".") || strings.Contains(h, "xn--") || net.ParseIP(h) != nil || strings.HasSuffix(h, ".") ||
+		strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".internal") || strings.HasSuffix(h, ".local") ||
+		h[len(h)-1] >= '0' && h[len(h)-1] <= '9' {
+		return "", ErrProtocol
+	}
+	for _, part := range strings.Split(h, ".") {
+		if len(part) == 0 || len(part) > 63 || part[0] == '-' || part[len(part)-1] == '-' {
+			return "", ErrProtocol
+		}
+		for _, ch := range part {
+			if !(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '-') {
+				return "", ErrProtocol
+			}
+		}
+	}
+	for name := range u.Query() {
+		if sensitiveName.MatchString(name) {
+			return "", ErrProtocol
+		}
+	}
+	return u.Host, nil
+}
+
 func (c *Conn) browserRequest(raw jsontext.Value, ticket string) (*BrowserRequest, error) {
 	var q struct {
 		Mode    string         `json:"mode"`
@@ -254,23 +286,9 @@ func (c *Conn) browserRequest(raw jsontext.Value, ticket string) (*BrowserReques
 	if !ok || parent == nil || !parent.started || parent.method != "authenticate" && parent.method != "auth/login" || len(c.auth.urls) >= 64 {
 		return nil, ErrProtocol
 	}
-	u, err := url.Parse(q.URL)
-	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Host == "" || u.Port() != "" && u.Port() != "443" || u.Fragment != "" {
-		return nil, ErrProtocol
-	}
-	h := strings.ToLower(u.Hostname())
-	if !strings.Contains(h, ".") || strings.Contains(h, "xn--") || strings.HasSuffix(h, ".local") || net.ParseIP(h) != nil || strings.HasSuffix(h, ".") {
-		return nil, ErrProtocol
-	}
-	for _, ch := range h {
-		if !(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '.' || ch == '-') {
-			return nil, ErrProtocol
-		}
-	}
-	for name := range u.Query() {
-		if sensitiveName.MatchString(name) {
-			return nil, ErrProtocol
-		}
+	host, e := secureBrowserTarget(q.URL)
+	if e != nil {
+		return nil, e
 	}
 	if c.auth.urls == nil {
 		c.auth.urls = map[string]string{}
@@ -279,7 +297,7 @@ func (c *Conn) browserRequest(raw jsontext.Value, ticket string) (*BrowserReques
 		return nil, ErrProtocol
 	}
 	c.auth.urls[q.ID] = key
-	return &BrowserRequest{Ticket: ticket, URL: q.URL, Host: u.Host, Message: q.Message, id: q.ID, owner: key}, nil
+	return &BrowserRequest{Ticket: ticket, URL: q.URL, Host: host, Message: q.Message, id: q.ID, owner: key}, nil
 }
 
 func (c *Conn) browserDecision(ticket, action string) (any, error) {
@@ -317,7 +335,7 @@ func (c *Conn) browserDecision(ticket, action string) (any, error) {
 
 func (c *Conn) closeAuthRequests(owner string) error {
 	for key, cb := range c.incoming {
-		if cb.browser != nil && cb.browser.owner == owner {
+		if cb.browser != nil && cb.browser.owner == owner || cb.decision != nil && cb.decision.parent == owner {
 			if err := c.cancelCallback(key); err != nil {
 				return err
 			}

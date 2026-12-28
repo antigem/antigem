@@ -219,6 +219,9 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 		m.retire(r, nil)
 		return Binding{}, Peer{}, err
 	}
+	proc.conn.mu.Lock()
+	proc.conn.managed = true
+	proc.conn.mu.Unlock()
 	m.mu.Lock()
 	r.process = proc
 	m.mu.Unlock()
