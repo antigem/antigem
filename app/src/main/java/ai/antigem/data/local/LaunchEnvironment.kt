@@ -22,7 +22,7 @@ internal object LaunchEnvironment {
     const val GLOBAL = "global"
     const val MAX_VALUE = 8192
     private const val MAX_BYTES = 96 * 1024
-    val agents = AgentKind.entries.filter { it != AgentKind.LOCAL }
+    val agents = AgentKind.builtIns.filter { it != AgentKind.LOCAL }
     private val names = Regex("[A-Za-z_][A-Za-z0-9_]{0,127}")
     private val reserved = setOf(
         "HOME", "PATH", "PREFIX", "SHELL", "PWD", "TMPDIR", "USER", "USERPROFILE", "TERM",

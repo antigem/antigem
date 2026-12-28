@@ -208,7 +208,7 @@ internal class AgentUpdateController(
         AgentKind.CODEX -> vm.codexBackend.cliJob.value.let { it to (it?.exit_code == 0) }
         AgentKind.DSH -> vm.dshBackend.cliJob.value.let { it to (it?.exit_code == 0) }
         AgentKind.AGY -> BridgeInfo.job.value.let { it to (it?.exitCode == 0) }
-        AgentKind.LOCAL -> null to false
+        AgentKind.ACP, AgentKind.LOCAL -> null to false
     }
 
     fun install(selected: Set<AgentKind>) {
@@ -243,7 +243,7 @@ internal class AgentUpdateController(
                         AgentKind.CODEX -> vm.codexBackend.startCliJob("update")
                         AgentKind.DSH -> vm.dshBackend.startCliJob("update")
                         AgentKind.AGY -> BridgeInfo.updateAgy(app)
-                        AgentKind.LOCAL -> error("No CLI")
+                        AgentKind.ACP, AgentKind.LOCAL -> error("No CLI")
                     }
                     val finished = withTimeoutOrNull(900_000) { task.join(); true } == true
                     if (where != currentTarget() || target != where) break

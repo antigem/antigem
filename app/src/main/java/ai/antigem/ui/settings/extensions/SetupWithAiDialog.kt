@@ -63,6 +63,7 @@ private fun agentName(agent: AgentKind) = when (agent) {
     AgentKind.CODEX -> L.common.codex
     AgentKind.AGY -> L.settings.setupWithAi.antigravityAgy
     AgentKind.OPENCODE -> SettingsSection.OPENCODE.title
+    AgentKind.ACP -> "ACP"
     AgentKind.LOCAL -> L.common.onDevice
     AgentKind.DSH -> L.common.deepseekHarness
 }
@@ -96,6 +97,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.CODEX -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.codex/skills/<skill-name>/"
         AgentKind.AGY -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.gemini/antigravity/skills/<skill-name>/"
         AgentKind.OPENCODE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.config/opencode/skills/<skill-name>/"
+        AgentKind.ACP -> "ACP profiles have independent settings"
         AgentKind.LOCAL -> "skip skills: the on-device chat has none"
         AgentKind.DSH -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.dsh/skills/<skill-name>/"
     }
@@ -118,6 +120,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
             "OpenCode plugins are JavaScript packages: `opencode plugin add <npm package or git link>`.",
             "OpenCode can't load Claude Code, Codex or Antigravity plugin bundles: install their skills (their skills/ folders) and MCP servers separately instead."
         )
+        AgentKind.ACP -> emptyList()
         AgentKind.LOCAL -> listOf("Skip plugins: the on-device chat has none.")
         AgentKind.DSH -> listOf(
             "DeepSeek Harness plugins are npm packages installed in AntiGem (Settings → DeepSeek Harness → Plugins); it can't load Claude Code, Codex or Antigravity plugin bundles: install their skills and MCP servers separately instead."
@@ -128,6 +131,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.CODEX -> "`codex mcp add <name> -- <command> [args]`, or `codex mcp add <name> --url <url>`; check with `codex mcp list`"
         AgentKind.AGY -> "`agy mcp add <name> <command> [args]` (flags go before the name), or `agy mcp add <name> <url>`; check with `agy mcp list`"
         AgentKind.OPENCODE -> "`opencode mcp add --global <name> -- <command> [args]`, or `opencode mcp add --global <name> --url <url>`; check with `opencode mcp list`"
+        AgentKind.ACP -> "ACP profiles have independent MCP grants"
         AgentKind.LOCAL -> "skip MCP servers: the on-device chat has no tools"
         AgentKind.DSH -> "don't add MCP servers yourself: tell the user to add them in AntiGem (Settings → DeepSeek Harness → MCP servers), with the command or URL to use"
     }
@@ -189,7 +193,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, initial
                 Spacer(Modifier.height(12.dp))
                 Text(L.settings.setupWithAi.installItFor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AgentKind.entries.filter { it != AgentKind.LOCAL }.forEach { a ->
+                    AgentKind.builtIns.filter { it != AgentKind.LOCAL }.forEach { a ->
                         FilterChip(
                             selected = target == a, onClick = { target = a }, label = { Text(agentName(a), fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)

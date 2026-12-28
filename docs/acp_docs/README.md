@@ -1,8 +1,8 @@
 # Universal ACP in AntiGem
 
-**App implementation plan · 28 December 2026 · 1 of 24 phases accepted**
+**App implementation plan · 28 December 2026 · 2 of 24 phases accepted**
 
-[Next ACP01](ROADMAP.md#acp01) · [Progress and handoff](PROGRESS.md) · [Original discussion](DISCUSSION.md) · [App rules](../../AGENTS.md)
+[Next ACP02](ROADMAP.md#acp02) · [Progress and handoff](PROGRESS.md) · [Original discussion](DISCUSSION.md) · [App rules](../../AGENTS.md)
 
 A user on a phone should be able to find an agent, see whether it runs on their laptop, connect an existing account, review exactly what it can access and start a chat. If the phone disconnects during a tool request, the user should come back to the right question in the right project. An advanced user should be able to bring an unlisted adapter, two different account environments and a new model selector without waiting for an AntiGem release.
 

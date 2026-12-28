@@ -12,6 +12,7 @@ internal val AgentKind.settingsSection: SettingsSection
         AgentKind.OPENCODE -> SettingsSection.OPENCODE
         AgentKind.CODEX -> SettingsSection.CODEX
         AgentKind.DSH -> SettingsSection.DSH
+        AgentKind.ACP -> SettingsSection.AGENTS
         AgentKind.LOCAL -> SettingsSection.LOCAL
     }
 

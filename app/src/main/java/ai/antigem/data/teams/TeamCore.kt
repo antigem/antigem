@@ -317,6 +317,7 @@ object TeamCore {
         require(name.isNotEmpty()) { "A member needs a one-word name" }
         require(_members.value.none { it.name.equals(name, true) }) { "There is already a member called $name" }
         require(n.agent != AgentKind.LOCAL) { "On-device chats can't be team members" }
+        require(n.agent != AgentKind.ACP) { "ACP membership requires a bound profile" }
         val m = Member(
             id = "m_" + UUID.randomUUID().toString().replace("-", "").take(10), name = name, role = n.role.trim(), about = n.about.trim(),
             look = n.look, agent = n.agent.name, talk = ModelChoice(n.model.trim(), n.effort.trim()),
@@ -405,7 +406,7 @@ object TeamCore {
         AgentKind.DSH -> ModelChoice(vm.dshBackend.selectedModelId.value, vm.dshBackend.effort.value)
         AgentKind.OPENCODE -> ModelChoice(vm.openCodeBackend.selectedModelId.value)
         AgentKind.AGY -> ModelChoice(vm.agyBackend.selectedModelId.value)
-        AgentKind.LOCAL -> ModelChoice()
+        AgentKind.ACP, AgentKind.LOCAL -> ModelChoice()
     })
 
     /** The chat screen: a message typed in a member's chat (see [TeamTurns.intercept]). */

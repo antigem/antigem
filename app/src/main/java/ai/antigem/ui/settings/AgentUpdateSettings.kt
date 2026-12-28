@@ -101,7 +101,7 @@ internal fun AgentUpdateSettings() {
                 AgentKind.CODEX -> Modifier.searchableSetting(SettingsSection.UPDATES, L.common.codex)
                 AgentKind.DSH -> Modifier.searchableSetting(SettingsSection.UPDATES, L.common.deepseekHarness)
                 AgentKind.AGY -> Modifier.searchableSetting(SettingsSection.UPDATES, L.common.antigravity)
-                AgentKind.LOCAL -> continue
+                AgentKind.ACP, AgentKind.LOCAL -> continue
             }
             CheckRow(agent, checked, updates.results[agent]?.summary(), modifier, !updates.busy) {
                 updates.configure(agents = if (it) updates.included + agent else updates.included - agent)

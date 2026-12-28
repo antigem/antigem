@@ -241,12 +241,12 @@ internal fun AgentsStep(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> 
         icon = null,
         hero = {
             BoxWithConstraints {
-                val markSize = ((maxWidth - 36.dp) / AgentKind.entries.size).coerceIn(12.dp, 28.dp)
+                val markSize = ((maxWidth - 36.dp) / AgentKind.builtIns.size).coerceIn(12.dp, 28.dp)
                 Row(
                     Modifier.chatGlass(CircleShape).padding(8.dp).clearAndSetSemantics { },
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    AgentKind.entries.forEach { AgentMark(it, size = markSize) }
+                    AgentKind.builtIns.forEach { AgentMark(it, size = markSize) }
                 }
             }
         },

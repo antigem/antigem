@@ -45,3 +45,15 @@ An initial archive omitted the shared IPC fixture and a long Go temporary path e
 Rollback keeps the original module directive and compiler together, retains the fixture inputs for review, and removes no user data. Switching off the new contract requires no migration or agent process changes.
 
 The additional Android armv7 API 24 cross-build passed with the NDK and the same external-linker alignment, all four LOAD segments at 16 KiB. This does not change the shipped 32-bit runtime policy. Netcap passed all 13 test-bearing packages with Go 1.27.5 in its own unchanged module. Desktop Gradle compiled and passed 38 tests across MessageQueueManagerTest, QueueFilesTest and DesktopCodexTest. No APK, external CLI, account or hardware session was installed or exercised.
+
+<a id="acp01"></a>
+
+## ACP01 · 28 December 2026
+
+The [migration audit](ARCHITECTURE.md#migration) covers the native enum order, shared and desktop storage, inactive controls, notification guard, memory and environment isolation. The version-one sidecar preserves owner facts without migrating or rewriting the native database. Unavailable and agent-created child records are read-only. Profile removal retains historical bindings. The app exposes no new launch route in this phase.
+
+Android Gradle `:app:compileDebugKotlin` and `:app:testDebugUnitTest` passed 118 selected cases. The Android selection included the shared identity suite, chat compatibility, queue files, manager, memory, navigation, Settings, agent, Jarvis, Teams phase and environment tests. Desktop Gradle `:desktopApp:test` passed 91 selected cases with no skipped tests. The desktop build exercised the same Kotlin source, including owner separation, session journal, history, navigation, queue, Codex and profile storage.
+
+T01 covers a disabled catalog, unknown or no-login account, same-label profiles, identical native session names, clone and rename, stale revision, different environment, removal and re-enable, read-only missing owner, a duplicate writer, stale closed handle, nested child conflicts, native and ACP queue entries, persisted attachments, draft and checkpoint links, interrupted backend, refusal of a future schema and recovery into a separate copy. The new queue test keeps an ACP message on its original key when presented with a rekey or replacement profile. Actual device UI, service-driven profile discovery, external agents and live credential stores remain untested.
+
+**Rollback** · Keep the private sidecar and closed backup, disable ACP discovery and return to native selection. Restore only into a separate private directory. Existing app profile and desktop journal formats are unchanged.

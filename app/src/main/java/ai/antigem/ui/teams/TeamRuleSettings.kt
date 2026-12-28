@@ -41,7 +41,7 @@ internal class TeamRuleDraft(val agent: String, val original: String?, val saved
 
 private fun ruleTitle(key: String): String {
     val name = key.substringBefore(':')
-    val agent = AgentKind.entries.find { it.name == name }?.let { MemberHealth.agentName(it) } ?: name
+    val agent = AgentKind.builtIns.find { it.name == name }?.let { MemberHealth.agentName(it) } ?: name
     return if (':' in key) L.settings.shell.agentPage(agent, key.substringAfter(':')) else agent
 }
 
@@ -61,7 +61,7 @@ private fun summary(card: FreshCard): String {
 internal fun FreshChatsPage(vm: ChatViewModel, nav: SettingsNavigation) {
     val company by TeamCore.company.collectAsState()
     val enabled by vm.enabledAgents.collectAsState()
-    val agents = AgentKind.entries.filter { it != AgentKind.LOCAL && it in enabled }
+    val agents = AgentKind.builtIns.filter { it != AgentKind.LOCAL && it in enabled }
     val keys = agents.map { it.name } + company.fresh.keys.filter { ':' in it }.sorted()
     SettingsForm {
         part("overview", "overview", "teams.settings.freshChats") {
@@ -112,7 +112,7 @@ internal fun ModelRule(vm: ChatViewModel, visit: SettingsVisit, nav: SettingsNav
     val draft = nav.teamRules[visit.editor]
     // Search, Jarvis and restored routes must never silently edit an arbitrary model.
     if (draft == null) {
-        val keys = AgentKind.entries.filter { it != AgentKind.LOCAL && it in enabled }.map { it.name } +
+        val keys = AgentKind.builtIns.filter { it != AgentKind.LOCAL && it in enabled }.map { it.name } +
             company.fresh.keys.filter { ':' in it }.sorted()
         val label = L.settings.assistants.selectRule
         val search = LocalSettingsSearchNav.current
@@ -182,7 +182,7 @@ internal fun ModelRule(vm: ChatViewModel, visit: SettingsVisit, nav: SettingsNav
             it == "teams.settings.modelId" || it == "settings.assistants.pickModel"
         }
         if (draft.modelRule) {
-            val agent = AgentKind.entries.firstOrNull { it.name == draft.agent }
+            val agent = AgentKind.builtIns.firstOrNull { it.name == draft.agent }
             val models = agent?.let { MemberHealth.modelsOf(vm, it) }.orEmpty()
             searchDependency(models.isEmpty(), "teams.settings.modelId", L.teams.settings.modelId) { it == "settings.assistants.pickModel" }
             SettingsCardRow {

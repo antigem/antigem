@@ -28,7 +28,7 @@ internal fun SettingsDirectory(
     fun link(id: SettingsSection, icon: ImageVector, title: String = id.title) = SettingsRowItem(
         icon, accents[id.accentIndex], title, id = id.name
     ) { open(SettingsRoute.of(id)) }
-    fun agentLinks() = AgentKind.entries.mapNotNull { kind ->
+    fun agentLinks() = AgentKind.builtIns.mapNotNull { kind ->
         val id = kind.settingsSection
         if (!access.allows(id)) return@mapNotNull null
         SettingsRowItem({ AgentLogo(kind, it) }, id.title, id = id.name) { open(SettingsRoute.of(id)) }

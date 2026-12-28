@@ -124,3 +124,19 @@ Use the [v1 trust model](https://agentclientprotocol.com/protocol/v1/security) a
 | ACP19–23 | [33 Teams](../multiplatform_guide/33.md), [34 Jarvis](../multiplatform_guide/34.md), [35 Private Space](../multiplatform_guide/35.md), [37 lifecycle](../multiplatform_guide/37.md), [phone evidence](../multiplatform_guide/ANDROID.md) and [release](../multiplatform_guide/RELEASE.md). |
 
 Coordinate overlapping changes with the existing phase owners. Implement once and reference the same evidence wherever it applies. A missing platform feature can be exercised with a fixture, but the corresponding live claim stays pending.
+
+## ACP01 implementation audit
+
+The six legacy enum names and ordinals are unchanged. ACP is appended. The native onboarding, preferences, environment inheritance, memory, plugin setup, updates, native settings search entries, Jarvis configuration and team membership selectors enumerate only built-ins. The generic ACP discriminator is valid for an attributed record, but cannot choose a program or inherit a native account. Raw ACP launch links and notification replies remain unavailable pending a verified binding and the service implementation. Normal chat routes never receive a raw external session ID.
+
+The shared [identity index](../../app/src/main/java/ai/antigem/data/agent/acp/AcpIdentityStore.kt) uses a separate private directory. Absence is the pre-ACP state. First use creates a new index only on mutation. There is no legacy rewrite. Open it on the storage dispatcher when the user opts in and share the writer. Persist immutable target facts, a profile revision and the local ID. Child associations are scoped by root. The native peer's handle is opaque. A profile rename preserves queued work. Disable, re-enable or changing the target fences prior work. A clone is disabled and has a new identity. [Discovery](../../app/src/main/java/ai/antigem/data/agent/acp/AcpIdentity.kt) receives host facts and never starts a connection. Dispatch must repeat those checks on live host authority.
+
+| Existing surface | Integration rule |
+| --- | --- |
+| Android queue and desktop journal | Use the binding's assigned application chat ID and pinned profile revision. No native-ID rekey, Codex steering, release on sidebar idle or cross-account fallback. Keep real ACP queue files separate when enabling persisted sending so a downgraded native reader never sees an unknown enum in its index. |
+| Navigation, history, pins, badges and search | Key by the application ID. Unknown ACP bindings stay unavailable. A saved record can be shown read-only with a missing-profile reason. A real profile is required for action. |
+| Checkpoints, drafts and media | Preserve existing message and attachment IDs when the session gains its peer handle. Scope checkpoint lookup to the original owner before using a stored reference. |
+| Accounts, backups and downgrade | A confirmed no-login agent has a separate desktop account type. Never copy a live writer or credential into another profile. Back up closed indices separately. Unsupported schemas fail before mutation. Restore a compatible snapshot into a different directory. |
+| Android and desktop builds | The desktop build enumerates only shared Kotlin files. The Android build exercises the existing guide and string generators. No ACP screen, generated Settings entry or account prompt is activated in this phase. |
+
+An opt-in profile discovery or binding API by itself cannot establish a running session. The first user-facing path and its instructions belong with the actual connected backend.

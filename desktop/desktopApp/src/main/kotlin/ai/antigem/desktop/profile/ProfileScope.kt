@@ -1,6 +1,7 @@
 package ai.antigem.desktop.profile
 
 import ai.antigem.domain.model.AgentKind
+import ai.antigem.data.agent.acp.AcpBinding
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -40,6 +41,7 @@ internal sealed interface Account {
     }
     data object SignedOut : Account
     data object AccountlessLocal : Account
+    data object AcpNoLogin : Account
 }
 
 internal sealed interface Workspace {
@@ -55,7 +57,10 @@ internal data class SessionOwner(
     val kind: AgentKind,
     val agent: AgentId,
 ) {
-    init { require(account != Account.AccountlessLocal || kind == AgentKind.LOCAL) }
+    init {
+        require(account != Account.AccountlessLocal || kind == AgentKind.LOCAL)
+        require(account != Account.AcpNoLogin || kind == AgentKind.ACP)
+    }
 
     // Fixed field order, disjoint tags and NUL-free components. No host paths or raw IDs in filenames.
     val key: String = digest(
@@ -67,6 +72,7 @@ internal data class SessionOwner(
         when (account) {
             Account.SignedOut -> "signed-out"
             Account.AccountlessLocal -> "local"
+            Account.AcpNoLogin -> "acp-no-login"
             is Account.Provider -> "provider:" + account.provider + "\u0000" + account.id.value
         },
         kind.name, agent.value,
@@ -78,6 +84,18 @@ internal data class SessionOwner(
         checkOpaque(id)
         return digest(if (provisional) "draft" else "thread", key, id)
     }
+}
+
+/** The display name, route address and peer's session ID cannot select a storage owner. */
+internal fun ProfileOwner.acpOwner(binding: AcpBinding): SessionOwner {
+    val target = binding.target
+    require(target.host.installation == installation.value && target.host.environment == environment.value &&
+        target.host.connection == profile.value)
+    return SessionOwner(
+        this, Workspace.Project(WorkspaceId(binding.workspace)),
+        target.account.id?.let { Account.Provider("acp", AccountId(it)) } ?: Account.AcpNoLogin,
+        AgentKind.ACP, AgentId(binding.queueKey.server)
+    )
 }
 
 private fun digest(vararg fields: String): String =

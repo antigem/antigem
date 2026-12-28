@@ -39,11 +39,11 @@ Start here · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PRO
 
 After ACP00 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp01)
 
-- [ ] **ACP01.1** Audit AgentKind, Conversation, SessionOwner, pickers, defaults, queue keys, search, deep links, history, backups, generated resources and all exhaustive branches. Define a generic ACP family with immutable profile IDs and independent revision IDs. Review the [specific migration risks](ARCHITECTURE.md#migration) before changing the queue or notifying a viewer.
-- [ ] **ACP01.2** Bind the host installation, runtime, profile, account scope, authorized project and session separately from display names. Introduce a versioned store, reversible migration, missing-profile placeholder and single-writer fencing.
-- [ ] **ACP01.3** Wire opt-in discovery of app capabilities into shared Kotlin. Leave Android startup, existing native routes and offline Local unchanged. Verify old desktop and Android owners can coexist.
-- [ ] **ACP01.T** T01 · Read legacy fixtures before and after upgrade. Rename, duplicate, disable and remove two identically named profiles with colliding peer session IDs. Restore drafts, checkpoints and queue ownership after restart and downgrade using a backup.
-- [ ] **ACP01.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP01.1** Audit AgentKind, Conversation, SessionOwner, pickers, defaults, queue keys, search, deep links, history, backups, generated resources and all exhaustive branches. Define a generic ACP family with immutable profile IDs and independent revision IDs. Review the [specific migration risks](ARCHITECTURE.md#migration) before changing the queue or notifying a viewer.
+- [x] **ACP01.2** Bind the host installation, runtime, profile, account scope, authorized project and session separately from display names. Introduce a versioned store, reversible migration, missing-profile placeholder and single-writer fencing.
+- [x] **ACP01.3** Wire opt-in discovery of app capabilities into shared Kotlin. Leave Android startup, existing native routes and offline Local unchanged. Verify old desktop and Android owners can coexist.
+- [x] **ACP01.T** T01 · Read legacy fixtures before and after upgrade. Rename, duplicate, disable and remove two identically named profiles with colliding peer session IDs. Restore drafts, checkpoints and queue ownership after restart and downgrade using a backup.
+- [x] **ACP01.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable new admissions. Preserve unknown conversations read-only and restore the old store from a separate compatible copy.
 

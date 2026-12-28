@@ -101,7 +101,7 @@ internal data class Placement(
     fun sanitized(
         enabledModes: Set<AppViewMode>,
         enabledSettingsSections: Set<String>,
-        enabledAgents: Set<AgentKind> = AgentKind.entries.toSet(),
+        enabledAgents: Set<AgentKind> = AgentKind.builtIns.toSet(),
     ): SanitizedPlacement {
         var reset = false
         val restored = NavigationStack.restoreEntries(

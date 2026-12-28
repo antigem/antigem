@@ -51,7 +51,7 @@ internal object RouteCodec {
     fun parseAgentKind(raw: String?): AgentKind? {
         val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (text.all(Char::isDigit)) return null
-        return AgentKind.entries.find { it.name.equals(text, ignoreCase = true) }
+        return AgentKind.builtIns.find { it.name.equals(text, ignoreCase = true) }
     }
 
     fun validateDesktopViewMode(raw: String?, enabledModes: Set<AppViewMode>): AppViewMode? {
@@ -403,7 +403,7 @@ internal class NavigationStack(
             records: List<SavedVisitRecord>,
             enabledModes: Set<AppViewMode>,
             enabledSettingsSections: Set<String>,
-            enabledAgents: Set<AgentKind> = AgentKind.entries.toSet(),
+            enabledAgents: Set<AgentKind> = AgentKind.builtIns.toSet(),
         ): RestoreResult {
             var dropped = false
             val restored = mutableListOf<NavigationEntry>()

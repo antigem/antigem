@@ -41,8 +41,8 @@ private data class SessionIndex(
     val settings: QueueSettings,
 )
 
-/** The legacy server slot holds the complete durable owner digest, never a URL or port. */
-internal fun SessionOwner.queueKey(chat: String) = QueueKey(kind, chat, key)
+/** ACP binds its app-generated chat ID to a pinned profile revision. Native keys stay unchanged. */
+internal fun SessionOwner.queueKey(chat: String) = QueueKey(kind, chat, if (kind == ai.antigem.domain.model.AgentKind.ACP) agent.value else key)
 
 /** A linked owner uses the verified installation fingerprint. Never derive it from a route. */
 internal fun SessionOwner.subscribe(

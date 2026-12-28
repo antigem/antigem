@@ -109,6 +109,7 @@ object AgentSkillsClient {
         AgentKind.AGY -> "agy"
         AgentKind.OPENCODE -> "opencode"
         // (has no skills; never asked)
+        AgentKind.ACP -> error("An ACP profile and workspace are required")
         AgentKind.LOCAL -> "local"
         AgentKind.DSH -> "dsh"
     }

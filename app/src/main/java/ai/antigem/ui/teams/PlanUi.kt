@@ -90,7 +90,7 @@ private fun templates(): List<Triple<String, String, TeamPlan>> {
 @Composable
 fun TeamPlanPage(vm: ChatViewModel, imported: TeamPlan?, onBack: () -> Unit, onCreated: (memberId: String?) -> Unit) {
     val enabled by vm.enabledAgents.collectAsState()
-    val agents = AgentKind.entries.filter { it != AgentKind.LOCAL && it in enabled }
+    val agents = AgentKind.builtIns.filter { it != AgentKind.LOCAL && it in enabled }
     val fallback = vm.newChatAgent.value.takeIf { it in agents } ?: agents.firstOrNull() ?: AgentKind.CLAUDE
     val choices = remember { if (imported == null) templates() else emptyList() }
     var which by remember { mutableStateOf(0) }
@@ -99,7 +99,7 @@ fun TeamPlanPage(vm: ChatViewModel, imported: TeamPlan?, onBack: () -> Unit, onC
         val taken = ArrayList<String>()
         mutableStateListOf<RowState>().apply {
             plan.members.forEach { pm ->
-                val suggested = AgentKind.entries.firstOrNull { it.name == pm.agent }
+                val suggested = AgentKind.builtIns.firstOrNull { it.name == pm.agent }
                 val agent = suggested?.takeIf { it in agents } ?: fallback
                 val name = TeamShare.freeName(pm.name, taken).also { taken += it }
                 add(RowState(pm, true, name, agent, if (agent == suggested) pm.model else "", if (agent == suggested) pm.effort else "",

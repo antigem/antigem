@@ -33,6 +33,8 @@ class NavigationCoreTest {
     private val desktopSettings = setOf("MAIN", "APPEARANCE", "CONNECTIONS", "CODEX")
 
     @Test fun routeCodecRejectsOrdinalsAndUnknownNamesAndPreservesStableNames() {
+        assertNull(RouteCodec.parseAgentKind("acp"))
+        for (agent in AgentKind.builtIns) assertEquals(agent, RouteCodec.parseAgentKind(agent.name))
         for (mode in AppViewMode.entries) {
             assertEquals(mode, RouteCodec.parseViewMode(RouteCodec.serializeViewMode(mode)))
             assertNull("Numeric ordinal ${mode.ordinal} must never parse as a route",

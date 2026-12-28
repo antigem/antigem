@@ -54,6 +54,7 @@ kotlin {
             "AgentChatBackend.kt", "RunningCommand.kt", "ChatSessionStore.kt", "PromptText.kt",
             "HiddenChats.kt", "PinnedChatsStore.kt", "TeamModels.kt",
             "queue/QueueFiles.kt", "queue/MessageQueueManager.kt", "queue/QueueLimits.kt",
+            "acp/AcpIdentity.kt", "acp/AcpIdentityStore.kt", "acp/AcpUnavailable.kt",
             "opencode/JsonHelpers.kt", "claude/BridgeUnreachable.kt",
             "codex/CodexBridgeClient.kt", "codex/CodexChatBackend.kt", "codex/CodexProviders.kt",
             "codex/CodexSettings.kt", "codex/CodexMcpSettings.kt", "codex/CodexTranscript.kt", "codex/CodexSubagents.kt",
@@ -85,6 +86,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/domain/model")
         kotlin.srcDir("../../app/src/test/java/ai/antigem/domain/chat")
         kotlin.srcDir("../../app/src/test/java/ai/antigem/data/agent/queue")
+        kotlin.srcDir("../../app/src/test/java/ai/antigem/data/agent/acp")
         kotlin.srcDir("../../app/src/test/java/ai/antigem/data/devicelink")
         kotlin.srcDir("../../app/src/test/java/ai/antigem/theme")
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/components")
@@ -93,7 +95,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/navigation")
         kotlin.include(
             "LinkWireTest.kt", "PairingTest.kt", "NearbyTest.kt", "PeerChannelsTest.kt", "LinkedServicesTest.kt", "HostPermissionsTest.kt",
-            "MessageQueueManagerTest.kt", "QueueFilesTest.kt",
+            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpIdentityTest.kt",
             "ai/**", "HubProtoJsonTest.kt", "WireProtocolTest.kt",
             "ChatModelCompatibilityTest.kt", "NumberedLinesTest.kt", "TrajectoryIdleTest.kt",
             "TrajectoryToolExposureTest.kt", "TrajectoryToolImagesTest.kt", "TrajectoryStepTypesTest.kt",

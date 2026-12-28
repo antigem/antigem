@@ -79,7 +79,7 @@ object MemorySync {
     }
 
     suspend fun sync(c: Conversation) {
-        if (c.agent == AgentKind.LOCAL || c.id.isBlank() || JarvisPreferences.isJarvisChat(c.id)) return
+        if (c.agent == AgentKind.ACP || c.agent == AgentKind.LOCAL || c.id.isBlank() || JarvisPreferences.isJarvisChat(c.id)) return
         if (!AgentMemory.isOnFor(c.agent)) return
         // Await the actual final screen, even on a slow connection. A chat
         // switch cancels the open observer and releases background completions.

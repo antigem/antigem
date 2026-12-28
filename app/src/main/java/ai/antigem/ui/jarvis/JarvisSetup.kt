@@ -59,7 +59,7 @@ private fun resumeCount(): Int {
 internal fun SetupNextStep(voice: Boolean, checks: Map<AgentKind, Boolean>) {
     val vm = JarvisController.vm
     val id by P.agent.state.collectAsState()
-    val agent = AgentKind.entries.firstOrNull { it.name == id && it != AgentKind.LOCAL }
+    val agent = AgentKind.builtIns.firstOrNull { it.name == id && it != AgentKind.LOCAL }
     val enabled by vm.enabledAgents.collectAsState()
     val next = when {
         agent == null -> L.jarvis.settings.pickTheAgentJarvisTalksTo
@@ -79,7 +79,7 @@ internal fun SetupNextStep(voice: Boolean, checks: Map<AgentKind, Boolean>) {
 @Composable
 internal fun JarvisSetup(checks: MutableMap<AgentKind, Boolean>, open: (SettingsSection) -> Unit) {
     val id by P.agent.state.collectAsState()
-    val agent = AgentKind.entries.firstOrNull { it.name == id && it != AgentKind.LOCAL }
+    val agent = AgentKind.builtIns.firstOrNull { it.name == id && it != AgentKind.LOCAL }
     val enabled by JarvisController.vm.enabledAgents.collectAsState()
     val voice by P.voiceAssistant.state.collectAsState()
     searchDependency(agent == null || agent !in enabled, "settings.assistants.setupAgent", L.settings.assistants.setupAgent) { true }
@@ -221,7 +221,7 @@ private fun ToolConnection(
                 error = server?.error ?: if (server != null && server.status == null)
                     inventory.statusFailure?.message ?: L.codex.mcp.statusUnavailable else null
             }.onFailure { error = it.message ?: L.settings.dialog.pageUnavailable }
-            AgentKind.LOCAL -> Unit
+            AgentKind.ACP, AgentKind.LOCAL -> Unit
         }
         busy = false
     }
@@ -302,7 +302,7 @@ private fun ToolConnection(
                                 busy = false
                             }
                         }
-                        AgentKind.LOCAL -> Unit
+                        AgentKind.ACP, AgentKind.LOCAL -> Unit
                     }
                 }
             }

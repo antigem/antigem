@@ -74,14 +74,14 @@ fun AgentPicker(
     selected: AgentKind,
     onSelect: (AgentKind) -> Unit,
     modifier: Modifier = Modifier,
-    agents: Collection<AgentKind> = AgentKind.entries,
+    agents: Collection<AgentKind> = AgentKind.builtIns,
     statusColors: Map<AgentKind, Color> = emptyMap(),
     statusLabels: Map<AgentKind, String> = emptyMap(),
     onNewJarvisChat: (() -> Unit)? = null,
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null
 ) {
-    val visibleAgents = AgentKind.entries.filter { it in agents }
+    val visibleAgents = AgentKind.builtIns.filter { it in agents }
     if (ModernUi.compact) {
         CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier)
         return

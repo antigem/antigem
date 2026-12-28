@@ -38,6 +38,7 @@ fun AgentKind.label(): String = when (this) {
     AgentKind.CLAUDE -> L.common.claudeCode
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.CODEX -> L.common.codex
+    AgentKind.ACP -> "ACP"
     AgentKind.LOCAL -> L.common.onDevice
     AgentKind.DSH -> L.common.deepseekHarness
 }
@@ -47,6 +48,7 @@ fun AgentKind.accent(): Color = when (this) {
     AgentKind.CLAUDE -> ClaudeAccent
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.CODEX -> CodexAccent
+    AgentKind.ACP -> Color(0xFF0D9488)
     AgentKind.LOCAL -> LocalAccent
     AgentKind.DSH -> DshAccent
 }

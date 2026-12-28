@@ -601,6 +601,7 @@ object JarvisController {
         AgentKind.AGY -> "Antigravity"
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> "Codex"
+        AgentKind.ACP -> "ACP"
         AgentKind.LOCAL -> "On-device"
         AgentKind.DSH -> "DeepSeek Harness"
         null -> L.jarvis.controller.theAgent
@@ -1623,6 +1624,7 @@ object JarvisController {
                 AgentKind.CODEX -> sendCodex(prompt)
                 AgentKind.DSH -> sendDsh(prompt)
                 // (not offered as Jarvis' agent)
+                AgentKind.ACP -> error("An ACP profile and workspace are required")
                 AgentKind.LOCAL -> sendAgy(prompt)
             }
         } catch (e: Exception) {
@@ -1816,6 +1818,7 @@ object JarvisController {
     fun agentOfChat(id: String): AgentKind =
         JarvisTasks.find(id)?.takeIf { it.id == id }?.agent
             ?: vm.allConversations.value.find { it.id == id }?.agent
+            ?: AgentKind.ACP.takeIf { ai.antigem.data.agent.acp.AcpBinding.isAppId(id) }
             ?: if (JarvisPreferences.isJarvisChat(id) && JarvisPreferences.currentChatId.value == id) (JarvisPreferences.agentKind ?: AgentKind.AGY) else AgentKind.AGY
 
     /** Sends [text] to an existing chat by id; the chat becomes a watched task. Does not change the chat on screen. */
@@ -1826,6 +1829,7 @@ object JarvisController {
         if (vm.allConversations.value.find { it.id == id }?.isRunning == true) {
             return "That chat is busy working, so nothing was sent. Do not interrupt it: handle the request yourself, or ask the user."
         }
+        if (agentOfChat(id) == AgentKind.ACP) return "ACP session unavailable."
         return JarvisTasks.adoptAndReply(id, agentOfChat(id), text, owner)
     }
 
@@ -1852,6 +1856,7 @@ object JarvisController {
             "AGY has no separate effort: each thinking level is its own model. Pick that model with model / jarvis_set_model (see jarvis_list_models)."))
         AgentKind.OPENCODE -> Result.failure(IllegalArgumentException(
             "OpenCode chats have no effort setting in the app. Pick the model with model / jarvis_set_model."))
+        AgentKind.ACP -> Result.failure(IllegalArgumentException("ACP options belong to a session"))
         AgentKind.LOCAL -> Result.failure(IllegalArgumentException("On-device chats have no effort setting."))
         AgentKind.DSH -> {
             val b = vm.dshBackend
@@ -1909,6 +1914,7 @@ object JarvisController {
                 if (chosen.isNotEmpty() && chosen !in levels) return "This chat's model supports these efforts: ${levels.joinToString()} (or default)."
                 b.selectEffort(chosen)
             }
+            AgentKind.ACP -> return "ACP options belong to a session"
             AgentKind.AGY, AgentKind.OPENCODE, AgentKind.LOCAL -> return effortLevelsFor(kind, null).exceptionOrNull()?.message
         }
         return null
@@ -1942,6 +1948,7 @@ object JarvisController {
                 JarvisTasks.codexBackendOf(id) != null -> JarvisTasks.codexBackendOf(id)!!.selectModel(modelId)
                 else -> vm.codexBackend.switchModelOf(id, modelId).getOrThrow()
             }
+            AgentKind.ACP -> return
             AgentKind.LOCAL -> if (vm.currentConversation.value?.id == id) vm.localBackend.selectModel(modelId) else Unit
             AgentKind.DSH -> when {
                 id == JarvisPreferences.currentChatId.value && JarvisPreferences.currentChatAgent.value == AgentKind.DSH.name -> jarvisDsh.selectModel(modelId)
@@ -1971,6 +1978,7 @@ object JarvisController {
             AgentKind.AGY -> hub.cancelCascadeInvocation(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
             AgentKind.OPENCODE -> vm.openCodeBackend.interrupt(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
             AgentKind.CODEX -> vm.codexBackend.interrupt(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
+            AgentKind.ACP -> "ACP session unavailable."
             AgentKind.LOCAL -> { if (vm.currentConversation.value?.id == id) vm.localBackend.stopStreaming(); "Stopped." }
             AgentKind.DSH -> vm.dshBackend.interrupt(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
         }
@@ -1990,6 +1998,7 @@ object JarvisController {
                 AgentKind.CLAUDE -> vm.claudeBackend.loadMessages(id)
                 AgentKind.OPENCODE -> vm.openCodeBackend.loadMessages(id)
                 AgentKind.CODEX -> vm.codexBackend.loadMessages(id)
+                AgentKind.ACP -> emptyList()
                 AgentKind.LOCAL -> vm.localBackend.loadMessages(id)
                 AgentKind.DSH -> vm.dshBackend.loadMessages(id)
                 AgentKind.AGY -> {
@@ -2021,6 +2030,7 @@ object JarvisController {
     private fun knownAgentOf(id: String): AgentKind? =
         JarvisTasks.find(id)?.takeIf { it.id == id }?.agent
             ?: vm.allConversations.value.find { it.id == id }?.agent
+            ?: AgentKind.ACP.takeIf { ai.antigem.data.agent.acp.AcpBinding.isAppId(id) }
             ?: JarvisManagers.get(id)?.agent
             ?: if (JarvisPreferences.isJarvisChat(id) && JarvisPreferences.currentChatId.value == id) JarvisPreferences.agentKind else null
 

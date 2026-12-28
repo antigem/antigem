@@ -353,6 +353,8 @@ class MessageQueueManager(
     }
 
     fun rekey(agent: AgentKind, old: String, new: String) {
+        // The application owns the ACP queue key even when the peer replaces its handle.
+        if (agent == AgentKind.ACP) return
         val key = queues.keys.singleOrNull { it.chat == old && it.agent == agent } ?: return
         val moved = key.copy(chat = new)
         val q = queues.remove(key) ?: return

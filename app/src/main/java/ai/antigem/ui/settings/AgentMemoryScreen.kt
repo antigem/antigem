@@ -93,7 +93,7 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
             Spacer(Modifier.height(10.dp))
             Surface(shape = RoundedCornerShape(16.dp), color = ai.antigem.ui.settings.components.settingsCardColor(), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                    AgentKind.entries.forEach { agent ->
+                    AgentKind.builtIns.forEach { agent ->
                         SettingsCheckbox(agent.label(), agent in agents, { AgentMemory.setAgent(agent, it) },
                             horizontalPadding = 0.dp)
                     }
@@ -549,7 +549,7 @@ private fun MemoryOption(title: String, subtitle: String, selected: Boolean, onS
 
 /** "Claude Code" for "claude", "Antigravity" for "agy", …; the raw name for anything else. */
 private fun agentLabel(agent: String): String =
-    AgentKind.entries.firstOrNull { it.name.equals(agent, ignoreCase = true) }?.label() ?: agent
+    AgentKind.builtIns.firstOrNull { it.name.equals(agent, ignoreCase = true) }?.label() ?: agent
 
 private fun savedBy(agent: String): String? = when {
     agent.isBlank() -> null

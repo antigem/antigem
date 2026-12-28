@@ -31,7 +31,7 @@ object AgentMemory {
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
-    private val _agents = MutableStateFlow(AgentKind.entries.toSet())
+    private val _agents = MutableStateFlow(AgentKind.builtIns.toSet())
     /** The agents memory is on for (while [enabled]). */
     val agents: StateFlow<Set<AgentKind>> = _agents.asStateFlow()
 
@@ -55,7 +55,7 @@ object AgentMemory {
         val p = context.applicationContext.getSharedPreferences("agent_memory", Context.MODE_PRIVATE)
         _enabled.value = p.getBoolean("enabled", true)
         p.getStringSet("agents", null)?.let { names ->
-            _agents.value = names.mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }.toSet()
+            _agents.value = names.mapNotNull { n -> AgentKind.builtIns.firstOrNull { it.name == n } }.toSet()
         }
         _listLimit.value = p.getInt("list_limit", DEFAULT_LIST_LIMIT).coerceIn(0, MAX_LIST_LIMIT)
         // off unless the user turns it on; someone who turned memory on before it was on by default had history with it

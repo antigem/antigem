@@ -198,6 +198,7 @@ object JarvisTasks {
         val prompt = (if (hiddenNote.isNotBlank()) PromptExpansion.hidden(hiddenNote) else "") + PromptExpansion.expand(text)
         var agyTurn: AgyTaskTurn? = null
         val id = when (agent) {
+            AgentKind.ACP -> error("An ACP profile and workspace are required")
             AgentKind.LOCAL -> error("Jarvis can't run tasks in the on-device chat.")
             AgentKind.DSH -> {
                 val b = newDshBackend()
@@ -347,6 +348,7 @@ object JarvisTasks {
         var agyTurn: AgyTaskTurn? = null
         val outgoing = ai.antigem.data.context.GlobalContext.taskFollowUp(PromptExpansion.expand(text))
         when (t.agent) {
+            AgentKind.ACP -> return "ACP profile unavailable."
             AgentKind.LOCAL -> return "Jarvis can't run tasks in the on-device chat."
             AgentKind.DSH -> {
                 if (vm.currentConversation.value?.id == t.id) {
@@ -415,6 +417,7 @@ object JarvisTasks {
 
     private suspend fun stopError(t: Task): String? {
         when (t.agent) {
+            AgentKind.ACP -> return "ACP profile unavailable."
             AgentKind.LOCAL -> {}
             AgentKind.DSH -> (dshBackends[t.id] ?: vm.dshBackend).interrupt(t.id).onFailure { return "Could not stop: ${it.message}" }
             AgentKind.CLAUDE -> {
@@ -457,6 +460,7 @@ object JarvisTasks {
     /** The task's last reply text, whole (its thinking and tool markers out, an error as one closing line). */
     private suspend fun fullReply(t: Task): String {
         val msgs = when (t.agent) {
+            AgentKind.ACP -> emptyList()
             AgentKind.LOCAL -> emptyList()
             AgentKind.DSH -> dshBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
             AgentKind.CLAUDE -> claudeBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
@@ -562,6 +566,7 @@ object JarvisTasks {
     }
 
     private fun isRunningNow(t: Task): Boolean = when (t.agent) {
+        AgentKind.ACP -> false
         AgentKind.LOCAL -> false
         AgentKind.DSH -> dshBackends[t.id]?.isCurrentChatActivelyRunning?.value == true ||
             (vm.currentConversation.value?.id == t.id && vm.dshBackend.isCurrentChatActivelyRunning.value) ||
@@ -662,6 +667,7 @@ object JarvisTasks {
         var agyTurn = t.agyTurn
         val sig: String
         when (t.agent) {
+            AgentKind.ACP -> return
             AgentKind.LOCAL -> { running = false; sig = "" }
             AgentKind.DSH -> {
                 val b = ensureDshBackend(t.id)

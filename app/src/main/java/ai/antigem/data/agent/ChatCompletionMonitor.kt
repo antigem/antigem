@@ -73,6 +73,8 @@ object ChatCompletionMonitor {
             .collect { (convs, hubOnline) ->
                 val seen = HashSet<String>()
                 for (c in convs) {
+                    // Only an ACP receipt can end its foreground work.
+                    if (c.agent == AgentKind.ACP) continue
                     seen += c.id
                     // the same signal the sidebar's running dot uses
                     val busy = (c.isRunning && (hubOnline || c.agent != AgentKind.AGY)) || (c.agent == AgentKind.AGY && hubOnline && c.notFullyIdle)

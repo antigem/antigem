@@ -57,6 +57,21 @@ class MessageQueueManagerTest {
     }
     private fun TestScope.tick(ms: Long = 1000) { advanceTimeBy(ms); runCurrent() }
 
+    @Test fun acpNativeHandleCannotMovePendingInputOrUseCodexSteering() = runTest {
+        val key = QueueKey(AgentKind.ACP, "acp-app-chat", "acp/profile/4")
+        target = QueueTarget(key, busy = true, available = true, turn = turn, canSteer = true)
+        val queue = manager()
+        queue.add("keep on this account")
+        assertNull(queue.view.value!!.steerTurn)
+        queue.rekey(AgentKind.ACP, key.chat, "peer-1")
+        assertTrue(queue.hasQueue(key))
+        target = target.copy(key = key.copy(server = "acp/profile/5"), busy = false)
+        queue.refresh()
+        tick(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(queue.hasQueue(key))
+    }
+
     @Test fun codexArrowSteersOnlyTheSelectedRow() = runTest {
         target = QueueTarget(codex, busy = true, available = true, canSendNow = true, turn = turn, canSteer = true)
         val m = manager()

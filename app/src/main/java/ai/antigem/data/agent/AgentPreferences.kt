@@ -26,9 +26,9 @@ class AgentPreferences(context: Context) {
 
     /** Saves the agent selection (ignored when empty). */
     fun setEnabled(agents: Set<AgentKind>) {
-        if (agents.isEmpty()) return
+        if (agents.isEmpty() || AgentKind.ACP in agents) return
         prefs.edit().apply {
-            AgentKind.entries.forEach { putBoolean(key(it), it in agents) }
+            AgentKind.builtIns.forEach { putBoolean(key(it), it in agents) }
             putBoolean(KEY_CHOSEN, true)
         }.apply()
         _enabled.value = agents
@@ -45,7 +45,7 @@ class AgentPreferences(context: Context) {
         private fun default(agent: AgentKind) = agent == AgentKind.AGY
 
         private fun read(prefs: android.content.SharedPreferences): Set<AgentKind> =
-            AgentKind.entries.filter { prefs.getBoolean(key(it), default(it)) }.toSet().ifEmpty { setOf(AgentKind.AGY) }
+            AgentKind.builtIns.filter { prefs.getBoolean(key(it), default(it)) }.toSet().ifEmpty { setOf(AgentKind.AGY) }
 
         /** The first-launch agent choice was made, read synchronously (the server does not start before it). */
         fun hasChosenSync(context: Context): Boolean =

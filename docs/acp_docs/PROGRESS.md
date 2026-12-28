@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · ACP00 accepted for the tested scope.** 1/24 phases accepted, 3/72 numbered work items, 1/24 scenario groups and 1/24 exit reviews completed. [Evidence](EVIDENCE.md#acp00)
+**28 December 2026 · ACP01 accepted for the tested scope.** 2/24 phases accepted, 6/72 numbered work items, 2/24 scenario groups and 2/24 exit reviews completed. [Evidence](EVIDENCE.md#acp01)
 
-**Next step** — [ACP01.1](ROADMAP.md#acp01) · Bind profiles and existing conversation, queue, notification and history identities.
+**Next step** — [ACP02.1](ROADMAP.md#acp02) · Implement bounded, bidirectional ACP sessions over private stdio.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -13,7 +13,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | Phase | Scope | State | Work | Scenario | Exit |
 | --- | --- | --- | --- | --- | --- |
 | <a id="acp00"></a>[ACP00](ROADMAP.md#acp00) | Freeze the compatibility contract | Accepted | 3/3 | [T00 passed](EVIDENCE.md#acp00) | Reviewed |
-| <a id="acp01"></a>[ACP01](ROADMAP.md#acp01) | Preserve identities and existing chats | Planned | 0/3 | T01 pending | Pending |
+| <a id="acp01"></a>[ACP01](ROADMAP.md#acp01) | Preserve identities and existing chats | Accepted | 3/3 | [T01 passed](EVIDENCE.md#acp01) | Reviewed |
 | <a id="acp02"></a>[ACP02](ROADMAP.md#acp02) | Build the duplex connection | Planned | 0/3 | T02 pending | Pending |
 | <a id="acp03"></a>[ACP03](ROADMAP.md#acp03) | Own subprocesses on the execution host | Planned | 0/3 | T03 pending | Pending |
 | <a id="acp04"></a>[ACP04](ROADMAP.md#acp04) | First complete v1 chat | Planned | 0/3 | T04 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP01
+
+Added the ACP family, pinned ownership index, account and workspace gates and shared discovery. Native defaults and on-device isolation stay intact. [Results and recovery](EVIDENCE.md#acp01).
 
 ### 28 December 2026 · ACP00
 

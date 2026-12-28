@@ -104,6 +104,7 @@ object HomeLinks {
     fun parse(uri: Uri?): Target? {
         if (uri == null || uri.scheme != SCHEME) return null
         val seg = uri.pathSegments
+        if (uri.authority in setOf("chat", "reply", "new") && seg.firstOrNull().equals("ACP", true)) return null
         fun agent(s: String?): AgentKind? = AgentKind.entries.firstOrNull { it.name.equals(s, true) }
         return runCatching {
             when (uri.authority) {
