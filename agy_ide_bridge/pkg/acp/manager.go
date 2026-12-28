@@ -1,0 +1,421 @@
+package acp
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json/jsontext"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Authority is issued inside the host. It is never deserialized from an
+// agent, a prompt or a viewer request. Revocation also cancels live runs.
+type Authority struct {
+	Actor, Profile, Account, Workspace string
+	Revision                           uint64
+	Context                            context.Context
+	Launch, Write, Decide              bool
+}
+
+func (a Authority) permits(p Launch) bool {
+	return a.Context != nil && a.Context.Err() == nil && a.Actor != "" && a.Profile == p.Profile && a.Account == p.Account && a.Workspace == p.Workspace && a.Revision == p.Revision
+}
+
+type ManagerOptions struct {
+	State, Version         string
+	Full                   bool
+	Limits                 Limits
+	Maximum                int
+	Heartbeat, Idle, Grace time.Duration
+	Now                    func() time.Time
+}
+
+func LocalOptions(dir, version string) ManagerOptions {
+	return ManagerOptions{State: dir, Version: version, Full: true, Limits: DefaultLimits(), Maximum: 4, Heartbeat: 90 * time.Second, Idle: 30 * time.Minute, Grace: time.Second, Now: time.Now}
+}
+
+type proposal struct {
+	actor, chat string
+	grant       Authority
+	plan        plan
+}
+
+type Manager struct {
+	mu        sync.Mutex
+	cfg       ManagerOptions
+	journal   *Journal
+	proposals map[string]proposal
+	jobs      map[string]*run
+	closed    bool
+	all       sync.WaitGroup
+}
+
+type run struct {
+	owner, chat, claim, secret string
+	grant                      Authority
+	root                       os.FileInfo
+	cancel                     context.CancelFunc
+	ctx                        context.Context
+	process                    *process
+	views                      map[string]time.Time
+	last                       time.Time
+	completed                  chan struct{}
+	result                     error
+}
+
+// Binding is a capability for exactly one running session generation.
+type Binding struct {
+	Chat       string `json:"chat"`
+	Generation string `json:"generation"`
+	Secret     string `json:"secret"`
+}
+type Viewer struct {
+	Binding
+	Lease string `json:"lease"`
+}
+
+func NewManager(config ManagerOptions) (*Manager, error) {
+	if !config.Full || config.Version == "" || !config.Limits.valid() || config.Maximum < 1 || config.Maximum > 32 || config.Heartbeat <= 0 || config.Idle <= 0 || config.Grace <= 0 || config.Now == nil {
+		return nil, ErrDenied
+	}
+	journal, err := openJournal(config.State)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{cfg: config, journal: journal, proposals: map[string]proposal{}, jobs: map[string]*run{}}, nil
+}
+
+func within(base, path string) bool {
+	rel, e := filepath.Rel(base, path)
+	return e == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func (m *Manager) Review(a Authority, chat string, s Launch) (Review, error) {
+	if !a.Launch || !a.permits(s) || chat == "" || len(chat) > 256 || within(s.Workspace, m.cfg.State) || within(m.cfg.State, s.Workspace) {
+		return Review{}, ErrDenied
+	}
+	p, e := prepare(s)
+	if e != nil {
+		return Review{}, e
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || !a.permits(s) {
+		return Review{}, ErrDenied
+	}
+	now := m.cfg.Now()
+	for id, review := range m.proposals {
+		if review.plan.review.Expires <= now.UnixMilli() {
+			delete(m.proposals, id)
+		}
+	}
+	if len(m.proposals) >= 32 {
+		return Review{}, ErrCapacity
+	}
+	p.review.ID = rand.Text()
+	p.review.Expires = now.Add(time.Minute).UnixMilli()
+	m.proposals[p.review.ID] = proposal{a.Actor, chat, a, p}
+	review := p.review
+	review.EnvNames = slices.Clone(review.EnvNames)
+	review.Args = slices.Clone(review.Args)
+	return review, nil
+}
+
+func (m *Manager) admit(a Authority, review string, trust bool) (*run, plan, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var empty plan
+	pending, ok := m.proposals[review]
+	if !ok || m.closed || !trust || !a.Launch || !a.permits(pending.plan.spec) ||
+		pending.actor != a.Actor || pending.grant.Context.Err() != nil ||
+		pending.grant.Context.Done() != a.Context.Done() ||
+		pending.grant.Write != a.Write || pending.grant.Decide != a.Decide {
+		return nil, empty, ErrDenied
+	}
+	delete(m.proposals, review)
+	s := pending.plan.spec
+	now := m.cfg.Now()
+	if pending.plan.review.Expires <= now.UnixMilli() {
+		return nil, empty, ErrStale
+	}
+	if m.jobs[pending.chat] != nil {
+		return nil, empty, ErrConflict
+	}
+	if len(m.jobs) >= m.cfg.Maximum {
+		return nil, empty, ErrCapacity
+	}
+	claim := uuid.NewString()
+	if e := m.journal.claim(hashKey(pending.chat), claim); e != nil {
+		return nil, empty, e
+	}
+	ctx, cancel := context.WithCancel(a.Context)
+	r := &run{
+		owner: hashKey(a.Actor, pending.chat, s.Profile, s.Account, s.Workspace), chat: pending.chat, claim: claim,
+		secret: rand.Text(), ctx: ctx, cancel: cancel, grant: a, root: pending.plan.root, views: map[string]time.Time{},
+		last: now, completed: make(chan struct{}),
+	}
+	m.jobs[r.chat] = r
+	m.all.Add(1)
+	return r, pending.plan, nil
+}
+
+func (m *Manager) Start(ctx context.Context, a Authority, review string, trust bool) (Binding, Peer, error) {
+	if ctx.Err() != nil {
+		return Binding{}, Peer{}, ctx.Err()
+	}
+	r, p, err := m.admit(a, review, trust)
+	if err != nil {
+		return Binding{}, Peer{}, err
+	}
+	abort := context.AfterFunc(ctx, r.cancel)
+	defer abort()
+	proc, err := startProcess(r.ctx, p, m.cfg.Limits)
+	if err != nil {
+		m.retire(r, nil)
+		return Binding{}, Peer{}, err
+	}
+	m.mu.Lock()
+	r.process = proc
+	m.mu.Unlock()
+	go m.watch(r)
+	peer, err := proc.conn.Initialize(r.ctx, p.spec.Preference, p.spec.Features, m.cfg.Version)
+	if err != nil || ctx.Err() != nil || r.ctx.Err() != nil {
+		r.cancel()
+		if err == nil {
+			err = ErrStale
+		}
+		return Binding{}, Peer{}, err
+	}
+	return Binding{r.chat, proc.conn.Generation(), r.secret}, peer, nil
+}
+
+func (m *Manager) retire(r *run, err error) {
+	r.cancel()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err == nil {
+		err = m.journal.release(hashKey(r.chat), r.claim)
+	}
+	r.result = err
+	delete(m.jobs, r.chat)
+	close(r.completed)
+	m.all.Done()
+}
+
+func (m *Manager) watch(r *run) {
+	interval := min(m.cfg.Heartbeat, m.cfg.Idle, time.Minute)
+	timer := time.NewTicker(interval)
+	defer timer.Stop()
+	for {
+		select {
+		case <-r.ctx.Done():
+		case <-r.process.conn.Done():
+		case <-r.process.exited:
+			// Drain trailing notifications before closing our private endpoints.
+			select {
+			case <-r.process.conn.Done():
+			case <-time.After(m.cfg.Grace):
+			}
+		case <-timer.C:
+			m.mu.Lock()
+			now := m.cfg.Now()
+			for k, expiry := range r.views {
+				if !expiry.After(now) {
+					delete(r.views, k)
+				}
+			}
+			expire := len(r.views) == 0 && !now.Before(r.last.Add(m.cfg.Idle))
+			m.mu.Unlock()
+			if !expire {
+				continue
+			}
+			snap := r.process.conn.Snapshot()
+			if snap.Dialect == 2 || snap.Metrics.Pending > 0 || snap.Metrics.Callbacks > 0 {
+				continue
+			}
+		}
+		r.cancel()
+		m.retire(r, r.process.shutdown(m.cfg.Grace))
+		return
+	}
+}
+
+// All accessors require this process generation and the original actor.
+// A user-supplied profile name or a valid external session ID is insufficient.
+func (m *Manager) access(b Binding, actor string) (*run, error) {
+	r := m.jobs[b.Chat]
+	if m.closed || r == nil || r.ctx.Err() != nil || r.grant.Actor != actor || r.process == nil || r.secret != b.Secret || r.process.conn.Generation() != b.Generation {
+		return nil, ErrStale
+	}
+	return r, nil
+}
+func (m *Manager) Attach(b Binding, actor string) (Viewer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, e := m.access(b, actor)
+	if e != nil {
+		return Viewer{}, e
+	}
+	for k, until := range r.views {
+		if !until.After(m.cfg.Now()) {
+			delete(r.views, k)
+		}
+	}
+	if len(r.views) >= 8 {
+		return Viewer{}, ErrCapacity
+	}
+	key := rand.Text()
+	r.last = m.cfg.Now()
+	r.views[key] = r.last.Add(m.cfg.Heartbeat)
+	return Viewer{b, key}, nil
+}
+func (m *Manager) viewer(v Viewer, actor string) (*run, error) {
+	r, e := m.access(v.Binding, actor)
+	if e != nil {
+		return nil, e
+	}
+	now := m.cfg.Now()
+	if !r.views[v.Lease].After(now) {
+		delete(r.views, v.Lease)
+		return nil, ErrStale
+	}
+	r.last = now
+	r.views[v.Lease] = now.Add(m.cfg.Heartbeat)
+	return r, nil
+}
+func (m *Manager) Heartbeat(v Viewer, actor string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, err := m.viewer(v, actor)
+	return err
+}
+func (m *Manager) Detach(v Viewer, actor string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, err := m.viewer(v, actor)
+	if err != nil {
+		return err
+	}
+	delete(r.views, v.Lease)
+	return nil
+}
+func (m *Manager) Snapshot(v Viewer, actor string) (Snapshot, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, e := m.viewer(v, actor)
+	if e != nil {
+		return Snapshot{}, e
+	}
+	return r.process.conn.Snapshot(), nil
+}
+func (m *Manager) Events(ctx context.Context, v Viewer, actor string, after Cursor) ([]Event, error) {
+	m.mu.Lock()
+	r, e := m.viewer(v, actor)
+	m.mu.Unlock()
+	if e != nil {
+		return nil, e
+	}
+	rows, e := r.process.conn.Next(ctx, after, 32)
+	if e != nil {
+		return nil, e
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, e = m.viewer(v, actor); e != nil {
+		return nil, e
+	}
+	return rows, nil
+}
+
+func (m *Manager) Stop(ctx context.Context, b Binding, actor string) error {
+	m.mu.Lock()
+	r, e := m.access(b, actor)
+	if e == nil {
+		r.cancel()
+	}
+	m.mu.Unlock()
+	if e != nil {
+		return e
+	}
+	select {
+	case <-ctx.Done():
+		return ErrUnsettled
+	case <-r.completed:
+		return r.result
+	}
+}
+
+func (m *Manager) Close() error {
+	m.mu.Lock()
+	m.closed = true
+	clear(m.proposals)
+	for _, r := range m.jobs {
+		r.cancel()
+	}
+	m.mu.Unlock()
+	m.all.Wait()
+	return m.journal.db.Close()
+}
+
+// dispatch is private: only typed, reviewed operations call this method.
+// The durable nonce is independent of the peer's RPC ID.
+func (m *Manager) dispatch(ctx context.Context, v Viewer, actor, nonce, method string, params jsontext.Value) (jsontext.Value, error) {
+	if nonce == "" || len(nonce) > 256 {
+		return nil, ErrDenied
+	}
+	m.mu.Lock()
+	r, err := m.viewer(v, actor)
+	if err == nil {
+		if !r.grant.Write || !r.workspaceCurrent() {
+			err = ErrDenied
+		} else {
+			err = m.journal.reserve(r.owner, nonce, hashKey(method, string(params)))
+			if err == nil {
+				m.all.Add(1)
+			}
+		}
+	}
+	m.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	defer m.all.Done()
+	result, err := r.process.conn.Do(ctx, Command{ContractVersion, v.Generation, method, params})
+	var unknown *Unconfirmed
+	if errors.As(err, &unknown) {
+		return nil, err
+	}
+	state := "response"
+	if err != nil {
+		state = "failed"
+	}
+	if method == "session/cancel" && err == nil {
+		state = "requested"
+	}
+	if m.journal.settle(r.owner, nonce, state) != nil {
+		return nil, ErrUnsettled
+	}
+	return result, err
+}
+
+func (r *run) workspaceCurrent() bool {
+	info, err := inspect(r.grant.Workspace, true)
+	return err == nil && os.SameFile(info, r.root) && r.ctx.Err() == nil
+}
+
+func (m *Manager) receipt(v Viewer, actor, nonce string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, e := m.viewer(v, actor)
+	if e != nil {
+		return "", e
+	}
+	return m.journal.receipt(r.owner, nonce)
+}

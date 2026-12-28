@@ -1,0 +1,187 @@
+package acp
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Local is mounted behind the bridge's existing authenticated local channel.
+// No executable names, argv, environment, RPC methods or actor IDs are taken
+// from this API. Open a private host index lazily, never while listing agents.
+type Local struct {
+	mu        sync.Mutex
+	cfg       ManagerOptions
+	directory string
+	manager   *Manager
+	closed    bool
+}
+
+const localActor = "local-operator"
+
+func NewLocal(home, version string, full bool) *Local {
+	root := filepath.Join(home, ".antigem_bridge")
+	cfg := LocalOptions(filepath.Join(root, "acp"), version)
+	cfg.Full = full
+	return &Local{cfg: cfg, directory: filepath.Join(root, "acp-example")}
+}
+
+func (s *Local) open() (*Manager, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !s.cfg.Full {
+		return nil, ErrDenied
+	}
+	if s.manager == nil {
+		if os.MkdirAll(s.directory, 0700) != nil {
+			return nil, ErrStorage
+		}
+		m, e := NewManager(s.cfg)
+		if e != nil {
+			return nil, e
+		}
+		s.manager = m
+	}
+	return s.manager, nil
+}
+func (s *Local) Close() error {
+	s.mu.Lock()
+	s.closed = true
+	m := s.manager
+	s.mu.Unlock()
+	if m != nil {
+		return m.Close()
+	}
+	return nil
+}
+
+type localRequest struct {
+	Contract int    `json:"contract"`
+	Chat     string `json:"chat,omitempty"`
+	Review   string `json:"review,omitempty"`
+	Trust    bool   `json:"trust,omitempty"`
+	Viewer   Viewer `json:"viewer,omitempty"`
+	After    Cursor `json:"after,omitempty"`
+}
+
+func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	fail := func(status int, code string) {
+		w.WriteHeader(status)
+		w.Write(encode(map[string]string{"error": code}))
+	}
+	address, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(address).IsLoopback() || len(r.Header.Values("Origin")) > 0 ||
+		len(r.Header.Values("Forwarded")) > 0 || len(r.Header.Values("X-Forwarded-For")) > 0 ||
+		r.URL.RawQuery != "" || r.Method != http.MethodPost || !s.cfg.Full {
+		fail(403, "denied")
+		return
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
+	var input localRequest
+	if err != nil || !validJSON(b) || json.Unmarshal(b, &input, json.RejectUnknownMembers(true)) != nil || input.Contract != ContractVersion {
+		fail(400, "invalid_request")
+		return
+	}
+	op, found := strings.CutPrefix(r.URL.Path, "/api/acp/")
+	if !found {
+		fail(404, "unsupported")
+		return
+	}
+	result, err := s.operate(r.Context(), op, input)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrGap):
+			fail(409, "snapshot_required")
+		case errors.Is(err, ErrStale):
+			fail(409, "stale")
+		case errors.Is(err, ErrConflict):
+			fail(409, "conflict")
+		case errors.Is(err, ErrCapacity):
+			fail(429, "limit")
+		case errors.Is(err, ErrUnsettled):
+			fail(409, "review_required")
+		case errors.Is(err, ErrStorage):
+			fail(503, "storage")
+		case errors.Is(err, ErrLaunch):
+			fail(503, "launch")
+		case errors.Is(err, ErrVersion):
+			fail(400, "version")
+		case errors.Is(err, ErrDenied):
+			fail(403, "denied")
+		default:
+			fail(503, "unavailable")
+		}
+		return
+	}
+	out := encode(result)
+	if out == nil {
+		fail(503, "invalid_result")
+		return
+	}
+	w.Write(out)
+}
+
+func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, error) {
+	if op == "inspect" {
+		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
+	}
+	switch op {
+	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events":
+	default:
+		return nil, ErrDenied
+	}
+	m, e := s.open()
+	if e != nil {
+		return nil, e
+	}
+	a := Authority{Actor: localActor, Profile: "fixture", Account: "no-login", Revision: 1, Workspace: s.directory,
+		Context: context.Background(), Launch: true, Write: true, Decide: true}
+	switch op {
+	case "review":
+		program, e := os.Executable()
+		if e != nil {
+			return nil, ErrLaunch
+		}
+		program, e = filepath.EvalSymlinks(program)
+		if e != nil {
+			return nil, ErrLaunch
+		}
+		return m.Review(a, q.Chat, Launch{Program: program, Args: []string{"--acp-fixture"}, Profile: a.Profile, Account: a.Account, Workspace: a.Workspace, Revision: 1, Preference: Stable})
+	case "start":
+		b, p, e := m.Start(ctx, a, q.Review, q.Trust)
+		if e != nil {
+			return nil, e
+		}
+		v, e := m.Attach(b, a.Actor)
+		return map[string]any{"viewer": v, "version": p.Version}, e
+	case "attach":
+		return m.Attach(q.Viewer.Binding, a.Actor)
+	case "detach":
+		return struct{}{}, m.Detach(q.Viewer, a.Actor)
+	case "heartbeat":
+		return struct{}{}, m.Heartbeat(q.Viewer, a.Actor)
+	case "stop":
+		return struct{}{}, m.Stop(ctx, q.Viewer.Binding, a.Actor)
+	case "snapshot":
+		return m.Snapshot(q.Viewer, a.Actor)
+	case "events":
+		c, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		page, e := m.Events(c, q.Viewer, a.Actor, q.After)
+		if errors.Is(e, context.DeadlineExceeded) {
+			return []Event{}, nil
+		}
+		return page, e
+	}
+	return nil, ErrDenied
+}

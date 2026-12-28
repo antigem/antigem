@@ -1,0 +1,88 @@
+"""Exercise a locally built bridge with a fresh test home and no vendor agents."""
+import contextlib
+import http.client
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+
+class Host:
+    def __init__(self, port, home):
+        self.port = port
+        self.token = Path(home, ".antigem_bridge", "csrf_token.txt")
+
+    def post(self, action, authenticated=True, expect=200, **fields):
+        headers = {"Content-Type": "application/json"}
+        if authenticated:
+            headers["x-ag" + self.token.read_text().strip() + "_9qx"] = "1"
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)) as conn:
+            conn.request("POST", "/api/acp/" + action, json.dumps({"contract": 1, **fields}), headers)
+            res = conn.getresponse()
+            if res.status != expect or res.getheader("Access-Control-Allow-Origin") is not None:
+                raise RuntimeError(f"{action}: unexpected HTTP status or CORS ({res.status})")
+            return json.loads(res.read())
+
+
+@contextlib.contextmanager
+def isolated(binary):
+    with tempfile.TemporaryDirectory() as home:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        host = Host(port, home)
+        argv = [str(Path(binary).resolve(strict=True)), "--bind", "127.0.0.1", "--port", str(port),
+                "--no-hub", "--no-opencode", "--no-claude", "--no-codex", "--no-dsh", "--no-agy-patch"]
+        proc = subprocess.Popen(argv, cwd=home, env={"HOME": home, "PATH": os.defpath},
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(150):
+                if proc.poll() is not None:
+                    raise RuntimeError("bridge exited before ready")
+                try:
+                    host.post("inspect", authenticated=False, expect=401)
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(0.04)
+            else:
+                raise RuntimeError("bridge never ready")
+            yield host
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                raise
+
+
+def check(host):
+    if "fixture" not in host.post("inspect")["profiles"]:
+        raise RuntimeError("offline example missing")
+    chat = "acp-" + str(uuid.uuid4())
+    stamp = host.post("review", chat=chat)["id"]
+    host.post("start", review=stamp, trust=False, expect=403)
+    bound = host.post("start", review=stamp, trust=True)
+    viewer = bound["viewer"]
+    if bound["version"] != 1 or viewer["chat"] != chat:
+        raise RuntimeError("wrong binding")
+    host.post("heartbeat", viewer=viewer)
+    host.post("detach", viewer=viewer)
+    host.post("snapshot", viewer=viewer, expect=409)
+    current = host.post("attach", viewer=viewer)
+    if viewer["generation"] != current["generation"] or viewer["lease"] == current["lease"]:
+        raise RuntimeError("unexpected lease")
+    host.post("stop", viewer=current)
+    host.post("snapshot", viewer=current, expect=409)
+
+
+if __name__ == "__main__":
+    with isolated(sys.argv[1]) as local:
+        check(local)
+    print("Private ACP host lifecycle passed.")

@@ -67,3 +67,15 @@ Linux x86_64, Go 1.27.5, source based on `f735667b`. [Connection](../../agy_ide_
 T02, W01 and negotiation checks used independent full-duplex pipes. Covered split multibyte and coalesced frames, CRLF, EOF, invalid UTF-8, nesting, duplicate keys, JSON batches, bad IDs, pre-init traffic, unsupported versions, v1 callback suppression after downgrade, unknown extensions, late completions, reused callback IDs, 20 concurrent decisions, timeout, expiry, blocked and short writes, history loss and stderr privacy. The initial oversized unterminated line test stalled because the reader waited to fill a second buffer. The corrected reader stops at the first excess byte. Fresh `go test -timeout=40s -race -count=20 ./pkg/acp/...` and `go vet ./pkg/acp/...` passed. `FuzzFrames` passed 65,158 executions in a 15-second fuzz campaign. The full bridge run passed 355 tests and subtests with the two existing live Codex tests excluded. Cross-compiled the package for Android arm64 and amd64, macOS and Windows amd64 and arm64, Linux arm and arm64. No production registration in the main package.
 
 **Recovery** · Close the affected connection only. A previously dispatched request gets an unconfirmed result on transport loss. Reattach with the exact generation and cursor or request a new snapshot on a gap. Pending replies are invalidated on close. Never interpret a connection receipt as a completed turn.
+
+<a id="acp03"></a>
+
+## ACP03 · 28 December 2026
+
+Base `6f668717`. [Host boundary](ARCHITECTURE.md) uses the existing private bridge credential, named operations and a fixed, offline example. T03 passed simultaneous and competing host claims, binary replacement, expired or revoked grants, same-name workspace replacement, stale leases, viewer disconnect and reconnect, EOF, a stuck child and a descendant ignoring TERM. In the interrupt case an unconfirmed receipt survived reopen without the synthetic prompt. Separate uncredentialed, remote, browser and custom-command requests were denied.
+
+Go 1.27.5 passed `go vet ./pkg/acp/... .`, three ACP race runs, a complete bridge run with 365 passing cases and subtests (two opt-in live Codex cases excluded) and [the real loopback smoke check](../../scripts/acp/smoke.py). Linux amd64 stripped executable 23,490,720 bytes. Cross-compiled Linux arm64, Android arm64 and x86_64, macOS and Windows amd64 and arm64. Android ELF LOAD alignments were 64 and 16 KiB respectively. Runtime and descendant tests were Linux-only.
+
+The initial full run hit the preexisting checkpoint deletion race. The manual test now sets a 90-day automatic retention under the settings mutex before aging its 40-day record. This preserves the manual 30-day deletion assertion. A first unsynchronized fixture change raced with warmup and was corrected. The corrected test passed 30 race-detector repetitions. Production retention is unchanged.
+
+**Recovery** · Disable local access, stop only verified owned processes and preserve unsettled receipts. No external agent account or installation was used. Strict isolation of opaque programs and live Windows process trees remains unverified.

@@ -235,6 +235,11 @@ func TestLargeFilesAndTracking(t *testing.T) {
 
 func TestDeleteOldKeepsNewAndLookup(t *testing.T) {
 	m, proj := setup(t)
+	// This test exercises manual deletion at 30 days. The first turn also
+	// schedules automatic cleanup, which must leave the 40-day fixture alone.
+	m.setMu.Lock()
+	m.settings.RetentionDays = 90
+	m.setMu.Unlock()
 	old := turn(t, m, proj, "c", "k-old")
 	write(t, filepath.Join(proj, "a.txt"), "a-mid\n")
 	mid := turn(t, m, proj, "c", "k-mid")

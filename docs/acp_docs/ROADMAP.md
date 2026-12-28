@@ -67,11 +67,11 @@ After ACP00–01 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Recor
 
 After ACP02 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp03)
 
-- [ ] **ACP03.1** Create the proposed pkg/acp manager inside agy_ide_bridge. Integrate host mode, executable review, runtime probes, canonical directories, environment construction, stdio, process tree cleanup and cancellation. Start with a fixed fixture executable.
-- [ ] **ACP03.2** Add bounded admission, attachment leases, heartbeat and owner shutdown behavior. Keep viewer detach distinct from stopping a process. Journal accepted commands and unsettled effects around dispatch.
-- [ ] **ACP03.3** Expose a private local service with authenticated caller grants. Refuse privileged work in Link-only mode. Treat full external process trust as a separate user choice.
-- [ ] **ACP03.T** T03 · Race two launches, swap a reviewed executable, revoke a workspace, close a viewer, force EOF, ignore graceful shutdown, leave a descendant and interrupt a send. Confirm no leaked processes in supported containment modes and no second owner.
-- [ ] **ACP03.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP03.1** Create the proposed pkg/acp manager inside agy_ide_bridge. Integrate host mode, executable review, runtime probes, canonical directories, environment construction, stdio, process tree cleanup and cancellation. Start with a fixed fixture executable.
+- [x] **ACP03.2** Add bounded admission, attachment leases, heartbeat and owner shutdown behavior. Keep viewer detach distinct from stopping a process. Journal accepted commands and unsettled effects around dispatch.
+- [x] **ACP03.3** Expose a private local service with authenticated caller grants. Refuse privileged work in Link-only mode. Treat full external process trust as a separate user choice.
+- [x] **ACP03.T** T03 · Race two launches, swap a reviewed executable, revoke a workspace, close a viewer, force EOF, ignore graceful shutdown, leave a descendant and interrupt a send. Confirm no leaked processes in supported containment modes and no second owner.
+- [x] **ACP03.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Close admission, terminate only confirmed owned processes and retain uncertain effects for inspection.
 

@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · ACP02 accepted for the tested scope.** 3/24 phases accepted, 9/72 numbered work items, 3/24 scenario groups and 3/24 exit reviews completed. [Evidence](EVIDENCE.md#acp02)
+**28 December 2026 · ACP03 accepted for the tested scope.** 4/24 phases accepted, 12/72 numbered work items, 4/24 scenario groups and 4/24 exit reviews completed. [Evidence](EVIDENCE.md#acp03)
 
-**Next step** — [ACP03.1](ROADMAP.md#acp03) · Own approved subprocesses, lifetimes and receipts in the existing bridge.
+**Next step** — [ACP04.1](ROADMAP.md#acp04) · Connect the shared Kotlin backend and a real v1 example chat.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -15,7 +15,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp00"></a>[ACP00](ROADMAP.md#acp00) | Freeze the compatibility contract | Accepted | 3/3 | [T00 passed](EVIDENCE.md#acp00) | Reviewed |
 | <a id="acp01"></a>[ACP01](ROADMAP.md#acp01) | Preserve identities and existing chats | Accepted | 3/3 | [T01 passed](EVIDENCE.md#acp01) | Reviewed |
 | <a id="acp02"></a>[ACP02](ROADMAP.md#acp02) | Build the duplex connection | Accepted | 3/3 | [T02 passed](EVIDENCE.md#acp02) | Reviewed |
-| <a id="acp03"></a>[ACP03](ROADMAP.md#acp03) | Own subprocesses on the execution host | Planned | 0/3 | T03 pending | Pending |
+| <a id="acp03"></a>[ACP03](ROADMAP.md#acp03) | Own subprocesses on the execution host | Accepted | 3/3 | [T03 passed](EVIDENCE.md#acp03) | Reviewed |
 | <a id="acp04"></a>[ACP04](ROADMAP.md#acp04) | First complete v1 chat | Planned | 0/3 | T04 pending | Pending |
 | <a id="acp05"></a>[ACP05](ROADMAP.md#acp05) | Run v2 Preview beside v1 | Planned | 0/3 | T05 pending | Pending |
 | <a id="acp06"></a>[ACP06](ROADMAP.md#acp06) | Browse the whole catalog | Planned | 0/3 | T06 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP03
+
+Added the local Go process owner, reviewed launch and trust decision, bounded admission, scoped viewer leases, durable receipts and authenticated fixture-only service. Native and linked agent routes remain separate. [Results and recovery](EVIDENCE.md#acp03).
 
 ### 28 December 2026 · ACP02
 

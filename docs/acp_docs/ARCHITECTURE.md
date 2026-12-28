@@ -140,3 +140,21 @@ The shared [identity index](../../app/src/main/java/ai/antigem/data/agent/acp/Ac
 | Android and desktop builds | The desktop build enumerates only shared Kotlin files. The Android build exercises the existing guide and string generators. No ACP screen, generated Settings entry or account prompt is activated in this phase. |
 
 An opt-in profile discovery or binding API by itself cannot establish a running session. The first user-facing path and its instructions belong with the actual connected backend.
+
+## ACP03 host service
+
+The bridge owns an on-demand [local service](../../agy_ide_bridge/pkg/acp/service.go). The configured bind address and socket peer must both be loopback. The existing framed-header middleware authenticates the application. Browser-origin requests, proxy forwarding headers, query parameters, unrecognized input fields, public binds, Link-only and headless roles cannot use this service. It bypasses generic request and response logging and adds no second listener. Authentication trusts the local bridge principal. The same OS user and any software with the bridge credential are part of the trust boundary.
+
+Use POST under `/api/acp/` with a JSON object carrying `contract: 1`. Inspection is inert. The only local profile is the packaged example, with no external package resolution or inherited environment.
+
+| Operation | Input and result |
+| --- | --- |
+| inspect | Returns versions and the built-in profile. No process or database is opened. |
+| review | Give a stable application chat ID. The host determines executable and workspace. Show the returned launch details and expiry. |
+| start | Pass the single-use review ID and a trusted affirmative choice. Returns the selected dialect and a private viewer handle. |
+| heartbeat, detach | Use the exact viewer handle. Detach drops that lease only. |
+| attach | Authenticate with the original run binding. Returns a fresh viewer lease. |
+| snapshot, events | Use the viewer, plus the generation and last applied sequence in after for events. Reconcile a gap from the snapshot. History does not restore a grant. |
+| stop | End the owned process. Wait for the result and inspect any unconfirmed effect. |
+
+Never store a viewer handle in the transcript, a URL, a model tool response or support records. The private journal retains hashed scope, intent and settlement independently of an agent response. A process crash can leave a durable hold. Do not delete a hold or retry under a fresh ID without reconciling the original process and effects. The example intentionally has no project file service. A real executable can act under its OS identity, including while detached. Process groups are lifecycle controls, not isolation. On Windows the existing tree termination helper needs the original live parent. A daemon that escapes its group or a reused process ID requires separate host containment and evidence.

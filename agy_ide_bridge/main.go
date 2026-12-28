@@ -19,11 +19,13 @@ import (
 	"syscall"
 	"time"
 
+	"gemini-server/pkg/acp"
 	// DNS for Android (no /etc/resolv.conf there); a package so `go build main.go` includes it too
 	"gemini-server/pkg/androiddns"
 	// Let's Encrypt roots for Android 7.0 (its system store has none); see pkg/androidcerts
 	"gemini-server/pkg/androidcerts"
 	"gemini-server/pkg/attention"
+	"gemini-server/pkg/buildinfo"
 	"gemini-server/pkg/checkpoint"
 	"gemini-server/pkg/claude"
 	"gemini-server/pkg/cliutil"
@@ -195,6 +197,9 @@ func earlyMode(args []string) string {
 
 func main() {
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "--acp-fixture" {
+		os.Exit(acp.Fixture(os.Stdin, os.Stdout))
+	}
 	if len(args) > 0 && args[0] == "env-shell" {
 		if phoneenv.Shell(args[1:]) != nil {
 			fmt.Fprintln(os.Stderr, "Could not start shell with AntiGem environment variables")
@@ -862,10 +867,20 @@ func run(options devicelink.Options, args []string) int {
 		security.AuthMiddleware(secToken, mux).ServeHTTP(w, r)
 	})
 
+	// Keep ACP outside the generic request/response recorder and CORS path.
+	// Only a loopback full host may offer the local authenticated service.
+	acpService := acp.NewLocal(cfg.HomeDir, buildinfo.Version(), options.Mode == devicelink.Full && net.ParseIP(cfg.Bind).IsLoopback())
+	defer acpService.Close()
+	acpHandler := security.AuthMiddleware(secToken, acpService)
+
 	// Global Panic Recovery & Error Logging Middleware:
 	// 1. Prevents any API handler panic or crash from bringing down the Go server
 	// 2. Formats and prints truncated request payload, query params, and error details to stdout/log stream
 	recoveryHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/acp/") {
+			acpHandler.ServeHTTP(w, r)
+			return
+		}
 		// Bypass recorder for WebSocket upgrade requests so Gorilla websocket can hijack directly
 		if strings.ToLower(r.Header.Get("Upgrade")) == "websocket" || r.URL.Path == "/ws" {
 			defer func() {
@@ -1150,6 +1165,7 @@ func run(options devicelink.Options, args []string) int {
 		link.Drain()
 	}
 	fmt.Println("\n🛑 Shutting down antiGem server gracefully...")
+	acpService.Close()
 
 	// 1. Close all active WebSocket client connections immediately
 	h.StopAgyAccountWatcher()

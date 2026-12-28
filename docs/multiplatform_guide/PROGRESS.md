@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP03 · Separate ACP track
+
+Added a private ACP service on the existing full bridge. Link-only has no execution path. Linux live fixture and eight build targets checked separately. [Evidence](../acp_docs/EVIDENCE.md#acp03). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP01 · Separate ACP track
 
 Android compile, 118 selected Android unit tests and 91 desktop tests passed for ACP identity and native regressions. No new picker item is enabled. [Evidence](../acp_docs/EVIDENCE.md#acp01). Migration phase totals and next step are unchanged.
