@@ -34,7 +34,7 @@ func (p *profileService) clear() {
 }
 
 func (p *profileService) bind(secret *profileSecret) error {
-	if secret == nil || !aliasPattern.MatchString(secret.Profile) || secret.Profile == "fixture" ||
+	if p.closed || secret == nil || !aliasPattern.MatchString(secret.Profile) || secret.Profile == "fixture" ||
 		!aliasPattern.MatchString(secret.Account) || !aliasPattern.MatchString(secret.Alias) ||
 		len(secret.Value) > 16384 || strings.ContainsRune(secret.Value, 0) || secret.Remove != (secret.Value == "") {
 		return ErrDenied
@@ -89,7 +89,7 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		if e := p.bind(q.Secret); e != nil {
 			return nil, e
 		}
-		m.invalidateProfile(q.Secret.Profile)
+		m.revokeRelated(&run{grant: Authority{Profile: q.Secret.Profile, Account: q.Secret.Account}})
 		return struct{}{}, nil
 	}
 	if q.Input == nil || q.Secret != nil {
@@ -163,6 +163,8 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		Context: context.Background(), Workspace: spec.Workspace, Launch: true, Write: false, Decide: false,
 		Fingerprint: out.Fingerprint, Purpose: "initialize"}
 	if chat {
+		spec.Features.TerminalLogin = true
+		spec.Features.URLs = true
 		a.Purpose = "chat"
 		a.Write = true
 		a.Decide = true
@@ -189,6 +191,14 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		if chat {
 			viewer, e := m.Attach(b, a.Actor)
 			var session string
+			if e == nil {
+				var account AccountView
+				var pending bool
+				account, pending, e = m.initialAccount(run, viewer, a)
+				if e == nil && pending {
+					return map[string]any{"viewer": viewer, "version": peer.Version, "account": account}, nil
+				}
+			}
 			if e == nil {
 				session, e = m.createSession(ctx, viewer, a)
 			}

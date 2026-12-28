@@ -51,3 +51,7 @@ Run `:app:testDebugUnitTest --tests '*Acp*Test'` and `-p desktop :desktopApp:tes
 Run `python3 -B scripts/acp/catalog.py` for denominators or use `--rows` for an ID ledger of the exact embedded registry and separate directory. `--candidate FILE` compares a local candidate against the registry by ID, release, routes, missing digests and normalized metadata. It returns 1 if any changed. Treat candidate input as data. Verify terms, stable channel, review date and digest before replacing any seed or pin. Keep release and negotiated protocol independent.
 
 The shared `AcpCatalogTest` fixtures include one deliberately damaged source, 10,000 future records, network and credential canaries and isolated manual records. The Compose browser test uses an endpoint that fails if consulted. Only the separate example tests use the compiled bridge.
+
+## Account peer
+
+For the shared account tests also set `ANTIGEM_ACP_TEST_PEER` to an absolute temporary file and build it with `go test -c -o "$ANTIGEM_ACP_TEST_PEER" ./pkg/acp` from the bridge module. Keep it outside all working trees. This is the synthetic Go test executable. Its `--acp-auth-peer` branch serves both dialects. A second private PTY invocation exercises the temporary login prompt. The browser test only checks a synthetic URL in an injected callback. It never visits a site, opens a provider account or requests a credential. The app test process must also have `ANTIGEM_ACP_TEST_BRIDGE` as above.

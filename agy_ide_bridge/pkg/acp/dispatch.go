@@ -75,6 +75,24 @@ func (c *Conn) receive(raw []byte) error {
 			c.log.counts.Ignored++
 			return nil
 		}
+		if f.Method == "auth/status_update" {
+			return c.updateAccount(f.Params)
+		}
+		if f.Method == "elicitation/complete" {
+			var done struct {
+				ID string `json:"elicitationId"`
+			}
+			if json.Unmarshal(f.Params, &done) != nil || done.ID == "" {
+				return nil
+			}
+			if owner, ok := c.auth.urls[done.ID]; !ok || owner != "" {
+				c.log.counts.Ignored++
+				return nil
+			}
+			delete(c.auth.urls, done.ID)
+			c.emit(Event{Kind: "notification", Method: f.Method})
+			return nil
+		}
 		if f.Method == "session/update" {
 			var params struct {
 				Session string `json:"sessionId"`
@@ -118,9 +136,26 @@ func (c *Conn) receive(raw []byte) error {
 	if len(c.incoming) >= c.limits.InFlight || c.held+len(f.Params) > c.limits.History {
 		return c.reject(f.ID, -32603)
 	}
+	if c.auth.blocked {
+		return c.reject(f.ID, -32800)
+	}
 	ticket := uuid.NewString()
+	var browser *BrowserRequest
+	if f.Method == "elicitation/create" {
+		var kind struct {
+			Mode string `json:"mode"`
+		}
+		if json.Unmarshal(f.Params, &kind) == nil && kind.Mode == "url" {
+			var err error
+			browser, err = c.browserRequest(f.Params, ticket)
+			if err != nil {
+				return c.reject(f.ID, -32602)
+			}
+			f.Params = encode(map[string]string{"mode": "url", "host": browser.Host})
+		}
+	}
 	event := c.emit(Event{Kind: "request", Method: f.Method, Ticket: ticket, Params: f.Params})
-	cb := &callback{id: f.ID, event: event}
+	cb := &callback{id: f.ID, event: event, browser: browser}
 	c.incoming[key] = cb
 	c.held += len(f.Params)
 	cb.timer = time.AfterFunc(c.limits.Decision, func() {
@@ -159,15 +194,38 @@ func (c *Conn) complete(key string, f frame) error {
 			return ErrProtocol
 		}
 		err = &Fault{*e.Code, *e.Message, e.Data}
+		if *e.Code == -32000 {
+			if e := c.accountChange(AuthStatus{State: "unauthenticated"}, true); e != nil {
+				return e
+			}
+		}
 	} else if p.method == "initialize" {
 		peer, invalid := decodeHello(c.pref, f.Result)
 		if invalid != nil {
 			err = invalid
 		} else {
+			methods, e := authMethods(peer)
+			if e != nil {
+				return e
+			}
+			c.auth = authBook{methods: methods, status: AuthStatus{State: "unknown"}, epoch: 1}
 			c.peer = peer
 			if peer.Version == 1 && c.pref == PreferPreview {
 				c.features = ClientFeatures{}
 			}
+		}
+	}
+	if p.method == "auth/status" && err == nil {
+		if e := c.updateAccount(f.Result); e != nil {
+			return e
+		}
+	}
+	if p.method == "auth/login" || p.method == "authenticate" || p.method == "auth/logout" || p.method == "logout" {
+		if e := c.closeAuthRequests(key); e != nil {
+			return e
+		}
+		if err == nil && f.Result.Kind() != '{' {
+			return ErrProtocol
 		}
 	}
 	if p.work != nil && err == nil {
@@ -198,6 +256,9 @@ func (c *Conn) complete(key string, f frame) error {
 
 func (c *Conn) cancelCallback(key string) error {
 	cb := c.incoming[key]
+	if cb.browser != nil {
+		delete(c.auth.urls, cb.browser.id)
+	}
 	reply := rpcError(cb.id, -32800)
 	switch cb.event.Method {
 	case "session/request_permission":

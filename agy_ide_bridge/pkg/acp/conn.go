@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,9 +43,10 @@ type request struct {
 	done    chan result
 }
 type callback struct {
-	id    jsontext.Value
-	event Event
-	timer *time.Timer
+	browser *BrowserRequest
+	id      jsontext.Value
+	event   Event
+	timer   *time.Timer
 }
 type write struct {
 	key  string
@@ -52,25 +54,27 @@ type write struct {
 }
 
 type Conn struct {
-	activity     *activityBook
-	stoppingTurn bool
-	mu           sync.Mutex
-	pipes        Streams
-	limits       Limits
-	generation   string
-	pref         Preference
-	features     ClientFeatures
-	peer         Peer
-	init         bool
-	err          error
-	next         uint64
-	wait         map[string]*request
-	incoming     map[string]*callback
-	held, queued int
-	out          chan write
-	done         chan struct{}
-	workers      sync.WaitGroup
-	log          logbook
+	onAccountChange func()
+	auth            authBook
+	activity        *activityBook
+	stoppingTurn    bool
+	mu              sync.Mutex
+	pipes           Streams
+	limits          Limits
+	generation      string
+	pref            Preference
+	features        ClientFeatures
+	peer            Peer
+	init            bool
+	err             error
+	next            uint64
+	wait            map[string]*request
+	incoming        map[string]*callback
+	held, queued    int
+	out             chan write
+	done            chan struct{}
+	workers         sync.WaitGroup
+	log             logbook
 }
 
 func New(pipes Streams, limits Limits) (*Conn, error) {
@@ -331,6 +335,10 @@ type outbound struct {
 
 func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 	c.mu.Lock()
+	if c.auth.blocked && strings.HasPrefix(method, "session/") && method != "session/cancel" && method != "session/close" {
+		c.mu.Unlock()
+		return nil, ErrAccount
+	}
 	if c.activity != nil {
 		var target struct {
 			Session string `json:"sessionId"`
@@ -366,7 +374,11 @@ func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 
 func (o *outbound) await(ctx context.Context) (jsontext.Value, error) {
 	c, id, key, pending := o.conn, o.id, o.key, o.pending
-	ctx, cancel := context.WithTimeout(ctx, c.limits.Call)
+	timeout := c.limits.Call
+	if pending.method == "auth/login" || pending.method == "authenticate" {
+		timeout = 10 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	select {
 	case r := <-pending.done:
@@ -379,6 +391,7 @@ func (o *outbound) await(ctx context.Context) (jsontext.Value, error) {
 			return r.value, r.err
 		}
 		delete(c.wait, key)
+		_ = c.closeAuthRequests(key)
 		var sendErr error
 		if pending.started && c.peer.Version != 0 {
 			sendErr = c.enqueue(frame{Method: "$/cancel_request", Params: encode(map[string]string{"requestId": id})}, "")

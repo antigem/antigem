@@ -153,11 +153,11 @@ After ACP03, 06–07 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP03, 05, 07 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp09)
 
-- [ ] **ACP09.1** Implement versioned login, logout, status, account display and status notifications. Handle authentication-free agents and externally provisioned credentials without extracting CLI tokens.
-- [ ] **ACP09.2** Support separate interactive terminal login, user-approved external browser flows and safe cancellation. Provide an explicit alternative for headless or unsupported environments.
-- [ ] **ACP09.3** Scope vault handles and launch environment to the account and host. On identity change invalidate cached choices, work permissions and pending sends before reattachment.
-- [ ] **ACP09.T** T09 · Exercise no-auth, agent login, terminal override, nonzero exit, expired credentials, concurrent logout, status changes, locked vault and wrong-account resume. Verify no automatic re-prompt after an inserted message.
-- [ ] **ACP09.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP09.1** Implement versioned login, logout, status, account display and status notifications. Handle authentication-free agents and externally provisioned credentials without extracting CLI tokens.
+- [x] **ACP09.2** Support separate interactive terminal login, user-approved external browser flows and safe cancellation. Provide an explicit alternative for headless or unsupported environments.
+- [x] **ACP09.3** Scope vault handles and launch environment to the account and host. On identity change invalidate cached choices, work permissions and pending sends before reattachment.
+- [x] **ACP09.T** T09 · Exercise no-auth, agent login, terminal override, nonzero exit, expired credentials, concurrent logout, status changes, locked vault and wrong-account resume. Verify no automatic re-prompt after an inserted message.
+- [x] **ACP09.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Close the affected account binding and revoke only its pending capabilities. Preserve history and independent accounts.
 

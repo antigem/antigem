@@ -140,13 +140,16 @@ class AcpIdentityStore private constructor(
         return binding
     }
 
-    @Synchronized fun bind(draft: AcpBinding, peer: String, dialect: Int = draft.target.protocol): AcpBinding {
+    @Synchronized fun bind(
+        draft: AcpBinding, peer: String, dialect: Int = draft.target.protocol, account: AcpAccount = draft.target.account,
+    ): AcpBinding {
+        require(draft.target.account == account || (draft.target.account.accountless && account.id == "profile-" + draft.profile))
         val stored = current().chats[draft.chat]
-        val bound = draft.copy(peer = peer, target = draft.target.copy(protocol = dialect))
+        val bound = draft.copy(peer = peer, target = draft.target.copy(protocol = dialect, account = account))
         if (stored == bound) return bound
         require(stored == draft && draft.peer == null && draft.parent == null)
         val profile = book.profiles[draft.profile]
-        val updated = if (dialect != draft.target.protocol && profile?.revision == draft.revision && profile.target == draft.target) {
+        val updated = if (bound.target != draft.target && profile?.revision == draft.revision && profile.target == draft.target) {
             book.profiles + (profile.id to profile.copy(target = bound.target))
         } else book.profiles
         commit(book.copy(chats = book.chats + (draft.chat to bound), profiles = updated))

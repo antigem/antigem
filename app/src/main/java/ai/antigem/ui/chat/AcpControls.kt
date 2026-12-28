@@ -18,6 +18,13 @@ import androidx.compose.ui.unit.dp
  * picker constitutes permission to execute a program. */
 @Composable
 internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = true, select: (String) -> Unit) {
+    val login by backend.login.collectAsState()
+    val pending = login
+    if (pending != null) {
+        if (allowLaunch) AcpAccountDialog(backend,pending,select)
+        else LaunchedEffect(pending) { backend.dismissAccount(pending) }
+        return
+    }
     val browsing by backend.browsing.collectAsState()
     if (browsing) return AcpBrowser(backend, allowLaunch, select)
     val busy by backend.connecting.collectAsState()
@@ -75,6 +82,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
+    if (!example && current?.readOnly == false) TextButton(onClick = backend::manageAccount) { Text(L.acp.authManage) }
     if (q != null) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {

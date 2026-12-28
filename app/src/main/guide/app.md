@@ -127,6 +127,14 @@ Use **Check status** to resume an interrupted step. Choose **Use in draft**, sav
 
 **Check catalog for updates** compares saved catalog data locally. Refresh its source separately for newer listings. Review changes to arguments and environment before replacing draft values. **Verify files** checks for drift. For repair, stage a fresh copy. **Roll back** restores the previous tested version for new chats. Select the matching version in the draft and save it. Existing chats keep the running version. To uninstall, disable the active version, finish any chat using it, then **Remove managed files**. Profiles, account data and chats remain separate.
 
+## Sign in to an ACP agent
+
+Choose a profile, check it, then review the chat launch. When an agent offers sign-in, check the account shown before **Continue with this account**. Agent sign-in uses the agent’s own service. AntiGem doesn't need a separate model API key to start ACP. Your provider can still require a subscription or other credentials. A configured account can expire.
+
+Choose a sign-in method from the agent. For browser login, read the full address and host before **Open sign-in page**. You can decline or cancel. For **Interactive sign-in**, review the program, arguments and environment changes. Send private input only to the reviewed process. After a successful exit choose **Reconnect and check account**. AntiGem checks the same program and profile again. If interactive login is unavailable, sign in using the agent's own tools on the execution host, then **Refresh status** or reconnect.
+
+Use **Manage account** in a profile chat to review the current account or **Sign out**. Sign-out can affect other sessions using the same provider account. If the account changes or expires, sends and approvals pause. Check the original chat for completed work before starting a new reviewed connection. AntiGem will not replay your last message automatically.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

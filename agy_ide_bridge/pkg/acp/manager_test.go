@@ -19,6 +19,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "--acp-auth-peer" {
+		os.Exit(runAccountPeer())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--acp-fixture" {
 		if os.Getenv("ACP_DO_NOT_INHERIT") != "" {
 			os.Exit(3)

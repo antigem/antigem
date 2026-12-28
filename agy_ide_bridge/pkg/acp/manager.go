@@ -61,6 +61,10 @@ type Manager struct {
 }
 
 type run struct {
+	profile                    plan
+	loginMu                    sync.Mutex
+	login                      *loginProcess
+	loginReview                *LoginReview
 	dialect                    int
 	session, turn              string
 	blocked                    bool
@@ -171,7 +175,7 @@ func (m *Manager) admit(a Authority, review string, trust bool) (*run, plan, err
 	ctx, cancel := context.WithCancel(a.Context)
 	r := &run{
 		owner: hashKey(a.Actor, pending.chat, s.Profile, s.Account, s.Workspace), chat: pending.chat, claim: claim,
-		secret: rand.Text(), ctx: ctx, cancel: cancel, grant: a, root: pending.plan.root, views: map[string]time.Time{},
+		profile: pending.plan, secret: rand.Text(), ctx: ctx, cancel: cancel, grant: a, root: pending.plan.root, views: map[string]time.Time{},
 		last: now, completed: make(chan struct{}),
 	}
 	m.jobs[r.chat] = r
@@ -223,6 +227,9 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 		}
 		return Binding{}, Peer{}, err
 	}
+	proc.conn.mu.Lock()
+	proc.conn.onAccountChange = func() { m.revokeRelated(r) }
+	proc.conn.mu.Unlock()
 	m.mu.Lock()
 	r.dialect = peer.Version
 	m.mu.Unlock()
@@ -231,6 +238,19 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 
 func (m *Manager) retire(r *run, err error) {
 	r.cancel()
+	r.cancelLogin()
+	r.loginMu.Lock()
+	login := r.login
+	r.loginMu.Unlock()
+	if login != nil {
+		select {
+		case <-login.end:
+		case <-time.After(5 * time.Second):
+			if err == nil {
+				err = ErrUnsettled
+			}
+		}
+	}
 	if r.grant.lease != nil {
 		_ = r.grant.lease.Close()
 	}
@@ -298,6 +318,9 @@ func (m *Manager) Attach(b Binding, actor string) (Viewer, error) {
 	r, e := m.access(b, actor)
 	if e != nil {
 		return Viewer{}, e
+	}
+	if r.process.conn.accountView().Blocked {
+		return Viewer{}, ErrAccount
 	}
 	for k, until := range r.views {
 		if !until.After(m.cfg.Now()) {

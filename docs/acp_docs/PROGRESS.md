@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · ACP08 accepted for the tested scope.** 9/24 phases accepted, 27/72 numbered work items, 9/24 scenario groups and 9/24 exit reviews completed. [Evidence](EVIDENCE.md#acp08)
+**28 December 2026 · ACP09 accepted for the tested scope.** 10/24 phases accepted, 30/72 numbered work items, 10/24 scenario groups and 10/24 exit reviews completed. [Evidence](EVIDENCE.md#acp09)
 
-**Next step** — [ACP09.1](ROADMAP.md#acp09) · Handle versioned authentication, account changes and explicit private login flows.
+**Next step** — [ACP10.1](ROADMAP.md#acp10) · Add paged local and agent-side history, controlled restoration and session management.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -21,7 +21,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp06"></a>[ACP06](ROADMAP.md#acp06) | Browse the whole catalog | Accepted | 3/3 | [T06 passed](EVIDENCE.md#acp06) | Reviewed |
 | <a id="acp07"></a>[ACP07](ROADMAP.md#acp07) | Give users precise profile control | Accepted | 3/3 | [T07 passed](EVIDENCE.md#acp07) | Reviewed |
 | <a id="acp08"></a>[ACP08](ROADMAP.md#acp08) | Install, update and repair | Accepted | 3/3 | [T08 passed](EVIDENCE.md#acp08) | Reviewed |
-| <a id="acp09"></a>[ACP09](ROADMAP.md#acp09) | Connect accounts and sign in | Planned | 0/3 | T09 pending | Pending |
+| <a id="acp09"></a>[ACP09](ROADMAP.md#acp09) | Connect accounts and sign in | Accepted | 3/3 | [T09 passed](EVIDENCE.md#acp09) | Reviewed |
 | <a id="acp10"></a>[ACP10](ROADMAP.md#acp10) | Restore, list and manage sessions | Planned | 0/3 | T10 pending | Pending |
 | <a id="acp11"></a>[ACP11](ROADMAP.md#acp11) | Adapt controls to each agent | Planned | 0/3 | T11 pending | Pending |
 | <a id="acp12"></a>[ACP12](ROADMAP.md#acp12) | Render complete working conversations | Planned | 0/3 | T12 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP09
+
+Agent-managed authentication and separate private terminal login are now available for reviewed local profile chats. Browser URLs need user approval. Account changes freeze new work and invalidate stale approvals, while existing local history remains independent. [Results and recovery](EVIDENCE.md#acp09).
 
 ### 28 December 2026 · ACP08
 

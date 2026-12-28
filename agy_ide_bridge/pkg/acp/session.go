@@ -69,6 +69,9 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if !r.grant.Write || !r.workspaceCurrent() || r.session == "" {
 		return ErrDenied
 	}
+	if r.process.conn.accountView().Blocked {
+		return ErrAccount
+	}
 	if r.blocked {
 		return ErrUnsettled
 	}
@@ -229,6 +232,9 @@ func (m *Manager) decide(v Viewer, actor, ticket, choice string) error {
 	c := r.process.conn
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.auth.blocked {
+		return ErrAccount
+	}
 	for key, cb := range c.incoming {
 		if cb.event.Ticket != ticket || cb.event.Method != "session/request_permission" {
 			continue

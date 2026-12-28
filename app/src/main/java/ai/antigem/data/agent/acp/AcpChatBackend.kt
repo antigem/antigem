@@ -31,6 +31,7 @@ internal class AcpChatBackend(
     override val queueTurn = MutableStateFlow<QueueTurn?>(null)
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
+    val login = MutableStateFlow<AcpLogin?>(null)
     val agentLabel = MutableStateFlow(L.acp.example)
     val example = MutableStateFlow(true)
     val profiles by lazy { AcpProfileActions(AcpProfileStore(directory), endpoint) }
@@ -65,6 +66,7 @@ internal class AcpChatBackend(
 
     private fun errorText(error: Exception): String = when ((error as? AcpFailure)?.reason) {
         "stale", "conflict", "review_required", "snapshot_required" -> L.acp.unconfirmed
+        "account_changed" -> L.acp.authChanged
         "storage", "limit" -> L.acp.storage
         else -> L.acp.unavailable
     }
@@ -201,27 +203,83 @@ internal class AcpChatBackend(
             issued = viewer
             val dialect = response.getValue("version").jsonPrimitive.int
             require(dialect in allowed && viewer.text("chat") == draft.chat)
-            val binding = withContext(io) { db().bind(draft, response.text("session"), dialect) }
             if (token != epoch || disposed) throw AcpFailure("stale")
-            release()
-            val session = Session(checked.api, viewer, binding, access)
-            val conversation = binding.conversation(checked.draft.label, AcpAvailability.READY)
-            live = session
+            val opening = AcpOpening(checked,draft,access,dialect,token,data.text("sha256"))
+            if ("account" in response) {
+                login.value = AcpLogin(checked.api,viewer,checked.draft.label,opening,response.obj("account"))
+                browsing.value = false
+            } else {
+                finishOpening(opening, viewer, response.text("session"), open)
+            }
             issued = null
-            agentLabel.value = checked.draft.label
-            example.value = false
-            conversations.value = listOf(conversation) + conversations.value
-            currentConversation.value = conversation
-            messages.value = emptyList()
-            conversationError.value = null
-            outcome.value = null
-            browsing.value = false
-            open(binding.chat)
-            watch(session)
         } finally {
             if (token == epoch) connecting.value = false
             issued?.let { stopProcess(checked.api, it) }
         }
+    }
+
+    private suspend fun finishOpening(state: AcpOpening, viewer: JsonObject, peer: String, open: (String) -> Unit) {
+        val confirmed = if (login.value?.opening === state && state.draft.target.account.accountless)
+            AcpAccount(false, "profile-" + state.draft.profile) else state.draft.target.account
+        val binding = withContext(io) { db().bind(state.draft,peer,state.dialect,confirmed) }
+        if (state.token != epoch || disposed) throw AcpFailure("stale")
+        release()
+        val session = Session(state.check.api, viewer, binding, state.access.copy(account = confirmed))
+        profiles.sessionReady(state.check,state.dialect)
+        val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY)
+        live = session
+        agentLabel.value = state.check.draft.label
+        example.value = false
+        conversations.value = listOf(conversation) + conversations.value
+        currentConversation.value = conversation
+        messages.value = emptyList()
+        conversationError.value = null
+        outcome.value = null
+        browsing.value = false
+        open(binding.chat)
+        watch(session)
+    }
+
+    fun manageAccount() {
+        val s = live ?: return
+        if (example.value || login.value != null) return
+        login.value = AcpLogin(s.api,s.viewer,agentLabel.value)
+    }
+
+    suspend fun continueAfterLogin(dialog: AcpLogin, open: (String) -> Unit) {
+        val state = requireNotNull(dialog.opening)
+        require(login.value === dialog && !disposed && state.token == epoch)
+        if (withContext(io) { profiles.storage.current(state.check.draft.id) } != state.check.draft) throw AcpFailure("stale")
+        val peer = dialog.openSession()
+        if (login.value !== dialog) throw AcpFailure("stale")
+        try { finishOpening(state,dialog.viewer,peer,open) }
+        catch (e: Exception) { stopProcess(dialog.api,dialog.viewer); throw e }
+        finally { dialog.clear(); if (login.value === dialog) login.value = null }
+    }
+
+    suspend fun reconnectAfterTerminal(dialog: AcpLogin, open: (String) -> Unit) {
+        val old = requireNotNull(dialog.opening)
+        require(login.value === dialog && !disposed && old.token == epoch && dialog.view.value.obj("terminal").field("exit") == "0")
+        val target = profiles.preflight(old.check.draft,old.check.input.obj("once").toString(),old.check.input.obj("inputs").toString())
+        if (!target.passed || target.host != old.check.host || target.report["fingerprint"] != old.check.report["fingerprint"]) {
+            throw AcpFailure("stale")
+        }
+        val approval = profiles.reviewTest(target,chat=true)
+        if (approval.inspection.text("sha256") != old.digest || login.value !== dialog) throw AcpFailure("stale")
+        dialog.api.request("stop",dialog.viewer)
+        dialog.clear()
+        login.value = null
+        try { startProfile(approval,open) } catch (e: Exception) {
+            launchError.value = errorText(e)
+            throw e
+        }
+    }
+
+    fun dismissAccount(dialog: AcpLogin) {
+        if (login.value !== dialog) return
+        login.value = null
+        dialog.clear()
+        if (dialog.opening != null) stopProcess(dialog.api, dialog.viewer)
     }
 
     override fun selectConversation(id: String) {
@@ -368,6 +426,13 @@ internal class AcpChatBackend(
 
     private suspend fun applyEvent(s: Session, e: JsonObject) {
         val params = e["params"]?.jsonObject
+        if (e.field("method") == "auth/status_update" && params?.get("blocked") == JsonPrimitive(true)) {
+            question.value = null
+            profiles.observations.value = emptyMap()
+            fail(s, L.acp.authChanged)
+            withContext(io) { history.save(s.binding.chat, messages.value) }
+            return
+        }
         when (e.text("kind")) {
             "inserted" -> {
                 val nonce = queueTurn.value?.id ?: return
@@ -512,6 +577,7 @@ internal class AcpChatBackend(
 
     @Synchronized fun close() {
         disposed = true
+        login.value?.let(::dismissAccount)
         dismiss()
         release()
         index?.close()

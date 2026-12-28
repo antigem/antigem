@@ -49,7 +49,7 @@ internal class AcpHttp(
         val request = Request.Builder().url(root.newBuilder().addPathSegments("api/acp").addPathSegment(action).build())
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return suspendCancellableCoroutine { cont ->
-            val client = if (action in setOf("install_acquire","install_stage","install_verify")) setup else http
+            val client = if (action in setOf("account_login","account_logout","install_acquire","install_stage","install_verify")) setup else http
             val call = client.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {

@@ -72,6 +72,8 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	MethodID     string           `json:"methodId,omitempty"`
+	AccountEpoch uint64           `json:"accountEpoch,omitempty"`
 	Installation *install.Request `json:"installation,omitzero"`
 	Input        *ProfileInput    `json:"input,omitzero"`
 	Fingerprint  string           `json:"fingerprint,omitempty"`
@@ -131,6 +133,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrAccount):
+			fail(409, "account_changed")
 		case errors.Is(err, ErrGap):
 			fail(409, "snapshot_required")
 		case errors.Is(err, ErrStale):
@@ -167,6 +171,8 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
 	}
 	switch op {
+	case "account_inspect", "account_status", "account_login", "account_logout", "account_cancel", "account_url", "account_continue", "account_terminal_review", "account_terminal_start", "account_terminal_write":
+		return s.accountOperation(ctx, op, q)
 	case "install_locate", "install_state", "install_preview", "install_acquire", "install_stage", "install_verify", "install_activate", "install_disable", "install_cancel", "install_remove", "install_rollback":
 		if q.Installation == nil {
 			return nil, ErrDenied

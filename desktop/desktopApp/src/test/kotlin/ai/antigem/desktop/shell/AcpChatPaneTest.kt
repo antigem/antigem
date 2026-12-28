@@ -122,6 +122,54 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun accountConfirmationBeforeOpeningAChat() {
+        val peer = System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val project = temp.newFolder()
+        val home = temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if (mounted) DesktopTheme(DesktopAppearancePrefs()) {
+                    val scope = rememberCoroutineScope()
+                    val owner = remember { DesktopAcp(scope,home) { api } }
+                    DisposableEffect(owner) { onDispose { owner.close() } }
+                    LaunchedEffect(owner) {
+                        val actions = owner.chat.profiles
+                        val item = actions.storage.save(ai.antigem.data.agent.acp.authDraft(requireNotNull(peer),project,1))
+                        owner.chat.startProfile(actions.reviewTest(actions.preflight(item),chat=true),owner::select)
+                    }
+                    AcpLaunchDialog(owner.chat, select = owner::select)
+                    if (owner.visible.collectAsState().value) Box(Modifier.size(700.dp,600.dp)) { AcpChatPane(owner) }
+                }
+            }
+            fun choose(label: String) {
+                waitFor(label)
+                val node = compose.onNodeWithText(label)
+                if (!node.isDisplayed()) node.performScrollTo()
+                node.assertIsEnabled().performClick()
+            }
+            try {
+                waitFor(L.acp.authNeeded)
+                compose.onNodeWithText(L.common.send).assertDoesNotExist()
+                compose.onNodeWithText("For a future client").assertIsNotEnabled()
+                choose("Example login")
+                waitFor(L.acp.authReady)
+                choose(L.acp.authContinue)
+                waitFor(L.common.send)
+                choose(L.acp.authManage)
+                waitFor(L.acp.authReady)
+                choose(L.acp.authSignOut)
+                waitFor(L.acp.authSignOutWarning)
+                choose(L.common.cancel)
+                waitFor(L.acp.authReady)
+            } finally {
+                compose.runOnIdle { mounted=false }
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 

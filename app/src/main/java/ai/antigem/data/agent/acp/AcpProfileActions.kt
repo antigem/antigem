@@ -126,9 +126,14 @@ internal class AcpProfileActions(
         require(review.chat)
         return dispatch(review).also {
             val d = review.checked.draft
-            observe(review.checked.api, d, d.document.obj("source").field("version").ifBlank { null }, true, true,
+            observe(review.checked.api, d, d.document.obj("source").field("version").ifBlank { null }, "account" !in it, true,
                 it.getValue("version").jsonPrimitive.int)
         }
+    }
+
+    fun sessionReady(check: AcpPreflight, dialect: Int) {
+        val d = check.draft
+        observe(check.api,d,d.document.obj("source").field("version").ifBlank { null }, true, true, dialect)
     }
 
     private suspend fun dispatch(review: AcpTestReview): JsonObject {
