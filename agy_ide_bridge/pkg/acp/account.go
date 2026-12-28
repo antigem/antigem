@@ -333,7 +333,7 @@ func (m *Manager) accountOwner(view Viewer, actor string) (*run, error) {
 	if e != nil {
 		return nil, e
 	}
-	if !r.grant.Write || !r.workspaceCurrent() {
+	if r.writer != view.Lease || !r.grant.Write || !r.workspaceCurrent() {
 		return nil, ErrDenied
 	}
 	return r, nil
@@ -464,7 +464,7 @@ func (m *Manager) bindAccount(v Viewer, actor string, epoch uint64) error {
 	c := r.process.conn
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.auth.epoch != epoch || c.auth.busy || c.auth.blocked || c.auth.pinned || c.auth.status.State == "unauthenticated" ||
+	if r.writer != v.Lease || c.auth.epoch != epoch || c.auth.busy || c.auth.blocked || c.auth.pinned || c.auth.status.State == "unauthenticated" ||
 		r.session != "" || !r.workspaceCurrent() || !r.grant.Write {
 		return ErrAccount
 	}
@@ -501,7 +501,7 @@ func (s *Local) accountOperation(ctx context.Context, op string, q localRequest)
 	if e != nil {
 		return nil, e
 	}
-	if r.grant.Purpose != "chat" {
+	if r.grant.Purpose != "chat" && r.grant.Purpose != "history" {
 		return nil, ErrDenied
 	}
 	if op != "account_inspect" && op != "account_status" && op != "account_terminal_review" && !q.Trust {

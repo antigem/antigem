@@ -61,6 +61,12 @@ type Manager struct {
 }
 
 type run struct {
+	writer                     string
+	management                 bool
+	opening                    string
+	setup                      sessionSetup
+	pages                      *sessionPages
+	closedSession              bool
 	profile                    plan
 	loginMu                    sync.Mutex
 	login                      *loginProcess
@@ -114,6 +120,11 @@ func (m *Manager) Review(a Authority, chat string, s Launch) (Review, error) {
 	p, e := prepare(s)
 	if e != nil {
 		return Review{}, e
+	}
+	for path := range p.additional {
+		if within(path, m.cfg.State) || within(m.cfg.State, path) {
+			return Review{}, ErrDenied
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -315,6 +326,9 @@ func (m *Manager) access(b Binding, actor string) (*run, error) {
 func (m *Manager) Attach(b Binding, actor string) (Viewer, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.attachLocked(b, actor)
+}
+func (m *Manager) attachLocked(b Binding, actor string) (Viewer, error) {
 	r, e := m.access(b, actor)
 	if e != nil {
 		return Viewer{}, e
@@ -332,6 +346,9 @@ func (m *Manager) Attach(b Binding, actor string) (Viewer, error) {
 	}
 	key := rand.Text()
 	r.last = m.cfg.Now()
+	if !r.views[r.writer].After(r.last) {
+		r.writer = key
+	}
 	r.views[key] = r.last.Add(m.cfg.Heartbeat)
 	return Viewer{b, key}, nil
 }
@@ -343,6 +360,9 @@ func (m *Manager) viewer(v Viewer, actor string) (*run, error) {
 	now := m.cfg.Now()
 	if !r.views[v.Lease].After(now) {
 		delete(r.views, v.Lease)
+		if r.writer == v.Lease {
+			r.writer = ""
+		}
 		return nil, ErrStale
 	}
 	r.last = now
@@ -363,6 +383,9 @@ func (m *Manager) Detach(v Viewer, actor string) error {
 		return err
 	}
 	delete(r.views, v.Lease)
+	if r.writer == v.Lease {
+		r.writer = ""
+	}
 	return nil
 }
 func (m *Manager) Snapshot(v Viewer, actor string) (Snapshot, error) {
@@ -432,7 +455,7 @@ func (m *Manager) dispatch(ctx context.Context, v Viewer, actor, nonce, method s
 	m.mu.Lock()
 	r, err := m.viewer(v, actor)
 	if err == nil {
-		if !r.grant.Write || !r.workspaceCurrent() {
+		if v.Lease != r.writer || !r.grant.Write || !r.workspaceCurrent() {
 			err = ErrDenied
 		} else {
 			err = m.journal.reserve(r.owner, nonce, hashKey(method, string(params)))
@@ -466,7 +489,7 @@ func (m *Manager) dispatch(ctx context.Context, v Viewer, actor, nonce, method s
 
 func (r *run) workspaceCurrent() bool {
 	info, err := inspect(r.grant.Workspace, true)
-	return err == nil && os.SameFile(info, r.root) && r.ctx.Err() == nil
+	return err == nil && os.SameFile(info, r.root) && r.profile.rootsCurrent() && r.ctx.Err() == nil
 }
 
 func (m *Manager) receipt(v Viewer, actor, nonce string) (string, error) {

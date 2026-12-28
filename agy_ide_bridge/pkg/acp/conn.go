@@ -54,6 +54,7 @@ type write struct {
 }
 
 type Conn struct {
+	stage           *replayStage
 	onAccountChange func()
 	auth            authBook
 	activity        *activityBook

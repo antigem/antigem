@@ -31,6 +31,11 @@ internal class AcpChatBackend(
     override val queueTurn = MutableStateFlow<QueueTurn?>(null)
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
+    val drafts = AcpDraftCache(directory, scope, io) { launchError.value = L.acp.storage }
+    val localIndex = AcpLocalIndex(directory)
+    val localItems = MutableStateFlow<List<AcpLocalItem>>(emptyList())
+    val agentSessions = MutableStateFlow<AcpAgentSessions?>(null)
+    val canCloseSession = MutableStateFlow(false)
     val login = MutableStateFlow<AcpLogin?>(null)
     val agentLabel = MutableStateFlow(L.acp.example)
     val example = MutableStateFlow(true)
@@ -86,10 +91,8 @@ internal class AcpChatBackend(
                 val api = endpoint()
                 // Older local transcripts stay available during a bridge outage.
                 val existing = withContext(io) {
-                    val records = db()
-                    val labels = records.profiles().associate { it.id to it.label }
-                    records.bindings().filter { it.peer != null && it.target.host.connection == api.connection }
-                        .sortedByDescending { it.createdAt }.map { it to (labels[it.profile] ?: "ACP") }
+                    localIndex.list(db()).filter { !it.hidden && it.binding.target.host.connection == api.connection }
+                        .map { it.binding to it.title }
                 }
                 if (token != epoch) return@launch
                 val prior = conversations.value.associateBy { it.id }
@@ -204,10 +207,13 @@ internal class AcpChatBackend(
             val dialect = response.getValue("version").jsonPrimitive.int
             require(dialect in allowed && viewer.text("chat") == draft.chat)
             if (token != epoch || disposed) throw AcpFailure("stale")
-            val opening = AcpOpening(checked,draft,access,dialect,token,data.text("sha256"))
+            val opening = AcpOpening(checked,draft,access,dialect,token,data.text("sha256"),approval.history,approval.excerpt)
             if ("account" in response) {
                 login.value = AcpLogin(checked.api,viewer,checked.draft.label,opening,response.obj("account"))
                 browsing.value = false
+            } else if (opening.history) {
+                require(response["directory"] == JsonPrimitive(true))
+                showSessions(opening,viewer,false)
             } else {
                 finishOpening(opening, viewer, response.text("session"), open)
             }
@@ -218,26 +224,44 @@ internal class AcpChatBackend(
         }
     }
 
-    private suspend fun finishOpening(state: AcpOpening, viewer: JsonObject, peer: String, open: (String) -> Unit) {
-        val confirmed = if (login.value?.opening === state && state.draft.target.account.accountless)
+    private suspend fun finishOpening(
+        state: AcpOpening, viewer: JsonObject, peer: String, open: (String) -> Unit,
+        restored: JsonObject? = null, authenticated: Boolean = login.value?.opening === state,
+    ) {
+        val setup = restored ?: state.check.api.request("session_initial",viewer).jsonObject
+        val cursor = setup.obj("cursor")
+        require(cursor.text("generation") == viewer.text("generation") && setup.text("session") == peer)
+        val confirmed = if (authenticated && state.draft.target.account.accountless)
             AcpAccount(false, "profile-" + state.draft.profile) else state.draft.target.account
         val binding = withContext(io) { db().bind(state.draft,peer,state.dialect,confirmed) }
-        if (state.token != epoch || disposed) throw AcpFailure("stale")
-        release()
         val session = Session(state.check.api, viewer, binding, state.access.copy(account = confirmed))
+        val initial = withContext(io) {
+            val rows = AcpReplay(peer,binding.chat,session.preview).restore(setup)
+            history.save(binding.chat, rows)
+            rows
+        }
+        session.seq = cursor.getValue("seq").jsonPrimitive.long
+        if (state.token != epoch || disposed) throw AcpFailure("stale")
+        val warning = setup["warning"] == JsonPrimitive(true)
+        release()
+        canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
-        val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY)
+        val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
         live = session
         agentLabel.value = state.check.draft.label
         example.value = false
         conversations.value = listOf(conversation) + conversations.value
         currentConversation.value = conversation
-        messages.value = emptyList()
-        conversationError.value = null
+        messages.value = initial
+        conversationError.value = if (warning) L.acp.replayWarning else null
         outcome.value = null
         browsing.value = false
+        if (!state.history) state.excerpt?.let { drafts.change(binding.chat,AcpTextDraft(it)) }
         open(binding.chat)
-        watch(session)
+        if (!warning) {
+            if (session.preview?.state in setOf("running","requires_action")) running(true)
+            watch(session)
+        }
     }
 
     fun manageAccount() {
@@ -252,7 +276,7 @@ internal class AcpChatBackend(
         if (withContext(io) { profiles.storage.current(state.check.draft.id) } != state.check.draft) throw AcpFailure("stale")
         val peer = dialog.openSession()
         if (login.value !== dialog) throw AcpFailure("stale")
-        try { finishOpening(state,dialog.viewer,peer,open) }
+        try { if (state.history) showSessions(state,dialog.viewer,true) else finishOpening(state,dialog.viewer,peer,open) }
         catch (e: Exception) { stopProcess(dialog.api,dialog.viewer); throw e }
         finally { dialog.clear(); if (login.value === dialog) login.value = null }
     }
@@ -264,7 +288,8 @@ internal class AcpChatBackend(
         if (!target.passed || target.host != old.check.host || target.report["fingerprint"] != old.check.report["fingerprint"]) {
             throw AcpFailure("stale")
         }
-        val approval = profiles.reviewTest(target,chat=true)
+        val approval = profiles.reviewTest(target,chat=true,history=old.history)
+        approval.excerpt=old.excerpt
         if (approval.inspection.text("sha256") != old.digest || login.value !== dialog) throw AcpFailure("stale")
         dialog.api.request("stop",dialog.viewer)
         dialog.clear()
@@ -280,6 +305,117 @@ internal class AcpChatBackend(
         login.value = null
         dialog.clear()
         if (dialog.opening != null) stopProcess(dialog.api, dialog.viewer)
+    }
+
+    suspend fun freshContext(item: AcpLocalItem): Pair<AcpDraft,String> = withContext(io) {
+        require(db().binding(item.binding.chat) == item.binding)
+        val profile = profiles.storage.current(item.binding.profile) ?: throw AcpFailure("stale")
+        val unsent = drafts.read(item.binding.chat)?.text.orEmpty()
+        val excerpt = if (unsent.isNotBlank()) unsent else history.load(item.binding.chat)
+            .filterNot { it.isStreaming }.takeLast(4).joinToString("\n\n") { it.content }.takeLast(12000)
+        profile to excerpt
+    }
+
+    suspend fun savedTranscript(chat: String): List<ChatMessage> = withContext(io) {
+        if (db().binding(chat)?.peer == null) emptyList() else history.load(chat)
+    }
+
+    suspend fun refreshLocal() {
+        val rows = withContext(io) { localIndex.list(db()) }
+        if (disposed) return
+        localItems.value = rows
+        val display = rows.filterNot { it.hidden }.map {
+            if (live?.binding?.chat == it.binding.chat) currentConversation.value ?: it.binding.conversation(it.title,AcpAvailability.NO_SERVICE)
+            else it.binding.conversation(it.title,AcpAvailability.MISSING_PROFILE)
+        }
+        conversations.value = display
+    }
+
+    suspend fun clearLocal(item: AcpLocalItem) {
+        val chat = item.binding.chat
+        require(live?.binding?.chat != chat && item.binding.parent == null)
+        withContext(io) {
+            require(db().binding(chat)==item.binding)
+            history.clear(chat)
+            drafts.change(chat,AcpTextDraft(""))
+            localIndex.hidden(chat,true)
+        }
+        if (currentConversation.value?.id == chat) messages.value = emptyList()
+        refreshLocal()
+    }
+
+    suspend fun editLocal(item: AcpLocalItem, name: String? = null, hidden: Boolean? = null) {
+        val chat = item.binding.chat
+        require(live?.binding?.chat != chat || hidden == null)
+        withContext(io) {
+            require(db().binding(chat) == item.binding)
+            name?.let { localIndex.title(chat,it) }
+            hidden?.let { localIndex.hidden(chat,it) }
+        }
+        if (name!=null && currentConversation.value?.id==chat) {
+            currentConversation.value=currentConversation.value?.copy(title=name)
+            if (store.currentConversation.value?.id==chat) store.currentConversation.value=currentConversation.value
+        }
+        refreshLocal()
+    }
+
+    suspend fun receipt(item: AcpLocalItem): String {
+        val s = live ?: return L.acp.outcomeUnknown
+        if (s.binding != item.binding) return L.acp.outcomeUnknown
+        val nonce = withContext(io) { localIndex.nonce(item.binding.chat) } ?: return L.acp.noChanges
+        val response = s.api.request("receipt",s.viewer) { put("nonce",nonce) }.jsonObject
+        return response.field("state").ifBlank { L.acp.outcomeUnknown }
+    }
+
+    private suspend fun showSessions(opening: AcpOpening, viewer: JsonObject, authenticated: Boolean) {
+        val draft = opening.draft
+        val scope = if (authenticated && draft.target.account.accountless)
+            AcpAccount(false,"profile-"+draft.profile) else draft.target.account
+        val known = withContext(io) { localIndex.list(db()) }.filter {
+            val b = it.binding
+            b.profile == draft.profile && b.revision==draft.revision && b.target.host==draft.target.host &&
+                b.workspace==draft.workspace && b.target.account==scope && b.target.protocol==opening.dialect &&
+                b.target.fingerprint==draft.target.fingerprint
+        }
+        require(!disposed && epoch==opening.token)
+        agentSessions.value=AcpAgentSessions(opening,viewer,authenticated,known)
+        browsing.value=false
+    }
+
+    fun dismissSessions(dialog: AcpAgentSessions) {
+        if (agentSessions.value !== dialog) return
+        agentSessions.value=null
+        stopProcess(dialog.api,dialog.viewer)
+    }
+
+    suspend fun restoreSession(dialog: AcpAgentSessions, id: String, replay: Boolean, open: (String) -> Unit) {
+        require(agentSessions.value === dialog && dialog.opening.token==epoch && !disposed)
+        val saved = dialog.opening.check.draft
+        if (withContext(io) { profiles.storage.current(saved.id) } != saved) throw AcpFailure("stale")
+        val result = dialog.restore(id,replay)
+        require(result.text("session")==id && agentSessions.value===dialog)
+        finishOpening(dialog.opening,dialog.viewer,id,open,result,dialog.authenticated)
+        agentSessions.value=null
+    }
+
+    suspend fun closeSession() {
+        val s = live ?: return
+        require(!isStreaming.value && canCloseSession.value)
+        val chat=s.binding.chat
+        connecting.value=true
+        try {
+            s.api.request("session_close",s.viewer) {
+                put("trust",true)
+                put("nonce",UUID.randomUUID().toString())
+                putJsonObject("session") { put("id",requireNotNull(s.binding.peer)) }
+            }
+            if (s !== live) return
+            release()
+            val archived = currentConversation.value?.copy(readOnly=true,isRunning=false)
+            currentConversation.value=archived
+            if (store.currentConversation.value?.id==chat) store.currentConversation.value=archived
+            outcome.value="closed"
+        } finally { connecting.value=false }
     }
 
     override fun selectConversation(id: String) {
@@ -305,6 +441,7 @@ internal class AcpChatBackend(
         scope.launch {
             try {
                 val restored = withContext(io) { history.load(id) }
+                if (epoch == token && restored.any { it.isStreaming }) conversationError.value=L.acp.interrupted
                 if (epoch == token) messages.value = restored.map {
                     if (it.isStreaming) it.copy(isStreaming = false, content = it.content.ifEmpty { L.acp.unconfirmed }) else it
                 }
@@ -349,6 +486,7 @@ internal class AcpChatBackend(
                 withContext(io) {
                     require(db().resolve(s.binding.queueKey, s.access) == s.binding)
                     history.save(chat, messages.value)
+                    localIndex.pending(chat,id,content)
                 }
                 if (live !== s) { delivery?.defer(); return@launch }
                 s.api.request("prompt", s.viewer) { put("nonce", id); put("text", content) }
@@ -402,12 +540,16 @@ internal class AcpChatBackend(
         watcher = scope.launch {
             try {
                 while (isActive && live === s) {
-                    val events = s.api.request("events", s.viewer) {
-                        put("after", buildJsonObject {
-                            put("generation", s.viewer.text("generation"))
-                            put("seq", s.seq)
-                        })
-                    }.jsonArray
+                    val cursor = buildJsonObject {
+                        put("generation", s.viewer.text("generation"))
+                        put("seq", s.seq)
+                    }
+                    val events = try {
+                        s.api.request("events",s.viewer) { put("after",cursor) }.jsonArray
+                    } catch (e: AcpFailure) {
+                        if (e.reason != "snapshot_required") throw e
+                        s.api.request("session_recover",s.viewer) { put("after",cursor) }.jsonArray
+                    }
                     for (raw in events) {
                         if (live !== s) return@launch
                         val e = raw.jsonObject
@@ -509,7 +651,11 @@ internal class AcpChatBackend(
         val finished = before.dropLast(1) + last.copy(isStreaming = false,
             toolCalls = last.toolCalls.map { if (it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
             content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else L.acp.unconfirmed })
-        withContext(io) { history.save(s.binding.chat, finished) }
+        val nonce = queueTurn.value?.id
+        withContext(io) {
+            history.save(s.binding.chat, finished)
+            if (reason != "unconfirmed" && nonce != null) localIndex.settle(s.binding.chat, nonce)
+        }
         if (live !== s) return
         messages.value = finished
         outcome.value = reason
@@ -537,7 +683,7 @@ internal class AcpChatBackend(
 
     override fun retryConnections() {
         val s = live ?: return
-        if (watcher?.isActive == true) return
+        if (watcher?.isActive == true || currentConversation.value?.readOnly == true) return
         watcher = scope.launch {
             try {
                 val viewer = s.api.request("attach", s.viewer).jsonObject
@@ -572,11 +718,14 @@ internal class AcpChatBackend(
             conversations.value = conversations.value.map { if (it.id == previous.binding.chat) it.copy(readOnly = true) else it }
         }
         live = null
+        canCloseSession.value = false
         question.value = null
     }
 
     @Synchronized fun close() {
         disposed = true
+        drafts.close()
+        agentSessions.value?.let(::dismissSessions)
         login.value?.let(::dismissAccount)
         dismiss()
         release()

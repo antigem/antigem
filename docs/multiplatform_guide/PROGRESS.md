@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP10 · Separate ACP track
+
+Android and desktop share local history, host-backed session management and bounded draft recovery. Desktop Compose restored history from the second page and closed the session while preserving the transcript. The changes do not grant Device Link access. [Evidence](../acp_docs/EVIDENCE.md#acp10). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP09 · Separate ACP track
 
 The shared local ACP account dialog is separate from native account workflows. Verified on the JVM and with a synthetic Linux PTY. Real provider, platform console and browser navigation remain untested. [Evidence](../acp_docs/EVIDENCE.md#acp09). Migration phase totals and next step are unchanged.

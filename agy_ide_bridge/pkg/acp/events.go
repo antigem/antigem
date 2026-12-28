@@ -41,12 +41,15 @@ type Snapshot struct {
 }
 
 type logbook struct {
-	events      []Event
-	bytes       int
-	seq         uint64
-	signal      chan struct{}
-	counts      Metrics
-	diagnostics atomic.Uint64
+	recovery      []Event
+	recoveryBytes int
+	retain        bool
+	events        []Event
+	bytes         int
+	seq           uint64
+	signal        chan struct{}
+	counts        Metrics
+	diagnostics   atomic.Uint64
 }
 
 func (c *Conn) emit(e Event) Event {
@@ -56,6 +59,15 @@ func (c *Conn) emit(e Event) Event {
 	b.events = append(b.events, e)
 	b.bytes += e.size()
 	for b.bytes > c.limits.History || len(b.events) > c.limits.Events {
+		if b.retain {
+			b.recovery = append(b.recovery, b.events[0])
+			b.recoveryBytes += b.events[0].size()
+			for b.recoveryBytes > min(c.limits.History, 2<<20) || len(b.recovery) > 4096 {
+				b.recoveryBytes -= b.recovery[0].size()
+				b.recovery[0] = Event{}
+				b.recovery = b.recovery[1:]
+			}
+		}
 		b.bytes -= b.events[0].size()
 		b.events[0] = Event{}
 		b.events = b.events[1:]
@@ -79,7 +91,7 @@ func (c *Conn) Snapshot() Snapshot {
 	s.Metrics.Pending = len(c.wait)
 	s.Metrics.Callbacks = len(c.incoming)
 	s.Metrics.Outbound = c.queued
-	s.Metrics.RetainedBytes = b.bytes
+	s.Metrics.RetainedBytes = b.bytes + b.recoveryBytes
 	s.Metrics.DiagnosticBytes = b.diagnostics.Load()
 	for _, p := range c.incoming {
 		s.Pending = append(s.Pending, p.event.copy())
@@ -126,4 +138,47 @@ func (c *Conn) Next(ctx context.Context, after Cursor, limit int) ([]Event, erro
 		case <-wake:
 		}
 	}
+}
+
+// A second, bounded window only for managed sessions can bridge short viewer
+// outages. Never synthesize a new request from an expired ticket.
+func (c *Conn) recoverPage(after Cursor) ([]Event, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b := &c.log
+	if after.Generation != c.generation {
+		return nil, ErrStale
+	}
+	first := b.seq - uint64(len(b.events)+len(b.recovery))
+	if after.Seq < first || after.Seq >= b.seq {
+		return nil, ErrGap
+	}
+	pending := map[string]bool{}
+	for _, cb := range c.incoming {
+		pending[cb.event.Ticket] = true
+	}
+	out := make([]Event, 0, 64)
+	offset := int(after.Seq - first)
+	for i := offset; i < len(b.recovery)+len(b.events) && len(out) < 64; i++ {
+		var item Event
+		if i < len(b.recovery) {
+			item = b.recovery[i]
+		} else {
+			item = b.events[i-len(b.recovery)]
+		}
+		if item.Kind == "request" && !pending[item.Ticket] {
+			item = Event{Cursor: item.Cursor, Kind: "expired"}
+		}
+		out = append(out, item.copy())
+	}
+	return out, nil
+}
+func (m *Manager) recoverEvents(v Viewer, actor string, after Cursor) ([]Event, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, e := m.viewer(v, actor)
+	if e != nil {
+		return nil, e
+	}
+	return r.process.conn.recoverPage(after)
 }

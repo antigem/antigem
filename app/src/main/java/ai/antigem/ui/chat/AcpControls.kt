@@ -25,6 +25,12 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = tru
         else LaunchedEffect(pending) { backend.dismissAccount(pending) }
         return
     }
+    val sessions by backend.agentSessions.collectAsState()
+    sessions?.let { directory ->
+        if (allowLaunch) AcpAgentHistory(backend,directory,select)
+        else LaunchedEffect(directory) { backend.dismissSessions(directory) }
+        return
+    }
     val browsing by backend.browsing.collectAsState()
     if (browsing) return AcpBrowser(backend, allowLaunch, select)
     val busy by backend.connecting.collectAsState()
@@ -82,7 +88,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
-    if (!example && current?.readOnly == false) TextButton(onClick = backend::manageAccount) { Text(L.acp.authManage) }
+    if (!example && current?.readOnly == false) AcpSessionActions(backend,streaming)
     if (q != null) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {

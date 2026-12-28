@@ -57,7 +57,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
         if (!chat.readOnly) {
             Row(Modifier.widthIn(max = 780.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(draft.field, { draft.change(it) }, Modifier.weight(1f),
+                OutlinedTextField(draft.field, { owner.changed(chat.id,draft,it) }, Modifier.weight(1f),
                     placeholder = { Text(if (example) L.acp.hint else L.acp.promptHint) }, maxLines = 6)
                 if (busy) OutlinedButton(onClick = owner::stop) { Text(L.common.stop) }
                 Button(enabled = error == null && draft.field.text.isNotBlank(), onClick = { owner.send(draft) }) {

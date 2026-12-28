@@ -52,6 +52,7 @@ type plan struct {
 	review       Review
 	spec         Launch
 	binary, root os.FileInfo
+	additional   map[string]os.FileInfo
 }
 
 func inspect(path string, folder bool) (os.FileInfo, error) {
@@ -129,6 +130,22 @@ func prepare(spec Launch) (plan, error) {
 	if err != nil {
 		return p, err
 	}
+	roots := map[string]os.FileInfo{}
+	if spec.Settings != nil {
+		if len(spec.Settings.Roots) > 32 {
+			return p, ErrCapacity
+		}
+		for _, dir := range spec.Settings.Roots {
+			if dir == spec.Workspace || roots[dir] != nil {
+				return p, ErrDenied
+			}
+			info, err := inspect(dir, true)
+			if err != nil {
+				return p, err
+			}
+			roots[dir] = info
+		}
+	}
 	stamp, err := fingerprint(spec.Program, bin)
 	if err != nil {
 		return p, err
@@ -164,7 +181,7 @@ func prepare(spec Launch) (plan, error) {
 	spec.Args = slices.Clone(spec.Args)
 	p = plan{
 		review: Review{Profile: spec.Profile, Revision: spec.Revision, Program: spec.Program, Workspace: spec.Workspace, SHA256: stamp, Args: slices.Clone(spec.Args), EnvNames: names, Platform: runtime.GOOS + "/" + runtime.GOARCH},
-		spec:   spec, binary: bin, root: dir,
+		spec:   spec, binary: bin, root: dir, additional: roots,
 	}
 	return p, nil
 }
@@ -174,6 +191,9 @@ func prepare(spec Launch) (plan, error) {
 // This prevents a name swap. It cannot contain an untrusted process or
 // prevent in-place writes by the same OS principal.
 func (p plan) start(ctx context.Context, cmd *exec.Cmd) error {
+	if !p.rootsCurrent() {
+		return ErrStale
+	}
 	bin, err := inspect(p.spec.Program, false)
 	if err != nil || !os.SameFile(bin, p.binary) {
 		return ErrStale
@@ -212,7 +232,20 @@ func (p plan) start(ctx context.Context, cmd *exec.Cmd) error {
 	return nil
 }
 
+func (p plan) rootsCurrent() bool {
+	for dir, original := range p.additional {
+		fi, e := inspect(dir, true)
+		if e != nil || !os.SameFile(original, fi) {
+			return false
+		}
+	}
+	return true
+}
+
 func (p plan) recheck() error {
+	if !p.rootsCurrent() {
+		return ErrStale
+	}
 	b, e := inspect(p.spec.Program, false)
 	if e != nil || !os.SameFile(p.binary, b) {
 		return ErrStale

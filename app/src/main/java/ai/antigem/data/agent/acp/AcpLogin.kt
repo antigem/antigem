@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 
 internal class AcpOpening(
     val check: AcpPreflight, val draft: AcpBinding, val access: AcpAccess, val dialect: Int, val token: Long,
-    val digest: String,
+    val digest: String, val history: Boolean = false, val excerpt: String? = null,
 )
 
 /** Viewer-scoped, ephemeral login state. No savedState, transcript, telemetry,
@@ -84,6 +84,8 @@ internal class AcpLogin(
         val s = view.value
         if (s.field("state") == "unauthenticated" || s["blocked"] == JsonPrimitive(true) || s["busy"] == JsonPrimitive(true))
             throw AcpFailure("account_changed")
-        return call("continue",true).text("session")
+        val result = call("continue",true)
+        if (opening.history) { require(result["directory"] == JsonPrimitive(true)); return "" }
+        return result.text("session")
     }
 }

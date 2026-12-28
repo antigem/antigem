@@ -2787,10 +2787,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getDraft(conversationId: String): androidx.compose.ui.text.input.TextFieldValue {
+        if (ai.antigem.data.agent.acp.AcpBinding.isAppId(conversationId)) {
+            acp.drafts.current(conversationId)?.let { draft ->
+                return androidx.compose.ui.text.input.TextFieldValue(
+                    draft.text, androidx.compose.ui.text.TextRange(draft.anchor,draft.cursor)
+                )
+            }
+        }
         return _conversationDrafts[conversationId] ?: androidx.compose.ui.text.input.TextFieldValue("")
     }
 
     fun setDraft(conversationId: String, value: androidx.compose.ui.text.input.TextFieldValue) {
+        if (ai.antigem.data.agent.acp.AcpBinding.isAppId(conversationId)) {
+            if (acp.key(conversationId) != null && value.text.length <= 100000) {
+                acp.drafts.change(conversationId, ai.antigem.data.agent.acp.AcpTextDraft(
+                    value.text,value.selection.start,value.selection.end
+                ))
+            }
+            return
+        }
         if (value.text.isEmpty()) {
             _conversationDrafts.remove(conversationId)
         } else {
@@ -2799,6 +2814,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearDraft(conversationId: String) {
+        if (ai.antigem.data.agent.acp.AcpBinding.isAppId(conversationId)) {
+            acp.drafts.change(conversationId, ai.antigem.data.agent.acp.AcpTextDraft(""))
+        }
         _conversationDrafts.remove(conversationId)
     }
 
@@ -2808,7 +2826,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         AgentKind.OPENCODE -> loadOpenCodeMessages(chat.id)
         AgentKind.CODEX -> loadCodexMessages(chat.id)
         AgentKind.DSH -> loadDshMessages(chat.id)
-        AgentKind.ACP -> emptyList()
+        AgentKind.ACP -> acp.savedTranscript(chat.id)
         AgentKind.LOCAL -> loadLocalMessages(chat.id)
         AgentKind.AGY -> {
             val steps = agyHubClient.getCascadeTrajectorySteps(chat.id).getOrThrow()

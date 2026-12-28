@@ -43,7 +43,7 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
         return result
     }
 
-    fun apply(session: String, u: JsonObject, rows: List<ChatMessage>): List<ChatMessage> {
+    fun apply(session: String, u: JsonObject, rows: List<ChatMessage>, restoring: Boolean = false): List<ChatMessage> {
         require(session == root || session in childMap)
         val tag = u.text("sessionUpdate")
         if (tag == "subagent_update") {
@@ -81,6 +81,11 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
             "user_message", "user_message_chunk" -> {
                 val id = u.text("messageId")
                 val appId = userIds[id]
+                if (appId == null && restoring) {
+                    val user = ChatMessage(conversationId=chat,role=MessageRole.USER,content=text(u,""))
+                    userIds[id]=user.id
+                    return rows+user
+                }
                 if (appId == null) {
                     require(echoes.size < 16 || id in echoes)
                     echoes[id] = text(u, echoes[id].orEmpty())
@@ -113,6 +118,9 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
                     "in_progress", "pending" -> "RUNNING"
                     else -> prior.status
                 })
+                if (index == -1 && restoring && rows.lastOrNull()?.role != MessageRole.ASSISTANT) {
+                    return rows+ChatMessage(conversationId=chat,role=MessageRole.ASSISTANT,content="",toolCalls=listOf(call))
+                }
                 val position = if (index == -1) rows.lastIndex else index
                 val target = rows.getOrNull(position) ?: return rows
                 val calls = if (index == -1) target.toolCalls + call else target.toolCalls.map { if (it.id == id) call else it }

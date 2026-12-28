@@ -71,6 +71,15 @@ private fun checkedDate(time: Long) = DateFormat.getDateTimeInstance(DateFormat.
 @Composable
 internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (String) -> Unit) {
     var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
+    var local by remember(backend) { mutableStateOf(false) }
+    if (local) {
+        AcpLocalHistory(backend, select, { draft,excerpt ->
+            local=false
+            editor=AcpEditor(backend.profiles).apply { open(draft); contextDraft=excerpt }
+        }) { local = false }
+        return
+    }
+
     val currentEditor = editor
     if (currentEditor != null) {
         AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null }
@@ -193,6 +202,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                         }
                         CatalogRow {
                             FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, library = catalog) }) { Text(L.acp.profiles) }
+                            TextButton(onClick = { local=true }) { Text(L.acp.history) }
                             TextButton(onClick = { navigate(CatalogPage.MANUAL) }) { Text(L.acp.manual) }
                             if (allowLaunch) TextButton(onClick = { backend.dismiss(); backend.reviewExample(1) }) { Text(L.acp.example) }
                         }

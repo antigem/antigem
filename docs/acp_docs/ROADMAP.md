@@ -167,11 +167,11 @@ After ACP03, 05, 07 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Re
 
 After ACP04–05, 09 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp10)
 
-- [ ] **ACP10.1** Add paged agent history and independent local history. Support search, rename, close, delete, new chat, v1 load or resume and v2 resume with or without replay. Separate hiding a transcript from deleting agent-side data.
-- [ ] **ACP10.2** Reconcile provisional IDs, early updates, snapshot generations, position gaps, replayed child state and responses. Maintain one queue consumer, bounded drafts and a recovery path for interrupted sends.
-- [ ] **ACP10.3** Handle changed project roots, restarted brokers, a lost native session and concurrent viewers. Offer reviewed fresh context when continuation is unavailable.
-- [ ] **ACP10.T** T10 · Exercise empty and repeated cursors, truncated replay, live updates crossing replay, missing replay marker, expired generation and active deletion. Verify no duplicate message, tool execution or renewed permission.
-- [ ] **ACP10.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP10.1** Add paged agent history and independent local history. Support search, rename, close, delete, new chat, v1 load or resume and v2 resume with or without replay. Separate hiding a transcript from deleting agent-side data.
+- [x] **ACP10.2** Reconcile provisional IDs, early updates, snapshot generations, position gaps, replayed child state and responses. Maintain one queue consumer, bounded drafts and a recovery path for interrupted sends.
+- [x] **ACP10.3** Handle changed project roots, restarted brokers, a lost native session and concurrent viewers. Offer reviewed fresh context when continuation is unavailable.
+- [x] **ACP10.T** T10 · Exercise empty and repeated cursors, truncated replay, live updates crossing replay, missing replay marker, expired generation and active deletion. Verify no duplicate message, tool execution or renewed permission.
+- [x] **ACP10.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Freeze the binding. Keep the original journal and show a readable transcript until a new proof or explicit new session.
 

@@ -183,3 +183,13 @@ The private profile chat starts with [account checks](../../agy_ide_bridge/pkg/a
 | Logout, expiration or change | Block new sends and pending work approvals, dismiss invalid decisions and deny reattachment. Revoke other connections in the same profile and account scope. Local explicit logout clears its temporary secret bindings. Preserve drafts and results. Reconnect under a new review instead of replaying a message. |
 
 Use the [account peer](../../scripts/acp/README.md#account-peer) for offline verification. A new interactive connection still needs an authorized local viewer. Other host roles remain subject to separate availability and capability negotiation.
+
+## ACP10 session ownership and recovery
+
+The host collects setup updates into a separate [bounded replay](../../agy_ide_bridge/pkg/acp/replay.go). The successful response fixes the root, child markers, authoritative event position and live session generation. A successful replay lacking a marker is marked read-only. A failed or truncated replay never replaces a saved transcript. UI hydration starts with a fresh reducer and subsequent delivery starts after the exact response cursor. Historical callbacks are cancelled and previous child capabilities discarded.
+
+A [reviewed session directory](../../agy_ide_bridge/pkg/acp/sessions.go) owns the requested cwd, current page cursor, already seen cursors and discovered IDs in memory. It checks the same workspace and additional directory identities at dispatch. v1 load and v2 replay are independent of their no-history attachment routes. Close and delete are distinct agent operations. Active deletion, concurrent ownership and changed authority stop dispatch. A reader can observe the same process without becoming another writer.
+
+The app has [separate local metadata](../../app/src/main/java/ai/antigem/data/agent/acp/AcpSessions.kt), the original bindings and private transcript files. Pending nonces only refer to a recorded send. They never initiate a retry. Local titles and hidden state leave agent history alone. A selected text excerpt or a recovered draft can be placed into a fresh reviewed profile's composer, with no callback or enqueue operation. Drafts have separate per-chat storage and at most 32 recent in-memory entries.
+
+A current viewer can recover a short stream gap from a second bounded window (up to 4,096 events or 2 MiB). Expired requests cannot renew an approval. An earlier generation, a missing prefix beyond this window or a missing native session requires review of the local record and a separately authorized connection. Never infer a peer session from a title, model ID or content match.

@@ -32,6 +32,7 @@ internal class AcpEditor(
     var base by mutableStateOf<AcpDraft?>(null)
     var section by mutableStateOf(AcpSection.GENERAL)
     var json by mutableStateOf("")
+    var contextDraft by mutableStateOf<String?>(null)
     var once by mutableStateOf("")
     var inputs by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -93,6 +94,7 @@ internal class AcpEditor(
         installer = null
         installs = null
         comparison = null
+        contextDraft = null
         once = ""
         inputs = ""
         json = ""
@@ -311,7 +313,14 @@ private fun AcpSection.title() = when (this) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (e.section) {
-                AcpSection.GENERAL -> ProfileBasics(e, item)
+                AcpSection.GENERAL -> {
+                    e.contextDraft?.let { content ->
+                        Text(L.acp.freshHelp)
+                        ProfileField(L.acp.freshContext,content,lines=6,limit=100000) { e.contextDraft=it }
+                        TextButton(onClick={e.contextDraft=null}) { Text(L.acp.clear) }
+                    }
+                    ProfileBasics(e,item)
+                }
                 AcpSection.INSTALL -> AcpInstaller(e, item, allowLaunch)
                 AcpSection.ARGUMENTS -> ArgumentEditor(e)
                 AcpSection.ENV -> EnvironmentEditor(e)
@@ -444,8 +453,11 @@ private fun AcpSection.title() = when (this) {
     if (e.dirty) Text(L.acp.saveOnly, style = MaterialTheme.typography.labelLarge)
     if (check.passed && allowLaunch) {
         Button(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
-            e.pending = e.actions.reviewTest(check, chat = true)
+            e.pending = e.actions.reviewTest(check, chat = true).also { it.excerpt=e.contextDraft }
         } }) { Text(L.acp.chatReview) }
+        FilledTonalButton(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
+            e.pending = e.actions.reviewTest(check, chat = true, history = true)
+        } }) { Text(L.acp.historyReview) }
         FilledTonalButton(enabled = !e.busy && !e.dirty, onClick = { e.run(scope) {
             e.pending = e.actions.reviewTest(check)
         } }) { Text(L.acp.testConnection) }
@@ -479,14 +491,17 @@ private fun AcpSection.title() = when (this) {
     val scope = rememberCoroutineScope()
     val details = review.inspection
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (review.chat) L.acp.chatWarning else L.acp.testWarning)
+        Text(if (review.history) L.acp.historyWarning else if (review.chat) L.acp.chatWarning else L.acp.testWarning)
         ProfileLabel(L.acp.target, details.text("platform") + " · " + review.checked.host.takeLast(12))
         ProfileLabel(L.acp.program, details.text("program"))
         ProfileLabel(L.acp.argumentList, details.list("args").pretty())
         ProfileLabel(L.acp.environment, details.list("envNames").pretty())
         ProfileLabel(L.acp.cwd, details.text("workspace"))
+        val roots = review.checked.report.list("roots")
+        if (roots.isNotEmpty()) ProfileLabel(L.acp.extraRoots, roots.pretty())
         ProfileLabel("SHA-256", details.text("sha256"))
         ProfileLabel(L.acp.accountLabel, review.checked.draft.account)
+        review.excerpt?.let { ProfileLabel(L.acp.freshContext,it) }
         ProfileRow {
             Button(enabled = !e.busy && allowed, onClick = { e.run(scope) {
                 try {
@@ -502,7 +517,7 @@ private fun AcpSection.title() = when (this) {
                     e.once = ""
                     e.inputs = ""
                 }
-            } }) { Text(if (review.chat) L.acp.startChat else L.acp.testApprove) }
+            } }) { Text(if (review.history) L.acp.historyLaunch else if (review.chat) L.acp.startChat else L.acp.testApprove) }
             TextButton(enabled = !e.busy, onClick = { e.pending = null }) { Text(L.common.cancel) }
         }
     }

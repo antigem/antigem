@@ -114,7 +114,8 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 			lease.Close()
 		}
 	}()
-	chat := op == "profile_chat_review" || op == "profile_start"
+	history := op == "profile_history_review" || op == "profile_history"
+	chat := history || op == "profile_chat_review" || op == "profile_start"
 	if len(out.Issues) == 0 && out.Managed != "" {
 		v, l, err := s.installer.Lease(ctx, q.Input.ID, out.Managed, chat)
 		if err != nil {
@@ -166,13 +167,16 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		spec.Features.TerminalLogin = true
 		spec.Features.URLs = true
 		a.Purpose = "chat"
+		if history {
+			a.Purpose = "history"
+		}
 		a.Write = true
 		a.Decide = true
 	}
 	switch op {
-	case "profile_review", "profile_chat_review":
+	case "profile_review", "profile_chat_review", "profile_history_review":
 		return m.Review(a, q.Chat, spec)
-	case "profile_test", "profile_start":
+	case "profile_test", "profile_start", "profile_history":
 		if !q.Trust {
 			return nil, ErrDenied
 		}
@@ -198,6 +202,9 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 				if e == nil && pending {
 					return map[string]any{"viewer": viewer, "version": peer.Version, "account": account}, nil
 				}
+			}
+			if e == nil && history {
+				return map[string]any{"viewer": viewer, "version": peer.Version, "directory": true}, nil
 			}
 			if e == nil {
 				session, e = m.createSession(ctx, viewer, a)

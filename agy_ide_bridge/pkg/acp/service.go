@@ -72,6 +72,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Session      SessionRequest   `json:"session,omitzero"`
 	MethodID     string           `json:"methodId,omitempty"`
 	AccountEpoch uint64           `json:"accountEpoch,omitempty"`
 	Installation *install.Request `json:"installation,omitzero"`
@@ -133,6 +134,12 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrReplay):
+			fail(409, "replay_incomplete")
+		case errors.Is(err, ErrCursor):
+			fail(409, "cursor")
+		case errors.Is(err, ErrSession):
+			fail(404, "missing_session")
 		case errors.Is(err, ErrAccount):
 			fail(409, "account_changed")
 		case errors.Is(err, ErrGap):
@@ -181,8 +188,26 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 			return nil, err
 		}
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
-	case "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
+	case "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "session_recover":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.recoverEvents(q.Viewer, localActor, q.After)
+	case "session_initial", "session_capabilities", "session_list", "session_restore", "session_rename", "session_close", "session_delete":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		if op == "session_initial" {
+			return m.sessionInitial(q.Viewer, localActor)
+		}
+		if !q.Trust && op != "session_list" && op != "session_capabilities" {
+			return nil, ErrDenied
+		}
+		return m.manageSession(ctx, op, q.Viewer, localActor, q.Nonce, q.Session)
 	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events", "prompt", "decide", "cancel", "receipt":
 	default:
 		return nil, ErrDenied
@@ -237,12 +262,21 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		state, err := m.receipt(q.Viewer, a.Actor, q.Nonce)
 		return map[string]string{"state": state}, err
 	case "attach":
-		return m.Attach(q.Viewer.Binding, a.Actor)
+		return m.transfer(q.Viewer, a.Actor)
 	case "detach":
 		return struct{}{}, m.Detach(q.Viewer, a.Actor)
 	case "heartbeat":
 		return struct{}{}, m.Heartbeat(q.Viewer, a.Actor)
 	case "stop":
+		m.mu.Lock()
+		job, e := m.access(q.Viewer.Binding, a.Actor)
+		if e == nil && job.writer != "" && job.writer != q.Viewer.Lease && job.views[job.writer].After(m.cfg.Now()) {
+			e = ErrDenied
+		}
+		m.mu.Unlock()
+		if e != nil {
+			return nil, e
+		}
 		return struct{}{}, m.Stop(ctx, q.Viewer.Binding, a.Actor)
 	case "snapshot":
 		return m.Snapshot(q.Viewer, a.Actor)

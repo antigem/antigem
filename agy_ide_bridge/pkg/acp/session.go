@@ -9,49 +9,8 @@ import (
 )
 
 func (m *Manager) createSession(ctx context.Context, v Viewer, a Authority) (string, error) {
-	m.mu.Lock()
-	initial, err := m.viewer(v, a.Actor)
-	if err == nil && initial.dialect == 2 {
-		conn := initial.process.conn
-		conn.mu.Lock()
-		if conn.activity == nil {
-			conn.activity = &activityBook{}
-		}
-		conn.mu.Unlock()
-	}
-	m.mu.Unlock()
-	if err != nil {
-		return "", err
-	}
-	raw, err := m.dispatch(ctx, v, a.Actor, "open/"+v.Generation, "session/new", encode(map[string]any{"cwd": a.Workspace, "mcpServers": []any{}}))
-	if err != nil {
-		return "", err
-	}
-	var result struct {
-		ID string `json:"sessionId"`
-	}
-	if json.Unmarshal(raw, &result) != nil || result.ID == "" || len(result.ID) > 1024 {
-		return "", ErrProtocol
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	r, e := m.viewer(v, a.Actor)
-	if e != nil {
-		return "", e
-	}
-	if r.session != "" {
-		return "", ErrConflict
-	}
-	if r.dialect == 2 {
-		c := r.process.conn
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if err := c.activity.register(result.ID); err != nil {
-			return "", err
-		}
-	}
-	r.session = result.ID
-	return result.ID, nil
+	result, e := m.openSession(ctx, v, a.Actor, "session/new", "", false)
+	return result.Session, e
 }
 
 // The HTTP response denotes durable takeover only. A single owner drains the
@@ -66,7 +25,7 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if err != nil {
 		return err
 	}
-	if !r.grant.Write || !r.workspaceCurrent() || r.session == "" {
+	if v.Lease != r.writer || r.management || r.closedSession || !r.grant.Write || !r.workspaceCurrent() || r.session == "" {
 		return ErrDenied
 	}
 	if r.process.conn.accountView().Blocked {
@@ -177,7 +136,7 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 	if err != nil {
 		return err
 	}
-	if !r.grant.Write || r.turn == "" || r.turn != nonce {
+	if v.Lease != r.writer || !r.grant.Write || r.turn == "" || r.turn != nonce {
 		return ErrStale
 	}
 	c := r.process.conn
@@ -226,7 +185,7 @@ func (m *Manager) decide(v Viewer, actor, ticket, choice string) error {
 	if err != nil {
 		return err
 	}
-	if !r.grant.Decide || !r.workspaceCurrent() {
+	if v.Lease != r.writer || !r.grant.Decide || !r.workspaceCurrent() {
 		return ErrDenied
 	}
 	c := r.process.conn

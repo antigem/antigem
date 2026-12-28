@@ -292,6 +292,9 @@ func (m *Manager) accountSession(ctx context.Context, v Viewer, a Authority, epo
 	if e := m.bindAccount(v, a.Actor, epoch); e != nil {
 		return nil, e
 	}
+	if a.Purpose == "history" {
+		return map[string]bool{"directory": true}, nil
+	}
 	session, e := m.createSession(ctx, v, a)
 	if e != nil {
 		return nil, e

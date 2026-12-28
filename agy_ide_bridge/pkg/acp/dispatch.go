@@ -103,6 +103,16 @@ func (c *Conn) receive(raw []byte) error {
 			if json.Unmarshal(f.Params, &params) != nil || params.Session == "" || params.Update.Tag == "" {
 				return ErrProtocol
 			}
+			if c.stage != nil {
+				current, e := c.stage.add(f.Params)
+				if e != nil {
+					return e
+				}
+				if len(current) > 0 && c.activity != nil {
+					return c.activity.update(current)
+				}
+				return nil
+			}
 			if c.activity != nil {
 				if err := c.activity.update(f.Params); err != nil {
 					return err
@@ -126,6 +136,16 @@ func (c *Conn) receive(raw []byte) error {
 	}
 	if f.Params.Kind() != '{' {
 		return c.reject(f.ID, -32602)
+	}
+	if c.stage != nil && c.stage.replay {
+		switch f.Method {
+		case "session/request_permission":
+			return c.enqueue(frame{ID: f.ID, Result: encode(map[string]any{"outcome": map[string]string{"outcome": "cancelled"}})}, "")
+		case "elicitation/create":
+			return c.enqueue(frame{ID: f.ID, Result: encode(map[string]string{"action": "cancel"})}, "")
+		default:
+			return c.reject(f.ID, -32800)
+		}
 	}
 	if c.stoppingTurn && f.Method == "session/request_permission" {
 		return c.enqueue(frame{ID: f.ID, Result: jsontext.Value(`{"outcome":{"outcome":"cancelled"}}`)}, "")
@@ -241,6 +261,15 @@ func (c *Conn) complete(key string, f frame) error {
 				if e := c.cancelCallback(incoming); e != nil {
 					return e
 				}
+			}
+		}
+	}
+	if stage := c.stage; stage != nil && stage.method == p.method {
+		c.stage = nil
+		if err == nil {
+			err = stage.finish(f.Result, Cursor{c.generation, c.log.seq + 1})
+			if err == nil && c.activity != nil {
+				err = c.activity.register(stage.root)
 			}
 		}
 	}

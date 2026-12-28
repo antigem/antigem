@@ -17,7 +17,9 @@ internal class AcpPreflight(
     val passed get() = report.field("fingerprint").length == 64 && report.list("issues").isEmpty()
     val host get() = report.field("host")
 }
-internal class AcpTestReview(val checked: AcpPreflight, val inspection: JsonObject, val chat: Boolean)
+internal class AcpTestReview(val checked: AcpPreflight, val inspection: JsonObject, val chat: Boolean, val history: Boolean = false) {
+    var excerpt: String? = null
+}
 
 internal class AcpProfileActions(
     val storage: AcpProfileStore, private val bridge: () -> AcpBridge,
@@ -96,10 +98,11 @@ internal class AcpProfileActions(
         }
     }
 
-    suspend fun reviewTest(target: AcpPreflight, chat: Boolean = false): AcpTestReview {
+    suspend fun reviewTest(target: AcpPreflight, chat: Boolean = false, history: Boolean = false): AcpTestReview {
+        require(!history || chat)
         current(target)
         val claim = (if (chat) "acp-" else "probe-") + UUID.randomUUID()
-        val report = target.api.request(if (chat) "profile_chat_review" else "profile_review") {
+        val report = target.api.request(if (history) "profile_history_review" else if (chat) "profile_chat_review" else "profile_review") {
             put("input", target.input)
             put("fingerprint", target.report.text("fingerprint"))
             put("chat", claim)
@@ -107,7 +110,7 @@ internal class AcpProfileActions(
         require(report.text("host") == target.host && report.text("chat") == claim &&
             report.text("profile") == target.draft.id && report.text("program") == target.report.text("program") &&
             report.text("workspace") == target.report.text("cwd") && report["args"] == target.report["args"])
-        return AcpTestReview(target, report, chat).also { synchronized(checked) { pending[target.draft.id] = it } }
+        return AcpTestReview(target, report, chat, history).also { synchronized(checked) { pending[target.draft.id] = it } }
     }
 
     suspend fun test(review: AcpTestReview): Int {
@@ -141,7 +144,7 @@ internal class AcpProfileActions(
         current(check)
         val id = check.draft.id
         if (synchronized(checked) { pending.remove(id) !== review || checked.remove(id) !== check }) throw AcpFailure("stale")
-        return check.api.request(if (review.chat) "profile_start" else "profile_test") {
+        return check.api.request(if (review.history) "profile_history" else if (review.chat) "profile_start" else "profile_test") {
             put("input", check.input); put("fingerprint", check.report.text("fingerprint"))
             put("review", review.inspection.text("id")); put("trust", true)
         }.jsonObject

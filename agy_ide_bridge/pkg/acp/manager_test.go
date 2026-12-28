@@ -19,6 +19,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--acp-history-peer" {
+		os.Exit(runHistoryPeer())
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--acp-auth-peer" {
 		os.Exit(runAccountPeer())
 	}

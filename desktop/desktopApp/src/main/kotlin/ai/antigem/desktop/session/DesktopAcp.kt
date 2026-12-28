@@ -15,8 +15,17 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     private val store = ChatSessionStore()
     val chat = AcpChatBackend(scope, store, directory, endpoint)
     val visible = MutableStateFlow(false)
-    private val drafts = mutableMapOf<String, DesktopComposer>()
-    fun composer(id: String) = drafts.getOrPut(id) { DesktopComposer(Editor(id)) }
+    private val drafts = linkedMapOf<String, DesktopComposer>()
+    fun composer(id: String) = drafts.getOrPut(id) {
+        if (drafts.size>=32) drafts.remove(drafts.keys.first())
+        val saved = chat.drafts.current(id)
+        DesktopComposer(Editor(id,message = saved?.let { PendingMessage(it.text,emptyList()) },
+            anchor=saved?.anchor ?: 0,cursor=saved?.cursor ?: 0))
+    }
+    fun changed(id: String, editor: DesktopComposer, value: androidx.compose.ui.text.input.TextFieldValue) {
+        if (editor.change(value)) chat.drafts.change(id,ai.antigem.data.agent.acp.AcpTextDraft(
+            value.text,value.selection.start,value.selection.end))
+    }
 
     private val storage = object : QueueFiles(directory.resolve("queue")) {
         private var prefs = QueueSettings()
@@ -51,6 +60,7 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
             QueueDecision.QUEUED -> draft.consumed()
             QueueDecision.SEND -> if (chat.submit(text)) draft.consumed()
         }
+        if (draft.field.text.isEmpty()) target()?.let { chat.drafts.change(it.key.chat,ai.antigem.data.agent.acp.AcpTextDraft("")) }
     }
     fun stop() = store.stop(queue, chat)
     fun close() {

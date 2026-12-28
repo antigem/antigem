@@ -135,6 +135,16 @@ Choose a sign-in method from the agent. For browser login, read the full address
 
 Use **Manage account** in a profile chat to review the current account or **Sign out**. Sign-out can affect other sessions using the same provider account. If the account changes or expires, sends and approvals pause. Check the original chat for completed work before starting a new reviewed connection. AntiGem will not replay your last message automatically.
 
+## Find and continue ACP sessions
+
+Choose **ACP** → **History** for local transcripts. Search by title or session ID. **Local title** changes the saved name here. **Hide locally** moves a record to **Show hidden**. **Clear local transcript** removes saved messages on this device only. For an interrupted send, use **Check last request** while the original connection is available. An unknown result needs review before sending again.
+
+To browse the agent’s own sessions, open its saved profile, choose **Check without starting** → **Review agent history access** → **Open agent history**. Review sign-in if asked. **Load more** can be available even after an empty page. Refresh to start over after a repeated cursor. Use the same profile, account, project and additional roots.
+
+**Restore with history** requests the agent’s earlier messages. **Attach without history** connects without asking for replay. v1 support depends on the agent’s load and resume capabilities. With v2, incomplete replay markers can leave the recovered transcript read-only. Historical tools and approvals never run again.
+
+**Rename at agent**, **Close session** and **Delete at agent** are separate operations. Close or finish active work before deleting. If the original session cannot be resumed, select **Start fresh** in local history. Review or clear the proposed text in the profile editor before opening the new chat. The text becomes an editable draft and needs a separate send.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

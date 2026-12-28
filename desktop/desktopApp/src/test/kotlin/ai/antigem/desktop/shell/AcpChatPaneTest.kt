@@ -170,6 +170,56 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun restoreFromSecondPageAndCloseWithoutDeleting() {
+        val peer = System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val project=temp.newFolder()
+        val home=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if (mounted) DesktopTheme(DesktopAppearancePrefs()) {
+                    val scope=rememberCoroutineScope()
+                    val owner=remember { DesktopAcp(scope,home) { api } }
+                    DisposableEffect(owner) { onDispose { owner.close() } }
+                    LaunchedEffect(owner) {
+                        val actions=owner.chat.profiles
+                        val seed=ai.antigem.data.agent.acp.authDraft(requireNotNull(peer),project,2)
+                        val doc=ai.antigem.data.agent.acp.AcpDocuments.parse(
+                            seed.document.toString().replace("--acp-auth-peer","--acp-history-peer"))
+                        val item=actions.storage.save(seed.copy(document=doc))
+                        owner.chat.startProfile(actions.reviewTest(actions.preflight(item),chat=true,history=true),owner::select)
+                    }
+                    AcpLaunchDialog(owner.chat,select=owner::select)
+                    if (owner.visible.collectAsState().value) Box(Modifier.size(680.dp,610.dp)) { AcpChatPane(owner) }
+                }
+            }
+            fun choose(label:String) {
+                waitFor(label)
+                val node=compose.onAllNodesWithText(label).onFirst()
+                if (!node.isDisplayed()) node.performScrollTo()
+                node.assertIsEnabled().performClick()
+            }
+            try {
+                choose(L.acp.moreHistory)
+                waitFor("Last change")
+                choose(L.acp.restoreChat)
+                choose(L.acp.confirmAction)
+                waitFor("history only")
+                compose.onAllNodesWithText("history only").assertCountEquals(1)
+                compose.onNodeWithText(L.acp.allowOnce).assertDoesNotExist()
+                choose(L.acp.endSession)
+                waitFor(L.acp.closeImpact)
+                choose(L.acp.confirmAction)
+                waitFor(L.acp.saved)
+                compose.onNodeWithText("history only").assertExists()
+            } finally {
+                compose.runOnIdle { mounted=false }
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 
