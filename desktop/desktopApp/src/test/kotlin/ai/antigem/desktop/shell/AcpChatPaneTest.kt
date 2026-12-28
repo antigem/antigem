@@ -310,6 +310,52 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun commandRequiresTwoConfirmationsAndDisplaysReleasedOutput() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember { DesktopAcp(scope,home){api} }
+                    DisposableEffect(owner){onDispose {owner.close()}}
+                    LaunchedEffect(owner){
+                        val actions=owner.chat.profiles
+                        val draft=actions.storage.save(ai.antigem.data.agent.acp.jobDraft(requireNotNull(peer),project,1))
+                        owner.chat.startProfile(actions.reviewTest(actions.preflight(draft),chat=true),owner::select)
+                        check(owner.chat.submit("one"))
+                    }
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(550.dp,680.dp)){AcpChatPane(owner)}
+                }
+            }
+            val waiting=L.acp.waitingForYou+" · 1"
+            try {
+                waitFor(waiting)
+                compose.onNodeWithText(waiting).performClick()
+                waitFor(L.acp.jobReview)
+                compose.onNodeWithText(L.acp.jobReview).performScrollTo().performClick()
+                waitFor(L.acp.jobCreate)
+                compose.onNodeWithTag("acpJobStart").assertIsNotEnabled()
+                compose.onNodeWithTag("acpJobOS").performScrollTo().performClick()
+                compose.onNodeWithTag("acpJobStart").assertIsNotEnabled()
+                compose.onNodeWithTag("acpJobNetwork").performScrollTo().performClick()
+                compose.onNodeWithTag("acpJobStart").assertIsEnabled().performScrollTo().performClick()
+                waitFor(L.acp.finished)
+                compose.onNodeWithText(L.acp.jobs).performScrollTo().performClick()
+                waitFor(L.acp.jobTail)
+                compose.onNodeWithText(L.acp.jobTail).performScrollTo().performClick()
+                waitFor("😁done")
+                compose.onNodeWithText(L.acp.jobKill).assertDoesNotExist()
+            }finally{
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun fileAccessRequiresReviewBeforeEachEffect() {
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

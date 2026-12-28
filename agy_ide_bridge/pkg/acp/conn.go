@@ -43,6 +43,9 @@ type request struct {
 	done    chan result
 }
 type callback struct {
+	commands map[string]*terminalPlan
+	internal bool
+	cancel   chan struct{}
 	previews map[string]*fileProposal
 	decision *Decision
 	bytes    int
@@ -57,6 +60,8 @@ type write struct {
 }
 
 type Conn struct {
+	terminals       terminalBook
+	items           map[liveItemID]*LiveItem
 	childPaths      map[string]childRoot
 	toolDetails     map[[2]string]jsontext.Value
 	managed         bool
@@ -344,6 +349,9 @@ type outbound struct {
 }
 
 func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
+	if method == "tool_call/cancel" || method == "terminal/cancel" {
+		return nil, ErrItemGone
+	}
 	c.mu.Lock()
 	if method == "session/prompt" && c.controls.view.Held || (method == "session/set_config_option" || method == "session/set_mode") && c.controls.writeAt != 0 && c.controls.writeAt != c.controls.view.Revision {
 		c.mu.Unlock()
@@ -362,9 +370,13 @@ func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 			return nil, ErrDenied
 		}
 	}
+	defer c.mu.Unlock()
+	return c.queueLocked(method, params)
+}
+
+func (c *Conn) queueLocked(method string, params jsontext.Value) (*outbound, error) {
 	if len(c.wait) >= c.limits.InFlight {
 		c.log.counts.Rejected++
-		c.mu.Unlock()
 		return nil, ErrCapacity
 	}
 	c.next++
@@ -379,7 +391,6 @@ func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 			c.activity.prompt = pending.work
 		}
 	}
-	c.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}

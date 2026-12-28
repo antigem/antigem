@@ -276,7 +276,7 @@ internal class AcpChatBackend(
         if (!warning) {
             bindDecisions(session)
             val policies=state.check.report.obj("policies")
-            if (state.dialect==1 && listOf("filesRead","filesWrite").any{ policies[it]==JsonPrimitive(true) }) {
+            if (state.dialect==2 || listOf("filesRead","filesWrite","terminal").any{ policies[it]==JsonPrimitive(true) }) {
                 val owner=decisions.value
                 scope.launch {
                     try {owner?.refresh()}catch(e:CancellationException){throw e}catch(_:Exception){}
@@ -688,6 +688,7 @@ internal class AcpChatBackend(
                 question.value=inbox.pending.firstOrNull()?.let { AcpQuestion(it.ticket,it.title) }
             }
         }
+        decisions.value?.jobs?.preview=s.preview!=null
     }
 
     fun openDecisions(id: String) {
@@ -816,7 +817,7 @@ internal class AcpChatBackend(
                 val preview = s.preview ?: error("Unexpected preview acknowledgment")
                 messages.value = preview.inserted(requireNotNull(params).text("messageId"), nonce, messages.value)
             }
-            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file")) {
+            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create")) {
                 decisions.value?.refresh()
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
@@ -838,7 +839,7 @@ internal class AcpChatBackend(
                 }
                 if(params.text("sessionId")==s.binding.peer)messages.value=s.projection.v1(messages.value,update,live=true)
             }
-            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file") &&
+            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file","terminal/create") &&
                 alerts.value?.pending?.any { it.ticket==e.field("ticket") } == true) decisions.value?.refresh()
             "turn_end" -> {
                 requireNotNull(params)
@@ -854,8 +855,8 @@ internal class AcpChatBackend(
         val before = messages.value
         val last = before.lastOrNull() ?: return
         val finished = before.dropLast(1).map { if(it.isStreaming)it.copy(isStreaming=false) else it } + last.copy(isStreaming = false,
-            toolCalls = last.toolCalls.map { if (it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
-            content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else L.acp.unconfirmed })
+            toolCalls = last.toolCalls.map { if (s.preview==null && it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
+            content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else if (last.toolCalls.isNotEmpty() && reason=="end_turn") "" else L.acp.unconfirmed })
         val nonce = queueTurn.value?.id
         val compact=withContext(io) {
             val stored=history.save(s.binding.chat, finished)

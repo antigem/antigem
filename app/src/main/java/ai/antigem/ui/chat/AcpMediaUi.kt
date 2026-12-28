@@ -104,11 +104,12 @@ internal fun acpText(text:String)=buildAnnotatedString {
                             "FAILED"->L.acp.toolFailed
                             "TERMINATED"->L.acp.toolStopped
                             "PAUSED"->L.acp.toolPaused
+                            "PENDING"->L.acp.jobQueue
                             else->L.acp.toolWorking
                         },style=MaterialTheme.typography.labelMedium)
                         if(expanded) {
                             val detail by backend.activity.collectAsState()
-                            AcpToolDetail(detail,tool.id)
+                            AcpToolDetail(detail,tool.id,backend.decisions.collectAsState().value)
                         }
                     }
                 }
@@ -164,7 +165,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
     }
 }
 
-@Composable private fun AcpToolDetail(state:AcpActivity,id:String) {
+@Composable private fun AcpToolDetail(state:AcpActivity,id:String,requests:AcpDecisions?=null) {
     val detail=state.tools[id] ?: return
     var raw by remember(id){mutableStateOf(false)}
     Text(L.acp.displayOnly,style=MaterialTheme.typography.labelSmall)
@@ -181,7 +182,13 @@ internal fun acpText(text:String)=buildAnnotatedString {
                 if ("changes" in block)ProfileLabel(L.acp.diff,AcpContent.visible(block.getValue("changes").pretty()))
                 if ("patch" in block)ProfileLabel(L.acp.diffPatch,AcpContent.visible(block.obj("patch").field("text")))
             }
-            "terminal"->ProfileLabel(L.acp.displayTerminal,AcpContent.visible(state.terminals[block.field("terminalId")]?.field("text").orEmpty()))
+            "terminal"->{
+                val handle=block.field("terminalId")
+                val display=state.terminals[handle]
+                if(display!=null)ProfileLabel(L.acp.displayTerminal,AcpContent.visible(display.field("text")))
+                else if(requests!=null&&!requests.jobs.preview)JobTailButton(requests,handle)
+                else ProfileLabel(L.acp.displayTerminal,AcpContent.visible(handle))
+            }
             "session"->ProfileLabel(L.acp.sessionId,AcpContent.visible(block.field("sessionId")))
             else->Text(L.acp.unsupportedBlock)
         }
@@ -398,6 +405,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
             var expanded by remember(id){mutableStateOf(false)}
             Text(L.acp.displayTerminal+" · "+AcpContent.visible(id),style=MaterialTheme.typography.titleMedium)
             Text(AcpContent.visible(terminal.field("command")))
+            TerminalMetadata(id,terminal,state)
             if("exitStatus" in terminal)ProfileLabel(L.acp.authExit,AcpContent.visible(terminal.obj("exitStatus").toString()))
             TextButton(onClick={expanded=!expanded}){Text(if(expanded)L.acp.hideDetails else L.acp.moreDetails)}
             if(expanded)SelectionContainer{Text(terminal.field("text"),fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}

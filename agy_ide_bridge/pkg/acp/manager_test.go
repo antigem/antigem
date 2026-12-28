@@ -19,6 +19,12 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--acp-terminal-peer" {
+		os.Exit(runTerminalPeer())
+	}
+	if len(os.Args) > 2 && os.Args[1] == "--acp-terminal-child" {
+		os.Exit(runTerminalChild(os.Args[2]))
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--acp-file-peer" {
 		os.Exit(runFilePeer())
 	}

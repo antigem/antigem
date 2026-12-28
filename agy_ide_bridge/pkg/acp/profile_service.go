@@ -169,6 +169,7 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	}
 	spec.Features.BooleanOptions = chat || options
 	if chat {
+		spec.Features.Terminal = out.Policies["terminal"] && terminalSupported()
 		spec.Features.FilesRead = out.Policies["filesRead"]
 		spec.Features.FilesWrite = out.Policies["filesWrite"]
 		spec.Features.Forms = out.Policies["questions"]

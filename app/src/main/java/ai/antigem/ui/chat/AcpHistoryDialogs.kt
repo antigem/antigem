@@ -24,7 +24,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     else -> L.acp.loadFailed
 }
 
-@Composable private fun HistorySheet(
+@Composable internal fun HistorySheet(
     title: String, busy: Boolean, message: String?, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -238,7 +238,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
         TextButton(onClick=backend::showControls){Text(L.acp.controls)}
         TextButton(onClick=backend::manageAccount){Text(L.acp.authManage)}
         val requests by backend.decisions.collectAsState()
-        requests?.let { FileAccessButton(it) }
+        requests?.let { FileAccessButton(it); JobsButton(it,backend) }
         if (closable) TextButton(enabled=!busy,onClick={confirm=true}) {Text(L.acp.endSession)}
     }
     failure?.let { Text(it,color=MaterialTheme.colorScheme.error) }

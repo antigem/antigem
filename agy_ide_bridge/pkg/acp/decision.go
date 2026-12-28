@@ -20,6 +20,7 @@ type Decision struct {
 	Path                    string  `json:"path,omitempty"`
 	Start                   *uint32 `json:"start,omitzero"`
 	Limit                   *uint32 `json:"limit,omitzero"`
+	command                 *terminalCreate
 	file                    *textRequest
 	Ticket                  string           `json:"ticket"`
 	Proof                   string           `json:"proof"`
@@ -49,6 +50,7 @@ type DecisionReply struct {
 }
 
 type Inbox struct {
+	Terminal   bool       `json:"terminal,omitempty"`
 	FilesRead  bool       `json:"filesRead,omitempty"`
 	FilesWrite bool       `json:"filesWrite,omitempty"`
 	Profile    string     `json:"profile"`
@@ -77,6 +79,8 @@ func (c *Conn) offer(f frame, ticket string) (*Decision, error) {
 	d := &Decision{Ticket: ticket, Proof: hashKey(c.generation, ticket, string(f.ID), string(f.Params)),
 		Created: now.UnixMilli(), Expires: now.Add(c.limits.Decision).UnixMilli()}
 	switch f.Method {
+	case "terminal/create":
+		return d, c.terminalOffer(f, d)
 	case "fs/read_text_file", "fs/write_text_file":
 		return d, c.fileOffer(f, d)
 	case "session/request_permission":
@@ -331,7 +335,7 @@ func (m *Manager) decisions(v Viewer, actor string) (Inbox, error) {
 	if c.auth.blocked {
 		return Inbox{}, ErrAccount
 	}
-	out := Inbox{FilesRead: r.dialect == 1 && c.features.FilesRead, FilesWrite: r.dialect == 1 && c.features.FilesWrite,
+	out := Inbox{Terminal: r.dialect == 1 && (c.features.Terminal || len(c.terminals.jobs) > 0 || len(c.terminals.recent) > 0), FilesRead: r.dialect == 1 && c.features.FilesRead, FilesWrite: r.dialect == 1 && c.features.FilesWrite,
 		Profile: r.grant.Profile, Account: r.grant.Account, Host: m.journal.host, Workspace: r.grant.Workspace,
 		Chat: v.Chat, Root: r.session, Generation: v.Generation, Persistent: r.mayPersist()}
 	for _, cb := range c.incoming {
@@ -377,10 +381,10 @@ func (m *Manager) resolveDecision(v Viewer, actor, ticket string, reply Decision
 			d.parent != "" && c.wait[d.parent] == nil || d.Session != "" && !c.knownSession(d.Session) {
 			return nil, ErrStale
 		}
-		if d.claim != "" && (d.claim != v.Lease || d.file != nil) {
+		if d.claim != "" && (d.claim != v.Lease || d.file != nil || d.command != nil) {
 			return nil, ErrStale
 		}
-		if reply.Action == "decline" && d.file != nil {
+		if reply.Action == "decline" && (d.file != nil || d.command != nil) {
 			return struct{}{}, c.answer(key, cb, rpcError(cb.id, -32603), "answered")
 		}
 		if reply.Action == "cancel" {

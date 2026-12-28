@@ -53,7 +53,7 @@ import kotlinx.serialization.json.*
             try {job()}
             catch(e:CancellationException){throw e}
             catch(e:Exception){
-                issue=if(d.kind.startsWith("file_"))fileIssue(e) else when((e as? AcpFailure)?.reason){
+                issue=if(d.kind=="terminal")jobIssue(e) else if(d.kind.startsWith("file_"))fileIssue(e) else when((e as? AcpFailure)?.reason){
                     "invalid_form"->L.acp.invalidAnswer
                     "browser"->L.acp.authBrowserFailed
                     else->L.acp.decisionGone
@@ -104,6 +104,7 @@ import kotlinx.serialization.json.*
                     Text(AcpContent.visible(d.title),style=MaterialTheme.typography.titleMedium)
                     if(d.description.isNotBlank())Text(AcpContent.visible(d.description))
                     when (d.kind) {
+                        "terminal" -> TerminalRequest(requests,d,sending,::act)
                         "file_read","file_write" -> FileRequest(requests,d,sending,::act)
                         "permission"->{
                             Text(L.acp.decisionWarning,style=MaterialTheme.typography.bodySmall)

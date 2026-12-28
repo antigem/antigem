@@ -374,6 +374,12 @@ func (m *Manager) manageSession(ctx context.Context, op string, v Viewer, actor,
 		return r.pages.add(result, r.grant.Workspace, caps)
 	case "session_close":
 		r.closedSession = true
+		c.mu.Lock()
+		err := c.withdrawTerminals()
+		c.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
 	case "session_delete":
 		delete(r.pages.known, id)
 	case "session_rename":

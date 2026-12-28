@@ -179,6 +179,14 @@ For a write, save or resolve any pending editor changes first. Compare **Change 
 
 Use **File access** to withdraw read or write access for this session. To restore a change with write access enabled, choose the path or enter its original absolute path under **File checkpoints**. Choose **Review checkpoint** and compare the contents before **Restore checkpoint** or **Remove the created file**. After a disconnect, check the file on the original host with the same profile, project and account. Review any later edits manually before trying again.
 
+## Run and stop ACP commands
+
+For a v1 profile on a supported host, enable **terminal** in **Advanced** and review a new launch. Open **Waiting for your decision** → **Review command**. Check the executable, arguments, working directory, environment and limits. The command runs as the host user and can access files or the network. Confirm both risks only if you trust the command, then choose **Run once**. Decline requests for credentials and use the account’s private sign-in flow instead.
+
+In **Running work**, choose **Retained output** to inspect the latest output. **Stop command** ends the command but keeps its handle. **Release terminal** also removes the agent’s access to that handle. **Withdraw terminal access** stops these commands and rejects new terminal requests for this session. Closing the panel leaves running work alone. A disconnected viewer can return to the same live session. If the host restarted, review **Host process record** and check the program on that host. Never use an old process ID alone to decide what to stop.
+
+For v2 Preview, **Running work** shows the agent’s display terminals and tool calls. These displays cannot accept input. **Request cancellation** appears only when the agent offers it for that exact item. Wait for the terminal exit or tool status. A finished chat reply can leave a command running.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

@@ -45,7 +45,7 @@ private class AcpTerminalBytes {
         // Keep incomplete trailing sequences for the next independent packet.
         decoder.decode(ByteBuffer.wrap(bytes),chars,false)
         chars.flip()
-        return AcpContent.visible(chars.toString())
+        return acpTerminalText(chars.toString().replace("\r\n","\n"))
     }
 }
 

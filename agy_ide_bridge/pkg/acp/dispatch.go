@@ -3,6 +3,7 @@ package acp
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"strings"
 	"time"
 
 	"gemini-server/pkg/acp/internal/contract"
@@ -136,6 +137,7 @@ func (c *Conn) receive(raw []byte) error {
 			}
 			switch params.Update.Tag {
 			case "tool_call", "tool_call_update", "terminal_update":
+				c.trackItem(f.Params)
 				if err := c.withdrawChanged(f.Params); err != nil {
 					return err
 				}
@@ -180,7 +182,7 @@ func (c *Conn) receive(raw []byte) error {
 			return c.reject(f.ID, -32800)
 		}
 	}
-	if c.stoppingTurn && (f.Method == "fs/read_text_file" || f.Method == "fs/write_text_file") {
+	if c.stoppingTurn && (f.Method == "terminal/create" || f.Method == "fs/read_text_file" || f.Method == "fs/write_text_file") {
 		return c.reject(f.ID, -32800)
 	}
 	if c.stoppingTurn && f.Method == "elicitation/create" {
@@ -200,6 +202,9 @@ func (c *Conn) receive(raw []byte) error {
 	}
 	if c.auth.blocked {
 		return c.reject(f.ID, -32800)
+	}
+	if c.managed && strings.HasPrefix(f.Method, "terminal/") && f.Method != "terminal/create" {
+		return c.terminalMethod(key, f)
 	}
 	ticket := uuid.NewString()
 	var browser *BrowserRequest
@@ -390,6 +395,9 @@ func (c *Conn) answer(key string, cb *callback, f frame, kind string) error {
 		return err
 	}
 	cb.timer.Stop()
+	if cb.cancel != nil {
+		close(cb.cancel)
+	}
 	delete(c.incoming, key)
 	c.held -= cb.bytes
 	c.emit(Event{Kind: kind, Method: cb.event.Method, Ticket: cb.event.Ticket})
@@ -414,7 +422,7 @@ func (c *Conn) Reply(generation, ticket string, body jsontext.Value, fault *Faul
 		if cb.event.Ticket != ticket {
 			continue
 		}
-		if cb.decision != nil || cb.browser != nil {
+		if cb.internal || cb.decision != nil || cb.browser != nil {
 			return ErrDenied
 		}
 		f := frame{ID: cb.id, Result: body}

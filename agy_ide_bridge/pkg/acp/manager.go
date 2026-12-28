@@ -310,7 +310,7 @@ func (m *Manager) watch(r *run) {
 				continue
 			}
 			snap := r.process.conn.Snapshot()
-			if snap.Dialect == 2 || snap.Metrics.Pending > 0 || snap.Metrics.Callbacks > 0 {
+			if snap.Dialect == 2 || snap.Metrics.Pending > 0 || snap.Metrics.Callbacks > 0 || r.process.conn.hasTerminals() {
 				continue
 			}
 		}

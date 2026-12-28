@@ -191,6 +191,10 @@ func prepare(spec Launch) (plan, error) {
 // This prevents a name swap. It cannot contain an untrusted process or
 // prevent in-place writes by the same OS principal.
 func (p plan) start(ctx context.Context, cmd *exec.Cmd) error {
+	return p.startChecked(ctx, cmd, nil)
+}
+
+func (p plan) startChecked(ctx context.Context, cmd *exec.Cmd, authorized func() bool) error {
 	if !p.rootsCurrent() {
 		return ErrStale
 	}
@@ -225,6 +229,9 @@ func (p plan) start(ctx context.Context, cmd *exec.Cmd) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if authorized != nil && !authorized() {
+		return ErrStale
 	}
 	if cmd.Start() != nil {
 		return ErrLaunch

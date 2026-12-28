@@ -94,7 +94,9 @@ func (c *Conn) Snapshot() Snapshot {
 	s.Metrics.RetainedBytes = b.bytes + b.recoveryBytes
 	s.Metrics.DiagnosticBytes = b.diagnostics.Load()
 	for _, p := range c.incoming {
-		s.Pending = append(s.Pending, p.event.copy())
+		if !p.internal {
+			s.Pending = append(s.Pending, p.event.copy())
+		}
 	}
 	sort.Slice(s.Pending, func(i, j int) bool { return s.Pending[i].Seq < s.Pending[j].Seq })
 	return s

@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP15 · Separate ACP track
+
+The existing Go host supervises v1 terminals and validates item cancellation. Shared Android and desktop controls handle approval, output inspection and recovery. Browser, interactive login, SSH and Termux shell UI remain independent. [Evidence](../acp_docs/EVIDENCE.md#acp15). Migration phase totals and next step are unchanged.
+
 ### 29 December 2026 · ACP14 · Separate ACP track
 
 Scoped v1 file previews and checkpoints now share Kotlin and the existing Go host service. Android integrates local unsaved editor text by explicit choice. Desktop uses saved copies. Runtime file and permission behavior on physical devices and other operating systems remains separate. [Evidence](../acp_docs/EVIDENCE.md#acp14). Migration phase totals and next step are unchanged.

@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP14 accepted for the tested scope.** 15/24 phases accepted, 45/72 numbered work items, 15/24 scenario groups and 15/24 exit reviews completed. [Evidence](EVIDENCE.md#acp14)
+**29 December 2026 · ACP15 accepted for the tested scope.** 16/24 phases accepted, 48/72 numbered work items, 16/24 scenario groups and 16/24 exit reviews completed. [Evidence](EVIDENCE.md#acp15)
 
-**Next step** — [ACP15.1](ROADMAP.md#acp15) · Supervise approved v1 commands and independently supported v2 item cancellation.
+**Next step** — [ACP16.1](ROADMAP.md#acp16) · Review scoped MCP declarations and host service access.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -27,7 +27,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp12"></a>[ACP12](ROADMAP.md#acp12) | Render complete working conversations | Accepted | 3/3 | [T12 passed](EVIDENCE.md#acp12) | Reviewed |
 | <a id="acp13"></a>[ACP13](ROADMAP.md#acp13) | Answer approvals and questions safely | Accepted | 3/3 | [T13 passed](EVIDENCE.md#acp13) | Reviewed |
 | <a id="acp14"></a>[ACP14](ROADMAP.md#acp14) | Serve scoped v1 file requests | Accepted | 3/3 | [T14 passed](EVIDENCE.md#acp14) | Reviewed |
-| <a id="acp15"></a>[ACP15](ROADMAP.md#acp15) | Manage terminals and running work | Planned | 0/3 | T15 pending | Pending |
+| <a id="acp15"></a>[ACP15](ROADMAP.md#acp15) | Manage terminals and running work | Accepted | 3/3 | [T15 passed](EVIDENCE.md#acp15) | Reviewed |
 | <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Planned | 0/3 | T16 pending | Pending |
 | <a id="acp17"></a>[ACP17](ROADMAP.md#acp17) | Show native children and return work | Planned | 0/3 | T17 pending | Pending |
 | <a id="acp18"></a>[ACP18](ROADMAP.md#acp18) | Operate across devices and headless hosts | Planned | 0/3 | T18 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP15
+
+The v1 terminal lifecycle now runs approved commands with a bounded tail, deadlines, explicit process supervision and owner-only inspection. Wait cancellation, kill and release have separate meanings. The v2 panel uses fresh per-item capability tokens and shows paused work, process references and exit status even while the foreground is idle. A prior PID never authorizes an action. [Results and recovery](EVIDENCE.md#acp15).
 
 ### 29 December 2026 · ACP14
 

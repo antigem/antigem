@@ -73,6 +73,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Job          TerminalAction   `json:"job,omitzero"`
 	File         FileAction       `json:"file,omitzero"`
 	Answer       DecisionReply    `json:"answer,omitzero"`
 	Blocks       []jsontext.Value `json:"blocks,omitempty"`
@@ -143,6 +144,16 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrTerminal):
+			fail(403, "terminal_invalid")
+		case errors.Is(err, ErrTerminalProgram):
+			fail(400, "terminal_program")
+		case errors.Is(err, ErrTerminalHost):
+			fail(409, "terminal_host")
+		case errors.Is(err, ErrTerminalGone):
+			fail(409, "terminal_gone")
+		case errors.Is(err, ErrItemGone):
+			fail(409, "item_gone")
 		case errors.Is(err, ErrFileScope):
 			fail(403, "file_scope")
 		case errors.Is(err, ErrFileEditor):
@@ -219,6 +230,12 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "terminal_review", "terminal_start", "terminal_jobs", "terminal_output", "terminal_signal", "terminal_withdraw", "item_cancel":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.terminalOperation(ctx, op, q, localActor)
 	case "file_preview", "file_apply", "file_withdraw", "file_checkpoints", "file_checkpoint_preview", "file_checkpoint_restore":
 		m, e := s.open()
 		if e != nil {

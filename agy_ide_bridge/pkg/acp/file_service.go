@@ -186,7 +186,7 @@ func (c *Conn) fileOffer(f frame, d *Decision) error {
 	return nil
 }
 
-type fileTicket struct {
+type effectTicket struct {
 	r       *run
 	view    Viewer
 	key     string
@@ -195,8 +195,8 @@ type fileTicket struct {
 	roots   []string
 }
 
-func (m *Manager) fileOwner(view Viewer, actor, ticket, proof string) (fileTicket, error) {
-	var t fileTicket
+func (m *Manager) effectOwner(view Viewer, actor, ticket, proof string, command bool) (effectTicket, error) {
+	var t effectTicket
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, e := m.viewer(view, actor)
@@ -214,21 +214,25 @@ func (m *Manager) fileOwner(view Viewer, actor, ticket, proof string) (fileTicke
 	}
 	for key, cb := range c.incoming {
 		d := cb.decision
-		if d == nil || d.file == nil || d.Ticket != ticket || d.Proof != proof || d.claim != "" || d.Expires <= time.Now().UnixMilli() {
+		if d == nil || (command && d.command == nil || !command && d.file == nil) || d.Ticket != ticket || d.Proof != proof || d.claim != "" || d.Expires <= time.Now().UnixMilli() {
 			continue
 		}
 		allowed, e := r.effectiveRoots(c, d.Session)
 		if e != nil {
 			return t, e
 		}
-		return fileTicket{r, view, key, cb, *d.file, allowed}, nil
+		item := effectTicket{r: r, view: view, key: key, cb: cb, roots: allowed}
+		if d.file != nil {
+			item.request = *d.file
+		}
+		return item, nil
 	}
 	return t, ErrStale
 }
 
 // withCurrent linearizes a decision with cancellation, revocation and the
-// last workspace check. File bytes are prepared outside both protocol locks.
-func (m *Manager) withCurrent(t fileTicket, fn func(*Conn) error) error {
+// last workspace check. File bytes and executable reviews are prepared outside both protocol locks.
+func (m *Manager) withCurrent(t effectTicket, fn func(*Conn) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, e := m.viewer(t.view, t.r.grant.Actor)
@@ -281,7 +285,7 @@ func (m *Manager) fileOperation(op string, q localRequest, actor string) (any, e
 	if strings.HasPrefix(op, "file_checkpoint") {
 		return m.fileCheckpoint(op, q, actor)
 	}
-	t, e := m.fileOwner(q.Viewer, actor, q.Ticket, q.Answer.Proof)
+	t, e := m.effectOwner(q.Viewer, actor, q.Ticket, q.Answer.Proof, false)
 	if e != nil {
 		return nil, e
 	}

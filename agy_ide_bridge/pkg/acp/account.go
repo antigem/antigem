@@ -190,6 +190,7 @@ func (c *Conn) accountChange(next AuthStatus, force bool) error {
 			go c.onAccountChange()
 		}
 		b.blocked = true
+		c.terminals.stop()
 		if c.activity != nil && c.activity.prompt != nil && !c.activity.prompt.delivered {
 			c.activity.prompt.outcome <- "unconfirmed"
 			c.activity.prompt.delivered = true

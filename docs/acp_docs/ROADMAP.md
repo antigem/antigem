@@ -239,11 +239,11 @@ After ACP13 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record
 
 After ACP13–14 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp15)
 
-- [ ] **ACP15.1** Implement the complete v1 terminal group on capable hosts. Bind commands, argument arrays, environment, cwd, output limits, exit code, signal and cleanup to the requesting session.
-- [ ] **ACP15.2** Handle concurrent output, wait, kill and release. Track detached jobs and inspect ambiguity after connection loss. Keep interactive login in a separate protected process.
-- [ ] **ACP15.3** For v2 expose output-only terminals, paused calls and independently advertised item cancellation. Handle terminal resize metadata and process association without turning a display into a writable shell.
-- [ ] **ACP15.T** T15 · Exercise multibyte boundaries, high output, exit before wait, wait cancellation, release while running, orphaned descendants, control sequences and a display terminal surviving foreground idle.
-- [ ] **ACP15.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP15.1** Implement the complete v1 terminal group on capable hosts. Bind commands, argument arrays, environment, cwd, output limits, exit code, signal and cleanup to the requesting session.
+- [x] **ACP15.2** Handle concurrent output, wait, kill and release. Track detached jobs and inspect ambiguity after connection loss. Keep interactive login in a separate protected process.
+- [x] **ACP15.3** For v2 expose output-only terminals, paused calls and independently advertised item cancellation. Handle terminal resize metadata and process association without turning a display into a writable shell.
+- [x] **ACP15.T** T15 · Exercise multibyte boundaries, high output, exit before wait, wait cancellation, release while running, orphaned descendants, control sequences and a display terminal surviving foreground idle.
+- [x] **ACP15.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Withhold the v1 terminal group if any required operation cannot be met. Keep outstanding process inspection available.
 

@@ -28,7 +28,7 @@ import kotlinx.serialization.json.*
 @Serializable internal data class AcpInbox(
     val chat:String,val generation:String,val root:String,val profile:String,val account:String,
     val workspace:String,val host:String,val persistent:Boolean,val pending:List<AcpDecision>,
-    val filesRead:Boolean=false,val filesWrite:Boolean=false,
+    val filesRead:Boolean=false,val filesWrite:Boolean=false,val terminal:Boolean=false,
 )
 
 internal object AcpAnswers {
@@ -100,6 +100,7 @@ internal class AcpDecisions(
     val open=MutableStateFlow(false)
     val answers=MutableStateFlow<Map<String,JsonObject>>(emptyMap())
     val selected=MutableStateFlow<String?>(null)
+    val jobs=AcpJobs(api,::scope,{inbox.value?.pending.orEmpty()},{refresh()})
     val files=AcpFiles(api,::scope,{inbox.value},{refresh()})
     private val serial=Mutex()
     private var closed=false

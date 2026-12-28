@@ -137,7 +137,9 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
                     "failed" -> "FAILED"
                     "cancelled" -> "TERMINATED"
                     "paused" -> "PAUSED"
-                    "in_progress", "pending" -> "RUNNING"
+                    "in_progress" -> "RUNNING"
+                    "pending" -> "PENDING"
+                    null -> if ("status" in u || index<0) "PENDING" else prior.status
                     else -> prior.status
                 })
                 if (index == -1 && restoring && rows.lastOrNull()?.role != MessageRole.ASSISTANT) {
