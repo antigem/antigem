@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP18 · Separate ACP track
+
+The ACP chat slice adds authenticated, grant-specific use of Device Link and Linux operator control. Automated client, headless and transport results apply to synthetic peers only. The broader Device Link, workspace handoff and hardware acceptance criteria remain open. [Evidence](../acp_docs/EVIDENCE.md#acp18). Migration phase totals and next step are unchanged.
+
 ### 29 December 2026 · ACP17 · Separate ACP track
 
 The host now distinguishes provider-owned children and app-owned dedicated workers. Shared Android and desktop controls support inspection, approval, report delivery, grouped results and explicit return to the parent. No automatic model billing or expansion of native agent authority. [Evidence](../acp_docs/EVIDENCE.md#acp17). Migration phase totals and next step are unchanged.

@@ -90,7 +90,8 @@ Flags:
   --link-ipc                Authenticated inherited pipes (requires --link-only)
   --link-only               Private lifecycle control only, allow in-process promotion
   --headless                Noninteractive bridge with a dedicated Link UDP bind
-  --headless-agents <list>  Required with --headless: none or comma-separated agy,claude,codex,opencode,dsh
+  --headless-agents <list>  Required with --headless: none or comma-separated agy,claude,codex,opencode,dsh,acp
+  --acp-bin <path>          Absolute ACP adapter path for the headless operator with --link-identity
   --headless-root ro:/path|rw:/path  Explicit workspace root, repeatable (agents need a writable default)
   --headless-version <version>       Refuse a different bridge version at startup
   --link-state <directory>  Absolute private installation directory (required for managed roles)

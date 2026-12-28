@@ -84,7 +84,7 @@ internal class LinkWire(
     fun request(command: LinkCommand, bytes: ByteArray? = null, count: Int = 0): Pair<LinkState, ByteArray> {
         require(command != LinkCommand.HELLO)
         if (command == LinkCommand.ENROLL) require(bytes != null && count == bytes.size && count in 1..4096)
-        else if (command == LinkCommand.SERVICE) require(bytes != null && count == bytes.size && count == 212)
+        else if (command == LinkCommand.SERVICE) require(bytes != null && count == bytes.size && (count == 212 || count in 188..(188+14*1024) && bytes[128].toInt()==10))
         else if (command == LinkCommand.CHUNK) require(bytes != null && count in 1..minOf(bytes.size, LINK_CHUNK))
         else require(bytes == null && count == 0)
         sequence++

@@ -41,6 +41,8 @@ type capability struct {
 // Declaring scope does not enable a handler. Only a host adapter can bind a
 // concrete resource and its live ownership and OS permission check.
 var capabilities = map[operation]capability{
+	chatCancel:        {1, "turn", "Stop the current foreground submission", "active turn", true},
+	chatHandoff:       {1, "conversation", "Export the reviewed public handoff", "reviewed handoff", true},
 	deviceMetadata:    {1, "device", "Read bridge version, operating system and runtime role", "none", false},
 	agentStatus:       {1, "agent", "Check whether this agent is running", "local manager", false},
 	projectList:       {1, "root", "List project names in this root", "directory access", false},
@@ -132,6 +134,7 @@ type review struct {
 }
 
 type grant struct {
+	writer func(bool) bool
 	handle [32]byte
 	watch  *projectSubscription
 	shared bool
@@ -213,7 +216,7 @@ func (p *hostPolicy) issueLocked(r *review, choice string, until int64) error {
 		return errBusy
 	}
 	for _, g := range p.grants {
-		if g.Peer == r.Peer && g.target == r.target {
+		if g.target == r.target && (g.Peer == r.Peer || r.Operation == chatWrite || r.Operation == chatApprove || r.Operation == chatCancel) {
 			return errBusy
 		}
 	}
@@ -240,6 +243,19 @@ func (p *hostPolicy) issueLocked(r *review, choice string, until int64) error {
 	default:
 		return errDenied
 	}
+	if g.Operation == chatWrite && g.session != nil && g.session.owner != nil && g.session.owner.services != nil {
+		if list := g.session.owner.services.Load(); list != nil {
+			for _, entry := range list.table {
+				if entry.target == g.target && entry.conversation != nil && entry.conversation.Writer != nil {
+					g.writer = entry.conversation.Writer
+					if !g.writer(true) {
+						return errBusy
+					}
+					break
+				}
+			}
+		}
+	}
 	p.grants[g.ID] = g
 	if g.session == nil {
 		if err := p.save(); err != nil {
@@ -263,6 +279,10 @@ func (p *hostPolicy) issueLocked(r *review, choice string, until int64) error {
 // remote lane is stalled. A handler must release its resources on Done.
 func (p *hostPolicy) remove(g *grant, outcome string) {
 	delete(p.grants, g.ID)
+	if g.writer != nil {
+		g.writer(false)
+		g.writer = nil
+	}
 	g.watch = nil
 	if g.timer != nil {
 		g.timer.Stop()

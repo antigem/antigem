@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
  * picker constitutes permission to execute a program. */
 @Composable
 internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = true, select: (String) -> Unit) {
+    val link by backend.link.open.collectAsState()
+    if(link){
+        AcpLinkPanel(backend,allowLaunch)
+        return
+    }
     val login by backend.login.collectAsState()
     val pending = login
     if (pending != null) {
@@ -88,6 +93,8 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = tru
 @Composable
 internal fun AcpTurnControls(backend: AcpChatBackend) {
     val request by backend.question.collectAsState()
+    val remoteWriter by backend.linkedWriter.collectAsState()
+    if(remoteWriter)Text(L.acp.linkHold,color=MaterialTheme.colorScheme.error)
     val agentLabel by backend.agentLabel.collectAsState()
     val example by backend.example.collectAsState()
     val reason by backend.outcome.collectAsState()

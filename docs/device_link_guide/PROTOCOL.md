@@ -163,3 +163,29 @@ Reserve scheduler capacity, cap per-peer concurrency and reduce bulk sending whe
 ## Media and remote reachability
 
 Bind signaling and media identities to the authenticated peer and purpose. Apply [WebRTC security architecture](https://www.rfc-editor.org/rfc/rfc8827.html), [ICE](https://www.rfc-editor.org/rfc/rfc8445.html) and [TURN](https://www.rfc-editor.org/rfc/rfc8656.html) to media. Link reachability has its own tested paths. A native WebRTC library does not require a browser UI. Do not assume TURN can relay arbitrary app traffic without a defined implementation.
+
+## ACP conversations on v1.1
+
+[ACP18 scope](../acp_docs/ARCHITECTURE.md#acp18-device-link-boundaries) · [Go codec](../../agy_ide_bridge/pkg/devicelink/acp.go) · [Kotlin codec](../../app/src/main/java/ai/antigem/data/devicelink/LinkedServices.kt)
+
+The authenticated chat lane accepts tag 10, schema 1 on permanent paired connections. A separate approved capability is required for every operation. Borrowed desktop readers remain limited to their named reads. The full host UI can use the existing loopback bridge through its framed-header middleware. The Link-only client uses the same records through DL02 service capability 4.1. Neither path exposes HTTP, shell or arbitrary RPC operations to the peer.
+
+| Bytes | Network-order field |
+| --- | --- |
+| 0–3 | Tag 10, schema 1, operation and conversation slot 1–6 |
+| 4–19 | Random request ID, 16 bytes, nonzero |
+| 20–27 | Unix deadline in seconds, at most 30 seconds in the future |
+| 28–59 | Grant handle. All zeros requests an offer only |
+| 60 onward | Empty for an offer, otherwise one strict JSON object up to 14 KiB |
+
+IPC prefixes the existing four 32-byte owner, peer, revision and connection fields. A successful reply begins with 0 and the exact request ID. The offer returns the 32-byte operation-specific handle, schema, one-byte version length, matching bridge version and a bounded descriptor. No inventory is revealed without the grant. A new conversation has a new unpredictable ID even in the same numbered slot. Reject a changed pin, grant, active channel, ID, schema or version. Errors use the named-service categories. There is no automatic redial or retry.
+
+| Operation | Host grant | Meaning |
+| --- | --- | --- |
+| 7 | chat.read | Read the public feed by cursor and revision. Multiple individually approved observers are supported |
+| 8 | chat.write | Reserve the single writer for one text prompt |
+| 9 | chat.cancel | Stop the specific submission offered by the original host |
+| 10 | chat.approve | Select a one-time choice on one current permission request |
+| 11 | chat.handoff | Export the host-reviewed text once |
+
+The host rechecks the lease and effect deadline and records prompt intent before execution. Local and remote writers cannot both send. Withdrawal cancels a pending review. It cannot undo an accepted effect. Inspect the original host when delivery is uncertain. The viewer never receives a local ACP viewer secret or access to a login, terminal, file broker or agent installation.

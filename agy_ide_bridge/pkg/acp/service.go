@@ -20,6 +20,7 @@ import (
 // Review typed profile settings in a separate operation before executing.
 // Never accept an RPC method or actor ID. Open state only after discovery.
 type Local struct {
+	link      linkControl
 	mu        sync.Mutex
 	cfg       ManagerOptions
 	directory string
@@ -59,6 +60,7 @@ func (s *Local) open() (*Manager, error) {
 	return s.manager, nil
 }
 func (s *Local) Close() error {
+	s.link.shutdown()
 	s.mu.Lock()
 	s.closed = true
 	s.profiles.clear()
@@ -74,6 +76,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Link         LinkAction        `json:"link,omitzero"`
 	Assignment   AssignmentRequest `json:"assignment,omitzero"`
 	MCP          MCPRequest        `json:"mcp,omitzero"`
 	Job          TerminalAction    `json:"job,omitzero"`
@@ -239,6 +242,8 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "link_open", "link_pair", "link_exchange", "link_heartbeat", "link_background", "link_foreground", "link_share", "link_withdraw", "link_close", "link_status":
+		return s.linkOperation(ctx, op, q)
 	case "assignment_review", "assignment_start", "assignment_get", "assignment_wait", "assignment_list", "assignment_detail", "assignment_claim", "assignment_ack", "assignment_interrupt", "assignment_partial":
 		m, e := s.open()
 		if e != nil {

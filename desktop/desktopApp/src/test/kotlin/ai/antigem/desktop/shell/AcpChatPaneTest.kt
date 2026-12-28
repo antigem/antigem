@@ -28,6 +28,38 @@ class AcpChatPaneTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun openingLinkReviewLeavesVaultAndNetworkInactive(){
+        val home=temp.newFolder()
+        val calls=java.util.concurrent.atomic.AtomicInteger()
+        var mounted by mutableStateOf(true)
+        compose.setContent {
+            if(mounted)DesktopTheme(DesktopAppearancePrefs()){
+                val scope=rememberCoroutineScope()
+                val owner=remember{DesktopAcp(scope,home){calls.incrementAndGet();error("passive session reached a bridge")}.also{
+                    it.chat.link.vault=ai.antigem.data.devicelink.IdentityVault{calls.incrementAndGet();error("passive session opened a key")}
+                }}
+                DisposableEffect(owner){onDispose{owner.close()}}
+                LaunchedEffect(owner){owner.chat.browse()}
+                AcpLaunchDialog(owner.chat,select=owner::select)
+            }
+        }
+        try{
+            waitFor(L.acp.link)
+            compose.onNodeWithText(L.acp.link).performScrollTo().performClick()
+            waitFor(L.acp.linkName)
+            compose.onNodeWithTag("linkStart").assertIsNotEnabled()
+            compose.onNodeWithTag("linkName").performTextInput("Test viewer")
+            compose.onNodeWithText(L.acp.linkDirect).performScrollTo().performClick()
+            waitFor(L.acp.linkLinkOnly)
+            compose.onNodeWithText(L.acp.close).performClick()
+            waitFor(L.acp.catalogHint)
+            check(calls.get()==0)
+        }finally{
+            compose.runOnIdle{mounted=false}
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun browsingSavesAFavoriteWithoutContactingTheBridge() {
         val home = temp.newFolder()
         val calls = java.util.concurrent.atomic.AtomicInteger()

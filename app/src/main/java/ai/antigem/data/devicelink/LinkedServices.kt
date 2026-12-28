@@ -6,6 +6,8 @@ import java.security.SecureRandom
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
+internal enum class LinkedAcpOp(val code:Int){ READ(7), SEND(8), STOP(9), DECIDE(10), HANDOFF(11) }
+
 internal enum class LinkedAgent(val slot: Int) {
     ANTIGRAVITY(1), CLAUDE(2), CODEX(3), OPENCODE(4), DEEPSEEK(5)
 }
@@ -107,6 +109,44 @@ internal class LinkedServices(
     }
 
     private suspend fun read(method: Method, slot: Int) = exchange(method, slot, resolve(method, slot))
+
+    /** Scoped operations on the same v1.1 chat lane. Never accepts a URL,
+     * host viewer secret, executable or an arbitrary RPC method name. */
+    internal suspend fun acp(op:LinkedAcpOp,slot:Int,handle:ByteArray?=null,payload:ByteArray=ByteArray(0)):ByteArray {
+        currentCoroutineContext().ensureActive()
+        checkLive()
+        require(slot in 1..6 && channel.role==PeerRole.PAIRED)
+        require(payload.size<=14*1024 && (handle==null)==payload.isEmpty())
+        require(handle==null||handle.size==32&&handle.any{it!=0.toByte()})
+        val id=ByteArray(16).also(random::nextBytes)
+        val packet=ByteBuffer.allocate(188+payload.size).put(binding)
+        packet.put(10).put(1).put(op.code.toByte()).put(slot.toByte()).put(id)
+            .putLong(System.currentTimeMillis()/1000+10).put(handle?:ByteArray(32)).put(payload)
+        val response=try{send(packet.array())}finally{packet.array().fill(0)}
+        try{
+            checkLive()
+            currentCoroutineContext().ensureActive()
+            if(response.size>14*1024+17)malformed()
+            val result=ByteBuffer.wrap(response)
+            when(result.byte()){
+                0->if(!result.bytes(16).contentEquals(id))throw PairFailure("identity_changed")
+                1,4->throw PairFailure("unsupported_capability")
+                3->throw PairFailure("identity_changed")
+                7->throw PairFailure("permission_denied")
+                8->throw PairFailure("session_busy")
+                9->throw PairFailure("transport_unavailable")
+                10->throw PairFailure("expired")
+                else->malformed()
+            }
+            if(handle==null){
+                val token=result.bytes(32)
+                if(result.byte()!=1||result.label(result.byte())!=version||token.all{it==0.toByte()})
+                    throw PairFailure("unsupported_version")
+                return token+result.bytes(result.remaining())
+            }
+            return result.bytes(result.remaining())
+        }finally{response.fill(0)}
+    }
 
     suspend fun metadata(): DeviceMetadata {
         val row = read(Method.METADATA, 0)

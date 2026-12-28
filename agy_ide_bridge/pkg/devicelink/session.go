@@ -264,6 +264,8 @@ func (s *session) serve(class int, c channel) {
 			response = []byte{denied}
 		} else if len(b) == 1 && b[0] == 1 {
 			response = []byte{ok}
+		} else if class == chat && len(b) >= acpHeader && b[0] == acpTag && s.minor >= 1 {
+			response = s.acpFrame(b)
 		} else if len(b) == serviceSize && b[0] == serviceTag && s.minor >= 1 {
 			end := method(b[2]) == unsubscribeProjects
 			if (class == chat && !end) || (class == control && end) {

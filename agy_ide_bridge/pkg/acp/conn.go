@@ -61,6 +61,8 @@ type write struct {
 }
 
 type Conn struct {
+	public          *publicFeed
+	linkedPrompt    jsontext.Value
 	capture         *workCapture
 	branches        map[string]*Branch
 	parentFollowup  string
@@ -399,6 +401,13 @@ func (c *Conn) queueLocked(method string, params jsontext.Value) (*outbound, err
 	if err == nil {
 		c.wait[key] = pending
 		if method == "session/prompt" {
+			if c.public != nil {
+				c.public.prompt(params)
+			}
+			if c.linkedPrompt != nil {
+				c.emit(Event{Kind: "linked_prompt", Params: c.linkedPrompt})
+				c.linkedPrompt = nil
+			}
 			if c.capture != nil {
 				c.capture.started = true
 			}

@@ -80,9 +80,15 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
         return
     }
 
+    val excerpt by backend.link.excerpt.collectAsState()
+    LaunchedEffect(excerpt){if(excerpt!=null&&editor==null)editor=AcpEditor(backend.profiles)}
+    LaunchedEffect(editor,editor?.draft?.id,excerpt){
+        val owner=editor
+        if(owner?.draft!=null&&excerpt!=null){owner.contextDraft=excerpt;backend.link.excerpt.value=null}
+    }
     val currentEditor = editor
     if (currentEditor != null) {
-        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null }
+        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null;backend.link.excerpt.value=null }
         return
     }
     val facts by backend.profiles.observations.collectAsState()
@@ -166,6 +172,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                         CatalogRow {
                             TextButton(onClick = { navigate(CatalogPage.FILTERS) }) { Text(L.acp.filters + " · " + found.size) }
                             TextButton(onClick = { navigate(CatalogPage.SOURCES) }) { Text(L.acp.sources) }
+                            if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
                             filters.target?.takeIf { it.isNotBlank() }?.let { target ->
                                 TextButton(onClick = { filters = filters.copy(target = null) }) { Text(target + " ×") }
                             }

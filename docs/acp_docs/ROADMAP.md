@@ -283,11 +283,11 @@ After ACP10, 12–16 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP03, 10, 13–17 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp18)
 
-- [ ] **ACP18.1** Add scoped Device Link operations and feature negotiation to the existing bridge. Resolve workspace and account on the target, respect Link-only, local host and headless roles, maintain private endpoint boundaries.
-- [ ] **ACP18.2** Bind one writer and multiple approved observers, protect approval routing across windows and devices and recover from cursor loss. Add a host operator path for pending decisions and service withdrawal.
-- [ ] **ACP18.3** Handle phone-only, desktop-only, attached PC, Termux, chroot and headless combinations. Offer explicit migration to another host through a reviewed handoff. No automatic relocation.
-- [ ] **ACP18.T** T18 · Disconnect at all effect boundaries, revoke pairing mid-approval, exchange device names, compete for a writer and interrupt a transfer. Prove local-only users incur no new listener or background agent.
-- [ ] **ACP18.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP18.1** Add scoped Device Link operations and feature negotiation to the existing bridge. Resolve workspace and account on the target, respect Link-only, local host and headless roles, maintain private endpoint boundaries.
+- [x] **ACP18.2** Bind one writer and multiple approved observers, protect approval routing across windows and devices and recover from cursor loss. Add a host operator path for pending decisions and service withdrawal.
+- [x] **ACP18.3** Handle phone-only, desktop-only, attached PC, Termux, chroot and headless combinations. Offer explicit migration to another host through a reviewed handoff. No automatic relocation.
+- [x] **ACP18.T** T18 · Disconnect at all effect boundaries, revoke pairing mid-approval, exchange device names, compete for a writer and interrupt a transfer. Prove local-only users incur no new listener or background agent.
+- [x] **ACP18.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable the named operations and release peer leases. Preserve original host authority, unsettled work and local profiles.
 

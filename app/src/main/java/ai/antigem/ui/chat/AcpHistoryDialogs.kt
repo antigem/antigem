@@ -237,6 +237,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     ProfileRow {
         TextButton(onClick=backend::showControls){Text(L.acp.controls)}
         TextButton(onClick=backend::manageAccount){Text(L.acp.authManage)}
+        if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
         val requests by backend.decisions.collectAsState()
         requests?.let { FileAccessButton(it); JobsButton(it,backend); McpServicesButton(it.mcp) }
         if (closable) TextButton(enabled=!busy,onClick={confirm=true}) {Text(L.acp.endSession)}

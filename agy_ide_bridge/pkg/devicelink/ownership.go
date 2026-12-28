@@ -71,7 +71,7 @@ func (l *lease) commit(id string, until time.Time, canonical []byte, effect func
 	}
 	g := l.grant
 	switch g.Operation {
-	case fileReceive, fileWrite, chatWrite, chatApprove, notificationReply, terminalOpen:
+	case fileReceive, fileWrite, chatWrite, chatCancel, chatApprove, notificationReply, terminalOpen:
 	default:
 		return uncertain, errDenied
 	}

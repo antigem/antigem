@@ -37,13 +37,20 @@ func (m *Manager) submitContent(v Viewer, actor, nonce, text string, parts []jso
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.submitLocked(v, actor, nonce, text, media, nil)
+	return m.submitLocked(v, actor, nonce, text, media, nil, nil)
 }
 
-func (m *Manager) submitLocked(v Viewer, actor, nonce, text string, media []any, owner *assignmentRun) error {
+func (m *Manager) submitLocked(v Viewer, actor, nonce, text string, media []any, owner *assignmentRun, linked *sharedConversation) error {
 	r, err := m.viewer(v, actor)
 	if err != nil {
 		return err
+	}
+	if linked != nil {
+		if r.shared != linked || !linked.current() || !r.remoteWriter.Load() {
+			return ErrDenied
+		}
+	} else if r.remoteWriter.Load() {
+		return ErrConflict
 	}
 	if r.assignment != owner {
 		return ErrAssignment
@@ -89,8 +96,18 @@ func (m *Manager) submitLocked(v Viewer, actor, nonce, text string, media []any,
 	if err = m.journal.reserve(r.owner, nonce, hashKey("session/prompt", string(params))); err != nil {
 		return err
 	}
+	if linked != nil {
+		c.mu.Lock()
+		c.linkedPrompt = encode(map[string]string{"nonce": nonce, "text": text})
+		c.mu.Unlock()
+	}
 	pending, err := c.begin("session/prompt", params)
 	if err != nil {
+		if linked != nil {
+			c.mu.Lock()
+			c.linkedPrompt = nil
+			c.mu.Unlock()
+		}
 		if m.journal.settle(r.owner, nonce, "unsent") != nil {
 			return ErrUnsettled
 		}

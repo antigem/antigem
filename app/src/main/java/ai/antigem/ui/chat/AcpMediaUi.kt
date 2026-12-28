@@ -89,7 +89,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
     Column(modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),
         horizontalAlignment=if(self)Alignment.End else Alignment.Start,
         verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(if(self)L.acp.user else AcpContent.visible(label),style=MaterialTheme.typography.labelMedium,
+        Text(if(self&&message.id.startsWith("acp-link/"))L.acp.linkPromptActor else if(self)L.acp.user else AcpContent.visible(label),style=MaterialTheme.typography.labelMedium,
             color=colors.onSurfaceVariant)
         if(tools)message.toolCalls.forEach{tool->
             key(tool.id){

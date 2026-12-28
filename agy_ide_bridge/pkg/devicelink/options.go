@@ -134,7 +134,7 @@ func Parse(args []string, bind, port string) (Options, []string, error) {
 				if value != "none" {
 					for _, agent := range strings.Split(value, ",") {
 						switch agent {
-						case "agy", "claude", "codex", "opencode", "dsh":
+						case "agy", "claude", "codex", "opencode", "dsh", "acp":
 						default:
 							return o, nil, errOptions
 						}
@@ -201,7 +201,7 @@ func Parse(args []string, bind, port string) (Options, []string, error) {
 				return o, nil, errOptions
 			}
 			continue
-		case "--bind", "--port", "--hub-port", "--dir", "--bin", "--claude-bin", "--codex-bin", "--opencode-bin", "--dsh-bin", "--tz", "--tz-offset":
+		case "--bind", "--port", "--hub-port", "--dir", "--bin", "--claude-bin", "--codex-bin", "--opencode-bin", "--dsh-bin", "--acp-bin", "--tz", "--tz-offset":
 		default:
 			return o, nil, errOptions
 		}
@@ -211,6 +211,9 @@ func Parse(args []string, bind, port string) (Options, []string, error) {
 				return o, nil, errOptions
 			}
 			v = legacy[i]
+		}
+		if flag == "--acp-bin" && o.Mode != Headless {
+			return o, nil, errOptions
 		}
 		if v == "" || strings.HasPrefix(v, "--") {
 			return o, nil, errOptions
@@ -226,7 +229,7 @@ func Parse(args []string, bind, port string) (Options, []string, error) {
 				o.Server.Zone = v
 			case "--tz-offset":
 				o.Server.Offset = v
-			case "--bin", "--claude-bin", "--codex-bin", "--opencode-bin", "--dsh-bin":
+			case "--bin", "--claude-bin", "--codex-bin", "--opencode-bin", "--dsh-bin", "--acp-bin":
 				agent := strings.TrimSuffix(strings.TrimPrefix(flag, "--"), "-bin")
 				if flag == "--bin" {
 					agent = "agy"
@@ -260,6 +263,9 @@ func Parse(args []string, bind, port string) (Options, []string, error) {
 		return o, nil, errOptions
 	}
 	if o.Mode == Headless {
+		if o.Agents["acp"] && (o.Server.Binaries["acp"] == "" || o.Identity == "") {
+			return o, nil, errOptions
+		}
 		addr := o.Bind.Addr()
 		if p == uint64(o.Bind.Port()) || h == uint64(o.Bind.Port()) || seen["--tz"] && seen["--tz-offset"] ||
 			(addr.Zone() != "") != (addr.Is6() && addr.IsLinkLocalUnicast()) {

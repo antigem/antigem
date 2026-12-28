@@ -56,6 +56,9 @@ func (c *Conn) emit(e Event) Event {
 	b := &c.log
 	b.seq++
 	e.Cursor = Cursor{c.generation, b.seq}
+	if c.public != nil {
+		c.public.observe(e)
+	}
 	if c.capture != nil {
 		c.capture.observe(e)
 	}

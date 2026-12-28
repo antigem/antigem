@@ -43,6 +43,7 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     }, storageError = { chat.conversationError.value = ai.antigem.i18n.L.acp.storage })
 
     init {
+        scope.launch{chat.linkedWriter.collect{queue.refresh()}}
         store.bindQueue(scope, { kind, id, failed, stopped -> queue.finished(kind, id, failed, stopped) }, { _, _, _ -> })
         scope.launch { combine(chat.isStreaming, store.currentConversation, chat.conversationError, chat.controls, chat.settingsBusy) { _, _, _, _, _ -> Unit }
             .collect { queue.refresh() } }

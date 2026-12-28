@@ -135,7 +135,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     AuthPreferences.currentFramedHeader == header
             }
         }
-    )
+    ).also { it.link.vault=ai.antigem.data.devicelink.AndroidIdentity }
 
     /** Agent of the conversation on screen; chat actions go to that agent's backend. */
     val activeAgent: StateFlow<AgentKind> = store.activeAgent(viewModelScope, AgentKind.AGY)
@@ -860,7 +860,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             return false
         }
         if (currentConversation.value?.agent == AgentKind.ACP) {
-            if (acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
+            if (acp.linkedWriter.value || acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
             return sendNow(content)
         }
         if (content.isBlank() && _attachments.value.isEmpty()) return false
@@ -2718,7 +2718,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 codexBackend.pendingApprovals, dshBackend.state, dshBackend.pendingApprovals,
                 localBackend.state, localBackend.engineBusy,
                 agyBackend.queueTurn, claudeBackend.queueTurn, codexBackend.queueTurn,
-                openCodeBackend.queueTurn, dshBackend.queueTurn, localBackend.queueTurn
+                openCodeBackend.queueTurn, dshBackend.queueTurn, localBackend.queueTurn,
+                acp.linkedWriter, acp.queueTurn, acp.controls, acp.settingsBusy
             ).conflate().collect { messageQueue.refresh() }
         }
     }

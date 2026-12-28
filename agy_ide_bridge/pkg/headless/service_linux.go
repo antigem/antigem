@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"gemini-server/pkg/acp"
 	"gemini-server/pkg/claude"
 	"gemini-server/pkg/codex"
 	"gemini-server/pkg/config"
@@ -32,6 +33,7 @@ type manager interface {
 }
 
 type service struct {
+	operator *acp.Operator
 	link     *devicelink.Runtime
 	opts     devicelink.Options
 	bins     map[string]string
@@ -124,6 +126,12 @@ func (s *service) routes(cfg *config.Config, token string) http.Handler {
 		var m manager
 		var id devicelink.Agent
 		switch name {
+		case "acp":
+			if s.link != nil && s.opts.Identity != "" {
+				s.operator = acp.NewOperator(cfg.HomeDir, bin, s.opts.Server.Roots, s.link)
+				s.link.SetConversationOperator(s.operator.Command)
+			}
+			continue
 		case "agy":
 			s.hub = hub.NewHubManager(s.opts.Server.HubPort, cfg.WorkspaceDir, cfg.AppDataDir, token, bin)
 			agents[devicelink.Antigravity] = s.hub.Running
@@ -214,6 +222,9 @@ func Run(ctx context.Context, o devicelink.Options) int {
 	var hubDone chan struct{}
 	defer func() {
 		link.Drain()
+		if s.operator != nil {
+			s.operator.Close()
+		}
 		shutdown, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		_ = server.Shutdown(shutdown)

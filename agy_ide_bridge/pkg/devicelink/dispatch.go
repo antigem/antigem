@@ -217,6 +217,9 @@ func (s *session) dispatch(q serviceRequest) ([]byte, error) {
 // Local owner binding precedes the exact peer record. Keep operation failures
 // inside the authenticated event so refusal cannot tear down sibling peers.
 func (s *ipcSession) serviceIPC(data []byte) []byte {
+	if len(data) >= 128+acpHeader && data[128] == acpTag {
+		return s.acpIPC(data)
+	}
 	if len(data) != 128+serviceSize || s.pairing == nil {
 		return []byte{denied}
 	}

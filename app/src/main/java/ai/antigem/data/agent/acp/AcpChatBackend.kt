@@ -37,9 +37,11 @@ internal class AcpChatBackend(
     val drafts = AcpDraftCache(directory, scope, io) { launchError.value = L.acp.storage }
     val localIndex:AcpLocalIndex = parentBackend?.localIndex ?: AcpLocalIndex(directory)
     val assignments=MutableStateFlow<AcpAssignments?>(null)
+    val link=AcpDeviceLink(directory,endpoint){live?.takeIf{parentBackend==null && !it.assigned && !example.value && currentConversation.value?.readOnly==false}?.viewer}
     val localItems = MutableStateFlow<List<AcpLocalItem>>(emptyList())
     val agentSessions = MutableStateFlow<AcpAgentSessions?>(null)
     val canCloseSession = MutableStateFlow(false)
+    val linkedWriter=MutableStateFlow(false)
     val controls = MutableStateFlow(AcpControlsState())
     val settingsOpen = MutableStateFlow(false)
     val settingsBusy = MutableStateFlow(false)
@@ -161,6 +163,7 @@ internal class AcpChatBackend(
     }
 
     fun dismiss() {
+        link.excerpt.value=null
         browsing.value = false
         epoch++
         connecting.value = false
@@ -704,7 +707,7 @@ internal class AcpChatBackend(
     }
 
     fun key(id: String) = live?.takeIf{!it.assigned}?.binding?.takeIf { it.chat == id }?.queueKey
-    fun available(id: String) = key(id) != null && conversationError.value == null && !connecting.value &&
+    fun available(id: String) = !linkedWriter.value && key(id) != null && conversationError.value == null && !connecting.value &&
         !controls.value.held && !settingsBusy.value
 
     private fun running(value: Boolean) {
@@ -920,6 +923,22 @@ internal class AcpChatBackend(
             return
         }
         when (e.text("kind")) {
+            "link_writer" -> linkedWriter.value=params?.field("held")=="true"
+            "linked_prompt" -> {
+                val input=requireNotNull(params)
+                val id=input.text("nonce")
+                if(messages.value.none{it.id==id}){
+                    val chat=s.binding.chat
+                    val text=input.text("text")
+                    val user=ChatMessage(id=id,conversationId=chat,role=MessageRole.USER,content=text)
+                    messages.value+=listOf(user,ChatMessage(conversationId=chat,role=MessageRole.ASSISTANT,content="",isStreaming=true))
+                    queueTurn.value=QueueTurn(chat,id)
+                    outcome.value=null
+                    s.submitted=true
+                    running(true)
+                    withContext(io){localIndex.pending(chat,id,text)}
+                }
+            }
             "assignment_ready","assignment_waiting" -> assignments.value?.changed()
             "branch_changed" -> decisions.value?.children?.fetch()
             "unavailable_session" -> {
@@ -1043,6 +1062,7 @@ internal class AcpChatBackend(
     }
 
     private fun release() {
+        link.open.value=false
         watcher?.cancel()
         watcher = null
         assignments.value?.close(keepRunning=!disposed);assignments.value=null
@@ -1055,6 +1075,7 @@ internal class AcpChatBackend(
         decisions.value=null
         alerts.value=null
         canCloseSession.value = false
+        linkedWriter.value=false
         controls.value = AcpControlsState()
         promptCaps.value=AcpPromptCaps()
         pendingMedia.value=AcpPending()

@@ -37,6 +37,11 @@ private fun ScopeDetails(grant: HostGrant) {
 
 @Composable
 private fun serviceReason(operation: String) = when (operation) {
+    "chat.read" -> L.acp.linkGrantChat
+    "chat.write" -> L.acp.linkGrantSend
+    "chat.cancel" -> L.acp.linkGrantStop
+    "chat.approve" -> L.acp.linkGrantDecide
+    "chat.handoff" -> L.acp.linkGrantExport
     "device.metadata" -> L.deviceLink.metadataReason
     "agent.status" -> L.deviceLink.agentReason
     "project.list" -> L.deviceLink.projectReason
@@ -56,7 +61,7 @@ private fun PermissionReview(review: HostReview, option: ServiceOption?, decide:
     ScopeDetails(grant)
     if (grant.actor == "tool") BasicText(L.deviceLink.toolWarning, style = ink)
     if (grant.actor == "rule") BasicText(L.deviceLink.ruleWarning, style = ink)
-    if (grant.service) {
+    if (grant.service||grant.conversation) {
         if (option == null) {
             BasicText(L.deviceLink.permissionFailed, style = ink)
             Action(L.deviceLink.denyAccess) { decide(AccessChoice.DENY) }

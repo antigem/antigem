@@ -30,26 +30,27 @@ type Status struct {
 func Report(mode Mode) Status { return Status{Version: buildinfo.Version(), Mode: mode} }
 
 type Runtime struct {
-	services     serviceRegistry
-	ctx          context.Context
-	cancel       context.CancelFunc
-	lock         *os.File
-	identityLock *os.File
-	operatorMu   sync.Mutex // serialize local trust edits with credential renewal
-	owner        io.ReadWriteCloser
-	opts         Options
-	promote      chan struct{}
-	workers      sync.WaitGroup
-	once         sync.Once
-	mu           sync.Mutex
-	status       Status
-	net          *network
-	udp          net.PacketConn
+	conversationOperator func(string, io.Writer) error
+	services             serviceRegistry
+	ctx                  context.Context
+	cancel               context.CancelFunc
+	lock                 *os.File
+	identityLock         *os.File
+	operatorMu           sync.Mutex // serialize local trust edits with credential renewal
+	owner                io.ReadWriteCloser
+	opts                 Options
+	promote              chan struct{}
+	workers              sync.WaitGroup
+	once                 sync.Once
+	mu                   sync.Mutex
+	status               Status
+	net                  *network
+	udp                  net.PacketConn
 }
 
 // Start is called only for explicit managed launches. The app supplies one stable,
 // installation-private state root across all execution environments.
-func Start(parent context.Context, o Options) (*Runtime, error) {
+func openRuntime(parent context.Context, o Options) (*Runtime, error) {
 	if !o.valid() || o.Report {
 		return nil, errOptions
 	}
@@ -68,6 +69,14 @@ func Start(parent context.Context, o Options) (*Runtime, error) {
 	r.status.Generation = uuid.NewString()
 	r.services.install(o.Mode, nil, nil)
 	r.status.Ready = o.Mode == LinkOnly
+	return r, nil
+}
+func Start(parent context.Context, o Options) (*Runtime, error) {
+	r, err := openRuntime(parent, o)
+	if err != nil {
+		return nil, err
+	}
+	ctx := r.ctx
 	if o.Mode == Headless {
 		if o.Identity != "" {
 			err = r.startOperator()
@@ -98,6 +107,13 @@ func Start(parent context.Context, o Options) (*Runtime, error) {
 		}
 	}
 	return r, nil
+}
+
+// Install once by the headless composition root before ServeAdmin.
+func (r *Runtime) SetConversationOperator(handler func(string, io.Writer) error) {
+	if r.opts.Mode == Headless {
+		r.conversationOperator = handler
+	}
 }
 
 // Drain cancels work but retains the lease until the bridge finishes shutdown.

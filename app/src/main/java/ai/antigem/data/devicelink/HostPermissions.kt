@@ -16,6 +16,7 @@ internal class HostGrant(
 ) {
     val service get() = actor == "device" && actorId == "peer" &&
         operation in setOf("device.metadata", "agent.status", "project.list", "project.watch")
+    val conversation get()=actor=="human"&&actorId=="local"&&operation in setOf("chat.read","chat.write","chat.cancel","chat.approve","chat.handoff")
     val diagnostics get() = operation == "link.status" && resource == "connection" &&
         actor == "device" && actorId == "peer"
 }
@@ -24,7 +25,7 @@ internal class HostReview(val request: HostGrant, val reason: String, val guest:
     val choices get() = buildList {
         add(AccessChoice.DENY)
         if (request.operation != "project.watch") add(AccessChoice.ONCE)
-        if (request.diagnostics || request.service) {
+        if (request.diagnostics || request.service || request.conversation && request.operation=="chat.read") {
             add(AccessChoice.SESSION)
             add(AccessChoice.TIMED)
             if (request.diagnostics && guest == 0L) add(AccessChoice.PERSISTENT)

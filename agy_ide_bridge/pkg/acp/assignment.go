@@ -228,7 +228,7 @@ func (m *Manager) beginAssignment(parent, worker Viewer, actor, review string, o
 	c.capture.revision = plan.revision
 	c.mu.Unlock()
 	w.assignment = job
-	if err := m.submitLocked(worker, actor, report.ID, a.Prompt, nil, job); err != nil {
+	if err := m.submitLocked(worker, actor, report.ID, a.Prompt, nil, job, nil); err != nil {
 		job.outcome = "unsent"
 		c.mu.Lock()
 		m.projectReport(w, job, c, true)

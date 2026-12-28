@@ -49,6 +49,7 @@ type serviceKey struct {
 }
 
 type service struct {
+	conversation *Conversation
 	binding
 	key   serviceKey
 	label string // local review only
@@ -241,9 +242,13 @@ func (n *network) operatorService(peer string, op operation, slot byte, allow bo
 			return errDenied
 		}
 		if allow {
-			return p.issueLocked(&review{session: s, binding: entry.binding, permission: permission{
+			choice := "session"
+			if capabilities[op].sensitive {
+				choice = "once"
+			}
+			return p.issueLocked(&review{shared: op == chatRead, session: s, binding: entry.binding, permission: permission{
 				Peer: peer, Revision: s.peer.Revision, target: entry.target, Until: s.expires.Unix(),
-			}}, "session", 0)
+			}}, choice, 0)
 		}
 		for _, g := range p.grants {
 			if g.session == s && g.target == entry.target {

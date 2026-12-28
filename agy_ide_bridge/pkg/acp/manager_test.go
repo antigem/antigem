@@ -19,6 +19,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 1 && filepath.Base(os.Args[0]) == "test-operator-bridge" {
+		os.Exit(runWorkPeer())
+	}
 	if len(os.Args) == 2 {
 		switch os.Args[1] {
 		case "--acp-work-peer":

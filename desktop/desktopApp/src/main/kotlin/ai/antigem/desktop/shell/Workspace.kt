@@ -111,6 +111,30 @@ internal class WorkspaceController(
     private var closed = false
 
     val acp = MutableStateFlow<DesktopAcp?>(null)
+    val viewerOnly=MutableStateFlow<DesktopAcp?>(null)
+
+    /** Explicit Link-only window. A missing local profile never triggers
+     * creation of a native account, an agent or a bridge connection. */
+    fun openAcpViewer(){
+        if(closed||mutable.value.attached||mutable.value.loading)return
+        viewerOnly.value?.let{it.chat.link.open.value=true;return}
+        val target=mutable.value
+        scope.launch{
+            val folder=roots.data.resolve("acp-viewer")
+            val owner=DesktopAcp(scope,folder.toFile()){throw IOException("No local agent binding")}
+            try{
+                val installation=withContext(Dispatchers.IO){
+                    privateDirectory(folder)
+                    InstallationId(owner.chat.link.identity().toString())
+                }
+                if(closed||mutable.value!==target||viewerOnly.value!=null){owner.close();return@launch}
+                owner.chat.link.vault=profiles.deviceIdentity(roots,installation,false)
+                owner.chat.link.open.value=true
+                viewerOnly.value=owner
+            }catch(e:CancellationException){owner.close();throw e}
+            catch(_:Exception){owner.close();if(!closed)mutable.value=mutable.value.copy(issue=Issue.STORAGE)}
+        }
+    }
 
     fun openAcp() {
         val transport = slot ?: return
@@ -125,7 +149,10 @@ internal class WorkspaceController(
                 return@launch
             }
             if (closed || slot !== transport || transport.state.value !== attached) return@launch
-            val owner = acp.value ?: DesktopAcp(scope, folder.toFile(), bridge::acpBridge).also { acp.value = it }
+            val owner = acp.value ?: DesktopAcp(scope, folder.toFile(), bridge::acpBridge).also {
+                it.chat.link.vault=profiles.deviceIdentity(roots,bridge.owner.host.installation,false)
+                acp.value=it
+            }
             if (owner.chat.currentConversation.value != null) owner.visible.value = true
             else owner.chat.browse()
         }
@@ -139,6 +166,7 @@ internal class WorkspaceController(
     }
 
     fun disconnect() {
+        viewerOnly.value?.close();viewerOnly.value=null
         acp.value?.close()
         acp.value = null
         codex.closeCodex()

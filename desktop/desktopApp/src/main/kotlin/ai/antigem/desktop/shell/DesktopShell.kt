@@ -93,6 +93,10 @@ internal fun DesktopShell(
     val workspaceState by controller.state.collectAsState()
     val codexSnapshot by controller.codex.state.collectAsState()
     val acpOwner by controller.acp.collectAsState()
+    val viewerOnly by controller.viewerOnly.collectAsState()
+    viewerOnly?.let { owner->
+        if(owner.chat.link.open.collectAsState().value)ai.antigem.ui.chat.AcpLinkPanel(owner.chat,false)
+    }
     val showingAcp = acpOwner?.visible?.collectAsState()?.value == true && workspaceState.attached && workspaceState.peer == null
     acpOwner?.let { owner ->
         ai.antigem.ui.chat.AcpLaunchDialog(owner.chat) { id ->
@@ -409,6 +413,11 @@ internal fun DesktopShell(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
+                                if (!nav.isSettingsOpen && !workspaceState.attached && !workspaceState.loading) {
+                                    TextButton(onClick=controller::openAcpViewer,modifier=Modifier.testTag("open-linked-acp")){
+                                        Text(L.acp.link)
+                                    }
+                                }
                                 if (!nav.isSettingsOpen && !showingAcp && workspaceState.attached && workspaceState.peer == null) {
                                     TextButton(onClick = controller::openAcp, modifier = Modifier.testTag("open-acp")) {
                                         Text("ACP")

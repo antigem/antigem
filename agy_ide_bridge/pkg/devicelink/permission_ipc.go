@@ -63,9 +63,12 @@ func (n *network) permissionCommand(q pairRequest) (pairResult, error) {
 				if entry == nil || entry.key != k || entry.Resource != q.Resource || s.minor < 1 {
 					return out, errDenied
 				}
+				if entry.conversation != nil && s.peer.Guest != 0 {
+					return out, errDenied
+				}
 				b = entry.binding
 			}
-			r, err := p.review(s, b)
+			r, err := p.reviewAccess(s, b, b.Operation == chatRead)
 			if err != nil {
 				return out, err
 			}

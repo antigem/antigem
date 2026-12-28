@@ -105,6 +105,9 @@ func operatorCommands(o Options, key *ecdsa.PrivateKey, in *bufio.Scanner, out i
 		if n == nil || n.pins != e.pins {
 			return errChanged
 		}
+		if live.conversationOperator != nil {
+			fmt.Fprintln(out, "acp help for local ACP control")
+		}
 		fmt.Fprintln(out, "sessions, offline (drains Link and holds it across restarts), services, allow-service PEER OP SLOT, deny-service PEER OP SLOT (current connection only)")
 	}
 	fmt.Fprintln(out, "Local", e.name, e.id)
@@ -115,6 +118,13 @@ func operatorCommands(o Options, key *ecdsa.PrivateKey, in *bufio.Scanner, out i
 		action, arg, _ := strings.Cut(in.Text(), " ")
 		q := pairRequest{Action: action}
 		switch action {
+		case "acp":
+			if live == nil || live.conversationOperator == nil || live.conversationOperator(arg, out) != nil {
+				fmt.Fprintln(out, "ACP operation unavailable. Check the exact slot, owner, target and current status.")
+			} else {
+				fmt.Fprintln(out, "OK")
+			}
+			continue
 		case "enable-link":
 			if live != nil || arg != "" {
 				fmt.Fprintln(out, errDenied)

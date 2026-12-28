@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -63,6 +64,8 @@ type Manager struct {
 }
 
 type run struct {
+	remoteWriter               atomic.Bool
+	shared                     *sharedConversation
 	assignmentPlan             *assignmentPlan
 	assignment                 *assignmentRun
 	mcp                        mcpBook
