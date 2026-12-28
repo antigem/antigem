@@ -31,6 +31,8 @@ internal class AcpChatBackend(
     override val queueTurn = MutableStateFlow<QueueTurn?>(null)
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
+    val catalog by lazy { AcpCatalogStore(directory) }
+    val browsing = MutableStateFlow(false)
     val review = MutableStateFlow<AcpReview?>(null)
     val question = MutableStateFlow<AcpQuestion?>(null)
     val connecting = MutableStateFlow(false)
@@ -109,7 +111,12 @@ internal class AcpChatBackend(
         }
     }
 
+    fun browse() {
+        if (!disposed && !connecting.value) browsing.value = true
+    }
+
     fun dismiss() {
+        browsing.value = false
         epoch++
         connecting.value = false
         launchError.value = null

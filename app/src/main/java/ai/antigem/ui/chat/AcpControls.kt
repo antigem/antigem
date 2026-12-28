@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 /** Shared review for the bundled, local-only ACP example. No tap in the
  * picker constitutes permission to execute a program. */
 @Composable
-internal fun AcpLaunchDialog(backend: AcpChatBackend, select: (String) -> Unit) {
+internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = true, select: (String) -> Unit) {
+    val browsing by backend.browsing.collectAsState()
+    if (browsing) return AcpBrowser(backend, allowLaunch)
     val busy by backend.connecting.collectAsState()
     val review by backend.review.collectAsState()
     val failure by backend.launchError.collectAsState()

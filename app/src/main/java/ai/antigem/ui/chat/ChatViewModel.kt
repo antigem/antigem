@@ -265,7 +265,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Returns true when the fresh chat on screen was started again with [agent] (a new chat id: the screen moves the typed text along). */
     fun setNewChatAgent(agent: AgentKind): Boolean {
-        if (agent == AgentKind.ACP) { acp.startNewChat(); return false }
+        if (agent == AgentKind.ACP) { acp.browse(); return false }
         val cur = store.currentConversation.value
         val teams = ai.antigem.data.teams.TeamCore
         val linked = cur?.let { teams.pending.value[it.id] }
@@ -469,7 +469,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 dshBackend.detach()
                 codexBackend.startNewChat(draft)
             }
-            AgentKind.ACP -> { acp.startNewChat(); return }
+            AgentKind.ACP -> { acp.browse(); return }
             AgentKind.LOCAL -> {
                 agyBackend.detach()
                 claudeBackend.detach()

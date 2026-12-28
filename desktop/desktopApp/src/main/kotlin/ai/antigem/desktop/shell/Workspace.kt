@@ -127,7 +127,7 @@ internal class WorkspaceController(
             if (closed || slot !== transport || transport.state.value !== attached) return@launch
             val owner = acp.value ?: DesktopAcp(scope, folder.toFile(), bridge::acpBridge).also { acp.value = it }
             if (owner.chat.currentConversation.value != null) owner.visible.value = true
-            else owner.chat.startNewChat()
+            else owner.chat.browse()
         }
     }
 

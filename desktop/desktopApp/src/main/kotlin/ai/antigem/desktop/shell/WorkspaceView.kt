@@ -422,7 +422,7 @@ internal fun WorkspaceStatusPanel(
                 }
             }
         }
-        if (!linked && openAcp != null) OutlinedButton(onClick = openAcp) { Text(L.acp.example) }
+        if (!linked && openAcp != null) OutlinedButton(onClick = openAcp) { Text(L.acp.catalog) }
         state.readIssue?.let { Alert(it.message()) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Heading(T.projects)

@@ -437,7 +437,7 @@ fun ChatScreen(
             carryDraftToNewChat[0] = true
         }
     }
-    AcpLaunchDialog(viewModel.acp) { id ->
+    AcpLaunchDialog(viewModel.acp, allowLaunch = !AuthPreferences.currentRemoteMode) { id ->
         viewModel.selectConversation(id, AgentKind.ACP)
     }
     val claudeBackend = viewModel.claudeBackend
@@ -1590,7 +1590,7 @@ fun ChatScreen(
         ai.antigem.ui.components.AgentPicker(
             selected = currentConv?.agent ?: newChatAgent,
             onSelect = pickAgent,
-            agents = if (!isJarvisTextChat && linkedTeamMember == null && !AuthPreferences.currentRemoteMode)
+            agents = if (!isJarvisTextChat && linkedTeamMember == null)
                 enabledAgents + AgentKind.ACP else enabledAgents,
             statusColors = agentEntries.associate { it.agent to it.color },
             statusLabels = agentEntries.associate { it.agent to it.label },

@@ -45,3 +45,9 @@ From the app root, pass the absolute path of a trusted locally built Linux bridg
 For the Android JVM and desktop tests, set `ANTIGEM_ACP_TEST_BRIDGE` to the absolute path of a freshly compiled, trusted host executable. It must run on the test machine. Build it with the current app version embedded. The tests create an isolated home, select loopback, turn off the vendor managers and discard logs. The launcher is never installed. The tests that require it use an explicit assumption when the variable is absent. A skipped case is not runtime evidence. Re-run the test task if only the binary changed.
 
 Run `:app:testDebugUnitTest --tests '*Acp*Test'` and `-p desktop :desktopApp:test --tests '*Acp*Test'` through the app wrapper. Inspect the XML results to ensure the process-backed cases actually ran. The shared backend fixture detaches before the first event, reattaches to the original process and exercises both decision outcomes, stop, one terminal callback per turn and read-only local history. The desktop Compose case drives the actual review, input, approval and windowed feed.
+
+## Offline catalog
+
+Run `python3 -B scripts/acp/catalog.py` for denominators or use `--rows` for an ID ledger of the exact embedded registry and separate directory. `--candidate FILE` compares a local candidate against the registry by ID, release, routes, missing digests and normalized metadata. It returns 1 if any changed. Treat candidate input as data. Verify terms, stable channel, review date and digest before replacing any seed or pin. Keep release and negotiated protocol independent.
+
+The shared `AcpCatalogTest` fixtures include one deliberately damaged source, 10,000 future records, network and credential canaries and isolated manual records. The Compose browser test uses an endpoint that fails if consulted. Only the separate example tests use the compiled bridge.

@@ -111,11 +111,11 @@ After ACP04 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PR
 
 After ACP01, 04–05 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp06)
 
-- [ ] **ACP06.1** Add a provider-neutral catalog with the public index, saved snapshots, optional explicit custom sources, manual entry and offline search. Separate registry version, agent release and ACP protocol.
-- [ ] **ACP06.2** Normalize package choices, aliases, adapter requirements and host support. Preserve all IDs, show incompatible entries with explanations, quarantine invalid rows and retain the last good index.
-- [ ] **ACP06.3** Add details, filters, comparison, favorites and a compatibility report. Fetch icons safely. Never run discovery content, check credentials or probe the workspace during passive browsing.
-- [ ] **ACP06.T** T06 · Account for every row of the reviewed snapshot and a generated large future catalog. Inject an unknown distribution, collisions, broken icons, removed releases, offline refresh, duplicate IDs and hostile URLs. Zero agent launches.
-- [ ] **ACP06.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP06.1** Add a provider-neutral catalog with the public index, saved snapshots, optional explicit custom sources, manual entry and offline search. Separate registry version, agent release and ACP protocol.
+- [x] **ACP06.2** Normalize package choices, aliases, adapter requirements and host support. Preserve all IDs, show incompatible entries with explanations, quarantine invalid rows and retain the last good index.
+- [x] **ACP06.3** Add details, filters, comparison, favorites and a compatibility report. Fetch icons safely. Never run discovery content, check credentials or probe the workspace during passive browsing.
+- [x] **ACP06.T** T06 · Account for every row of the reviewed snapshot and a generated large future catalog. Inject an unknown distribution, collisions, broken icons, removed releases, offline refresh, duplicate IDs and hostile URLs. Zero agent launches.
+- [x] **ACP06.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable a bad source and restore its previous snapshot. Preserve installed profiles and manual launch data.
 

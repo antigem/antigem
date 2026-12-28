@@ -95,13 +95,21 @@ Turn on **Show agent icons on chats** to add an icon beside each title. Turn on 
 ## Preview math and diagrams
 Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
+## Browse ACP agents
+
+From a new chat, open the agent picker and choose **ACP**. Search names, IDs, authors and packages locally. **All** includes incompatible agents. **Directory** lists manual setup guides. Open an entry to see its source, terms, target, arguments and integrity information. Choose **Save agent** for a private favorite or **Compare** on up to four entries. Use **Filters** to narrow results. An unknown runtime or test result needs separate verification on the execution host.
+
+**Sources** shows the checked date and digest. **Refresh** requests only the selected index over HTTPS. To add a private source enter its HTTPS URL and, if needed, a token for this request only. To update a protected source, enter the same URL and a new token. Use **Paste registry JSON** for an offline copy. Give each local source a distinct name. Use **Separate preview feed** only for a separately published preview catalog. **Disable** hides a source and **Restore previous** recovers the earlier copy. A disappearing entry leaves profiles intact.
+
+**Add manually** saves an ID, display name and optional HTTPS setup guide. Saving a listing does not install or start the agent. **Load icon** contacts the displayed site without credentials. Unsupported images stay hidden.
+
 ## Try ACP without an account
 
-In a new chat on a local bridge, open the agent picker and choose **ACP**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
+In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
 
 The example uses ACP v1 by default. To try the newer protocol, turn on **ACP v2 Preview** in the launch review. This refreshes the review before you start. An accepted message can still be running. Wait for the turn to finish. Each version keeps its own chat.
 
-Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose ACP again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
+Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose **ACP** → **ACP offline example** again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
 
 ## Find Codex subagents
 Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats** and **All projects**.

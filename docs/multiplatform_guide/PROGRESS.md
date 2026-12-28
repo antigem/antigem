@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP06 · Separate ACP track
+
+The Android and desktop agent pickers share the offline ACP browser. Android remote mode permits passive discovery and hides the local example. The desktop browser ran without a bridge call. No Link permissions changed. [Evidence](../acp_docs/EVIDENCE.md#acp06). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP05 · Separate ACP track
 
 Both local ACP dialects are exercised by the Kotlin integration tests and desktop Compose. No live account or Device Link execution is implied. [Evidence](../acp_docs/EVIDENCE.md#acp05). Migration phase totals and next step are unchanged.

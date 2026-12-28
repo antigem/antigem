@@ -110,3 +110,11 @@ Keep `opencode-v2` as its own legacy catalog key. Its spelling says nothing abou
 3. Add the [manual directory](https://agentclientprotocol.com/get-started/agents), private fixtures and manually configured adapters as separate discovery populations. Keep registry and manual counts separate. Do not assign compatibility from a marketing name.
 4. Compare stable and unstable schema files and method maps at the reviewed tags with the next tags. Read migration notes, security guidance and changelogs for semantic changes invisible in generated types. Carry any deliberate divergence into the release record.
 5. Re-run affected offline and separately authorized live rows using the [test matrix](ACCEPTANCE.md). A newly discovered agent starts as untested even if an older version has evidence.
+
+## ACP06 bundled and imported inputs
+
+The public seed is the original registry JSON referenced above. [Origin, date and license](../../app/src/main/resources/ai/antigem/acp/ORIGIN.txt) travel with the app. The separate [manual directory](../../app/src/main/resources/ai/antigem/acp/directory.tsv) contains 61 reviewed agent names and documentation URLs from the [manual setup guide](https://agentclientprotocol.com/get-started/agents). Only the references are carried forward. Presence in either list makes no claim about installation, account status, billing or runtime behavior.
+
+Use the [offline comparison](../../scripts/acp/README.md#offline-catalog) for a per-ID ledger and before updating either input. A name or publisher change requires review even if the package version stayed the same. The app never promotes a directory entry to a registry ID. Local names, catalog origins and preview feeds have distinct identities. A manual refresh never changes the embedded baseline.
+
+The shared Android and desktop browser uses a private cache, independent of active bridge sessions. It reads no credentials while browsing. Private bearer tokens live only for the entered refresh and go only to the exact HTTPS destination. Catalog discovery never reads workspace files or probes executable paths. A user-selected target changes the compatibility report alone. Ready, installed and update results require separate host evidence. Until host facts arrive those lists can be empty.

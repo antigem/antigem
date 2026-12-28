@@ -28,7 +28,7 @@ internal fun AcpChatPane(owner: DesktopAcp) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { owner.visible.value = false }) { Text(L.acp.back) }
-            TextButton(enabled = !busy, onClick = { backend.startNewChat() }) { Text(L.desktopCodex.newChat) }
+            TextButton(enabled = !busy, onClick = backend::browse) { Text(L.desktopCodex.newChat) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             DesktopChatFeed(chat.id, feed, false, busy, {}, {}, modifier = Modifier.fillMaxSize()) { row, _, _ ->

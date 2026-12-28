@@ -1,0 +1,9 @@
+ACP Registry, agentclientprotocol/registry contributors, Apache License 2.0.
+https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json
+Unmodified public metadata, 2026-12-28, SHA-256
+c90e924e265a25f65bfe0ca8585973fee223d91ffc8cea5598e6a6d00a3a7563
+
+Manual setup directory, agentclientprotocol/agent-client-protocol contributors.
+https://agentclientprotocol.com/get-started/agents
+Reviewed names and documentation links only, 2026-12-28. Commands omitted.
+Package terms apply separately. Presence here does not imply endorsement.

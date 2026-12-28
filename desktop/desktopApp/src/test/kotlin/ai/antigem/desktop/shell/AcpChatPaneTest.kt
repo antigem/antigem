@@ -26,6 +26,46 @@ class AcpChatPaneTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun browsingSavesAFavoriteWithoutContactingTheBridge() {
+        val home = temp.newFolder()
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        var mounted by mutableStateOf(true)
+        compose.setContent {
+            if (mounted) DesktopTheme(DesktopAppearancePrefs()) {
+                val scope = rememberCoroutineScope()
+                val owner = remember { DesktopAcp(scope, home) {
+                    calls.incrementAndGet()
+                    error("Browsing must not probe a bridge")
+                } }
+                DisposableEffect(owner) { onDispose { owner.close() } }
+                LaunchedEffect(owner) { owner.chat.browse() }
+                AcpLaunchDialog(owner.chat, select = owner::select)
+            }
+        }
+        try {
+            waitFor(L.acp.catalogHint)
+            compose.onNodeWithTag("acp-search").performTextInput("codex-acp")
+            val key = ai.antigem.data.agent.acp.AcpCatalog.seed.source.disk + "/codex-acp"
+            val row = "acp-entry-" + key
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(row).performClick()
+            waitFor(L.acp.favorite)
+            compose.onNodeWithText(L.acp.favorite).performClick()
+            waitFor(L.acp.unfavorite)
+            compose.onNodeWithText(L.acp.backToList).performClick()
+            compose.onNodeWithText(L.acp.savedAgents).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(row).assertIsDisplayed()
+            compose.onNodeWithText(L.acp.close).performClick()
+            compose.waitForIdle()
+            org.junit.Assert.assertEquals(0, calls.get())
+            org.junit.Assert.assertTrue(ai.antigem.data.agent.acp.AcpCatalogStore(home).library().saved.contains(key))
+        } finally {
+            compose.runOnIdle { mounted = false }
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 
@@ -39,7 +79,7 @@ class AcpChatPaneTest {
                     val owner = remember { DesktopAcp(scope, home) { api } }
                     DisposableEffect(owner) { onDispose { owner.close() } }
                     LaunchedEffect(owner) { owner.chat.startNewChat() }
-                    AcpLaunchDialog(owner.chat, owner::select)
+                    AcpLaunchDialog(owner.chat, select = owner::select)
                     if (owner.visible.collectAsState().value) Box(Modifier.size(640.dp, 580.dp)) {
                         AcpChatPane(owner)
                     }
