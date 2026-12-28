@@ -43,10 +43,13 @@ class AcpChatBackendTest {
     }
 
     @Test fun realLocalBridge() {
-        withAcpBridge(temp.newFolder()) { exercise(it, temp.newFolder()) }
+        withAcpBridge(temp.newFolder()) {
+            exercise(it, temp.newFolder(), 1)
+            exercise(it, temp.newFolder(), 2)
+        }
     }
 
-    private suspend fun CoroutineScope.exercise(api: AcpBridge, root: File) {
+    private suspend fun CoroutineScope.exercise(api: AcpBridge, root: File, dialect: Int) {
         val state = ChatSessionStore()
         val terminal = Channel<Pair<Boolean, Boolean>>(8)
         state.onTurnEnded = { kind, id, failed, stopped ->
@@ -70,9 +73,9 @@ class AcpChatBackendTest {
         val backend = AcpChatBackend(this, state, root, { transient })
         var chat: String
         try {
-            backend.startNewChat()
+            backend.reviewExample(dialect)
             backend.connecting.first { !it }
-            assertNotNull(backend.review.value)
+            assertEquals(dialect, backend.review.value?.dialect)
             assertNull(state.currentConversation.value)
             backend.approveLaunch(backend::selectConversation)
             backend.connecting.first { !it }

@@ -99,6 +99,8 @@ Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format
 
 In a new chat on a local bridge, open the agent picker and choose **ACP**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
 
+The example uses ACP v1 by default. To try the newer protocol, turn on **ACP v2 Preview** in the launch review. This refreshes the review before you start. An accepted message can still be running. Wait for the turn to finish. Each version keeps its own chat.
+
 Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose ACP again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
 
 ## Find Codex subagents

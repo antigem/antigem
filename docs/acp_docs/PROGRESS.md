@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**28 December 2026 · ACP04 accepted for the tested scope.** 5/24 phases accepted, 15/72 numbered work items, 5/24 scenario groups and 5/24 exit reviews completed. [Evidence](EVIDENCE.md#acp04)
+**28 December 2026 · ACP05 accepted for the tested scope.** 6/24 phases accepted, 18/72 numbered work items, 6/24 scenario groups and 6/24 exit reviews completed. [Evidence](EVIDENCE.md#acp05)
 
-**Next step** — [ACP05.1](ROADMAP.md#acp05) · Add explicitly selected v2 Preview and independent activity epochs to the app path.
+**Next step** — [ACP06.1](ROADMAP.md#acp06) · Browse registry metadata, manual agents and offline snapshots without launching code.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -17,7 +17,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp02"></a>[ACP02](ROADMAP.md#acp02) | Build the duplex connection | Accepted | 3/3 | [T02 passed](EVIDENCE.md#acp02) | Reviewed |
 | <a id="acp03"></a>[ACP03](ROADMAP.md#acp03) | Own subprocesses on the execution host | Accepted | 3/3 | [T03 passed](EVIDENCE.md#acp03) | Reviewed |
 | <a id="acp04"></a>[ACP04](ROADMAP.md#acp04) | First complete v1 chat | Accepted | 3/3 | [T04 passed](EVIDENCE.md#acp04) | Reviewed |
-| <a id="acp05"></a>[ACP05](ROADMAP.md#acp05) | Run v2 Preview beside v1 | Planned | 0/3 | T05 pending | Pending |
+| <a id="acp05"></a>[ACP05](ROADMAP.md#acp05) | Run v2 Preview beside v1 | Accepted | 3/3 | [T05 passed](EVIDENCE.md#acp05) | Reviewed |
 | <a id="acp06"></a>[ACP06](ROADMAP.md#acp06) | Browse the whole catalog | Planned | 0/3 | T06 pending | Pending |
 | <a id="acp07"></a>[ACP07](ROADMAP.md#acp07) | Give users precise profile control | Planned | 0/3 | T07 pending | Pending |
 | <a id="acp08"></a>[ACP08](ROADMAP.md#acp08) | Install, update and repair | Planned | 0/3 | T08 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 28 December 2026 · ACP05
+
+V1 and opt-in v2 Preview now coexist in the local example. Separate activity and insertion state protects the queue, including background and agent-owned child events. [Results and recovery](EVIDENCE.md#acp05).
 
 ### 28 December 2026 · ACP04
 

@@ -95,11 +95,11 @@ After ACP03 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Record](
 
 After ACP04 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp05)
 
-- [ ] **ACP05.1** Add explicit preview opt-in and version policy per profile. Handle negotiation down to v1, missing callback negotiation, strict pins and unknown future versions. Never guess a dialect from a packet.
-- [ ] **ACP05.2** Implement v2 message identity, acceptance, activity epochs, command completion, work initiated by the agent, background items, held prompts, interruption, requests and cancellation. Keep the same typed app interface.
-- [ ] **ACP05.3** Support the session group baseline including minimal child registration, attribution, message routing and restrictions even before the dedicated view in ACP17. Accept only safe actions while richer rendering is pending. Separate protocol support from experimental additions. Hold back rollout if a required surface is incomplete.
-- [ ] **ACP05.T** T05 · Run the same chat with v1 and v2 side by side. Reverse message and response order, end work before acknowledgment, repeat idle, cancel held prompts, fail after acceptance and keep background work running. Verify no premature queue release or duplicate child report.
-- [ ] **ACP05.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP05.1** Add explicit preview opt-in and version policy per profile. Handle negotiation down to v1, missing callback negotiation, strict pins and unknown future versions. Never guess a dialect from a packet.
+- [x] **ACP05.2** Implement v2 message identity, acceptance, activity epochs, command completion, work initiated by the agent, background items, held prompts, interruption, requests and cancellation. Keep the same typed app interface.
+- [x] **ACP05.3** Support the session group baseline including minimal child registration, attribution, message routing and restrictions even before the dedicated view in ACP17. Accept only safe actions while richer rendering is pending. Separate protocol support from experimental additions. Hold back rollout if a required surface is incomplete.
+- [x] **ACP05.T** T05 · Run the same chat with v1 and v2 side by side. Reverse message and response order, end work before acknowledgment, repeat idle, cancel held prompts, fail after acceptance and keep background work running. Verify no premature queue release or duplicate child report.
+- [x] **ACP05.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable new preview connections. Keep affected history and identity. Require a new reviewed launch for any v1 fallback.
 

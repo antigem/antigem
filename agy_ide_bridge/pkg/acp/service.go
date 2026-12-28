@@ -64,6 +64,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Dialect  int    `json:"dialect,omitempty"`
 	Contract int    `json:"contract"`
 	Chat     string `json:"chat,omitempty"`
 	Review   string `json:"review,omitempty"`
@@ -160,7 +161,15 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		if e != nil {
 			return nil, ErrLaunch
 		}
-		return m.Review(a, q.Chat, Launch{Program: program, Args: []string{"--acp-fixture"}, Profile: a.Profile, Account: a.Account, Workspace: a.Workspace, Revision: 1, Preference: Stable})
+		preference := Stable
+		switch q.Dialect {
+		case 0, 1:
+		case 2:
+			preference = PreviewOnly
+		default:
+			return nil, ErrVersion
+		}
+		return m.Review(a, q.Chat, Launch{Program: program, Args: []string{"--acp-fixture"}, Profile: a.Profile, Account: a.Account, Workspace: a.Workspace, Revision: 1, Preference: preference})
 	case "start":
 		b, p, e := m.Start(ctx, a, q.Review, q.Trust)
 		if e != nil {

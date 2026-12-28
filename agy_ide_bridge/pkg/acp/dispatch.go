@@ -85,6 +85,11 @@ func (c *Conn) receive(raw []byte) error {
 			if json.Unmarshal(f.Params, &params) != nil || params.Session == "" || params.Update.Tag == "" {
 				return ErrProtocol
 			}
+			if c.activity != nil {
+				if err := c.activity.update(f.Params); err != nil {
+					return err
+				}
+			}
 			if c.peer.Version == 1 && !c.features.Children {
 				switch params.Update.Tag {
 				case "subagent_update", "session_message", "session_message_chunk":
@@ -164,6 +169,12 @@ func (c *Conn) complete(key string, f frame) error {
 				c.features = ClientFeatures{}
 			}
 		}
+	}
+	if p.work != nil && err == nil {
+		if e := p.work.ack(f.Result); e != nil {
+			return e
+		}
+		c.emit(Event{Kind: "inserted", Method: p.method, Params: encode(map[string]string{"messageId": p.work.accepted})})
 	}
 	if p.method == "session/prompt" && c.peer.Version == 1 {
 		c.stoppingTurn = false

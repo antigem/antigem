@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,11 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, select: (String) -> Unit) 
                     busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     failure != null -> Text(failure.orEmpty(), color = MaterialTheme.colorScheme.error)
                     else -> review?.let { plan ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("ACP v2 Preview", Modifier.weight(1f))
+                            Switch(checked = plan.dialect == 2, modifier = Modifier.semantics { contentDescription = "ACP v2 Preview" },
+                                onCheckedChange = { backend.reviewExample(if (it) 2 else 1) })
+                        }
                         Text(L.acp.explanation)
                         Text(plan.program + " --acp-fixture", style = MaterialTheme.typography.bodySmall)
                         Text(plan.folder, style = MaterialTheme.typography.bodySmall)

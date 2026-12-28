@@ -26,7 +26,10 @@ class AcpChatPaneTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun approvedExampleStreamsIntoTheFeed() {
+    @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
+    @Test fun previewIsAnExplicitChoice() = showExample(true)
+
+    private fun showExample(preview: Boolean) {
         withAcpBridge(temp.newFolder()) { api ->
             val home = temp.newFolder()
             var mounted by mutableStateOf(true)
@@ -44,6 +47,14 @@ class AcpChatPaneTest {
             }
             try {
                 compose.waitUntil(10_000) { compose.onAllNodesWithText(L.acp.explanation).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithContentDescription("ACP v2 Preview").assertIsOff()
+                if (preview) {
+                    compose.onNodeWithContentDescription("ACP v2 Preview").performClick()
+                    compose.waitUntil(10_000) {
+                        compose.onAllNodes(isOn()).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNodeWithContentDescription("ACP v2 Preview").assertIsOn()
+                }
                 compose.onNodeWithText(L.acp.launch).assertIsEnabled().performClick()
                 waitFor(L.common.send)
                 compose.onNode(hasSetTextAction()).performTextInput("Try the local sample")

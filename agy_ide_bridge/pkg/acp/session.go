@@ -5,9 +5,24 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"strings"
+	"time"
 )
 
 func (m *Manager) createSession(ctx context.Context, v Viewer, a Authority) (string, error) {
+	m.mu.Lock()
+	initial, err := m.viewer(v, a.Actor)
+	if err == nil && initial.dialect == 2 {
+		conn := initial.process.conn
+		conn.mu.Lock()
+		if conn.activity == nil {
+			conn.activity = &activityBook{}
+		}
+		conn.mu.Unlock()
+	}
+	m.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
 	raw, err := m.dispatch(ctx, v, a.Actor, "open/"+v.Generation, "session/new", encode(map[string]any{"cwd": a.Workspace, "mcpServers": []any{}}))
 	if err != nil {
 		return "", err
@@ -26,6 +41,14 @@ func (m *Manager) createSession(ctx context.Context, v Viewer, a Authority) (str
 	}
 	if r.session != "" {
 		return "", ErrConflict
+	}
+	if r.dialect == 2 {
+		c := r.process.conn
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if err := c.activity.register(result.ID); err != nil {
+			return "", err
+		}
 	}
 	r.session = result.ID
 	return result.ID, nil
@@ -52,7 +75,11 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	if r.turn != "" {
 		return ErrConflict
 	}
-	params := encode(map[string]any{"sessionId": r.session, "prompt": []any{map[string]string{"type": "text", "text": text}}})
+	input := map[string]any{"sessionId": r.session, "prompt": []any{map[string]string{"type": "text", "text": text}}}
+	if r.dialect == 2 {
+		input["idempotencyKey"] = nonce
+	}
+	params := encode(input)
 	if err = m.journal.reserve(r.owner, nonce, hashKey("session/prompt", string(params))); err != nil {
 		return err
 	}
@@ -67,6 +94,30 @@ func (m *Manager) submit(v Viewer, actor, nonce, text string) error {
 	r.turn = nonce
 	m.all.Go(func() {
 		raw, e := pending.await(r.ctx)
+		if r.dialect == 2 {
+			outcome := "unconfirmed"
+			if e == nil && pending.pending.work != nil {
+				timer := time.NewTimer(c.limits.Call)
+				defer timer.Stop()
+				select {
+				case outcome = <-pending.pending.work.outcome:
+				case <-timer.C:
+				case <-r.ctx.Done():
+				case <-c.Done():
+				}
+			} else {
+				var fault *Fault
+				if errors.As(e, &fault) {
+					if fault.Code == -32800 {
+						outcome = "cancelled"
+					} else {
+						outcome = "error"
+					}
+				}
+			}
+			m.finish(r, nonce, outcome)
+			return
+		}
 		var result struct {
 			Reason string `json:"stopReason"`
 		}
@@ -106,6 +157,9 @@ func (m *Manager) finish(r *run, nonce, outcome string) {
 	c := r.process.conn
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.activity != nil {
+		c.activity.prompt = nil
+	}
 	if c.err == nil {
 		c.emit(Event{Kind: "turn_end", Method: "session/prompt", Params: encode(map[string]string{"nonce": nonce, "stopReason": outcome})})
 	}
@@ -126,6 +180,9 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 	c := r.process.conn
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if r.dialect == 2 {
+		return c.enqueue(frame{Method: "session/cancel", Params: encode(map[string]string{"sessionId": r.session})}, "")
+	}
 	active := false
 	for _, request := range c.wait {
 		if request.method == "session/prompt" {
@@ -166,7 +223,7 @@ func (m *Manager) decide(v Viewer, actor, ticket, choice string) error {
 	if err != nil {
 		return err
 	}
-	if !r.grant.Decide || !r.workspaceCurrent() || r.turn == "" {
+	if !r.grant.Decide || !r.workspaceCurrent() {
 		return ErrDenied
 	}
 	c := r.process.conn
@@ -177,7 +234,16 @@ func (m *Manager) decide(v Viewer, actor, ticket, choice string) error {
 			continue
 		}
 		var req permission
-		if json.Unmarshal(cb.event.Params, &req) != nil || req.Session != r.session {
+		if json.Unmarshal(cb.event.Params, &req) != nil {
+			return ErrDenied
+		}
+		if req.Session != r.session {
+			if choice == "cancel" && c.activity != nil && c.activity.nodes[req.Session] != nil {
+				return c.cancelCallback(key)
+			}
+			return ErrDenied
+		}
+		if r.turn == "" && (c.activity == nil || c.activity.nodes[r.session] == nil || !c.activity.nodes[r.session].active) {
 			return ErrDenied
 		}
 		if choice == "cancel" {

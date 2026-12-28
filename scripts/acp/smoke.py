@@ -62,15 +62,15 @@ def isolated(binary):
                 raise
 
 
-def check(host):
+def check(host, dialect=1):
     if "fixture" not in host.post("inspect")["profiles"]:
         raise RuntimeError("offline example missing")
     chat = "acp-" + str(uuid.uuid4())
-    stamp = host.post("review", chat=chat)["id"]
+    stamp = host.post("review", chat=chat, dialect=dialect)["id"]
     host.post("start", review=stamp, trust=False, expect=403)
     bound = host.post("start", review=stamp, trust=True)
     viewer = bound["viewer"]
-    if bound["version"] != 1 or viewer["chat"] != chat:
+    if bound["version"] != dialect or viewer["chat"] != chat:
         raise RuntimeError("wrong binding")
     host.post("heartbeat", viewer=viewer)
     host.post("detach", viewer=viewer)
@@ -97,7 +97,7 @@ def check(host):
                     if choice == "cancel":
                         host.post("cancel", viewer=current, nonce=nonce)
                     else:
-                        host.post("decide",viewer=current,ticket=tickets[-1],choice=choice)
+                        host.post("decide", viewer=current, ticket=tickets[-1], choice=choice)
                 elif event["kind"] == "notification":
                     update = event["params"]["update"]
                     if update["sessionUpdate"] == "agent_message_chunk":
@@ -112,7 +112,7 @@ def check(host):
             raise RuntimeError("wrong result")
         if choice != "cancel" and (len(text) != 2 or tools != ["pending", "completed" if choice == "allow_once" else "failed"]):
             raise RuntimeError("missing text or tool update")
-        if host.post("receipt",viewer=current,nonce=nonce)["state"] != outcome:
+        if host.post("receipt", viewer=current, nonce=nonce)["state"] != outcome:
             raise RuntimeError("lost receipt")
     host.post("stop", viewer=current)
     host.post("snapshot", viewer=current, expect=409)
@@ -121,4 +121,5 @@ def check(host):
 if __name__ == "__main__":
     with isolated(sys.argv[1]) as local:
         check(local)
+        check(local, 2)
     print("Private ACP host lifecycle passed.")

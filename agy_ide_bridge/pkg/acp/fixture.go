@@ -38,6 +38,12 @@ func Fixture(input io.Reader, output io.Writer) int {
 		fail := func(code int) bool { return msg.ID == nil || send(rpcError(msg.ID, code)) }
 		switch msg.Method {
 		case "initialize":
+			var init struct {
+				Version int `json:"protocolVersion"`
+			}
+			if !ready && json.Unmarshal(msg.Params, &init) == nil && init.Version == 2 {
+				return previewFixture(reader, send, msg.ID)
+			}
 			if !send(frame{ID: msg.ID, Result: jsontext.Value(`{"protocolVersion":1,"agentInfo":{"name":"AntiGem example","version":"1"},"agentCapabilities":{}}`)}) {
 				return 1
 			}

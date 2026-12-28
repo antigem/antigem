@@ -36,6 +36,7 @@ type result struct {
 	err   error
 }
 type request struct {
+	work    *insertion
 	method  string
 	started bool
 	done    chan result
@@ -51,6 +52,7 @@ type write struct {
 }
 
 type Conn struct {
+	activity     *activityBook
 	stoppingTurn bool
 	mu           sync.Mutex
 	pipes        Streams
@@ -280,15 +282,34 @@ func (c *Conn) Do(ctx context.Context, cmd Command) (jsontext.Value, error) {
 	if cmd.Params.Kind() != '{' || !validJSON(cmd.Params) {
 		return nil, ErrProtocol
 	}
+	var target struct {
+		Session string `json:"sessionId"`
+	}
+	if json.Unmarshal(cmd.Params, &target) != nil {
+		return nil, ErrProtocol
+	}
 	if m.Notification {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		if !c.permitsTarget(cmd.Method, target.Session) {
+			return nil, ErrDenied
+		}
 		return nil, c.enqueue(frame{Method: cmd.Method, Params: cmd.Params}, "")
 	}
 	return c.call(ctx, cmd.Method, cmd.Params)
+}
+
+// A managed child belongs to its announcing agent. Generic session powers
+// do not authorize mutations of that child. Caller holds c.mu.
+func (c *Conn) permitsTarget(method, id string) bool {
+	if c.activity == nil || id == "" || id == c.activity.root {
+		return true
+	}
+	child := c.activity.nodes[id]
+	return child != nil && method == "session/cancel" && child.CanCancel
 }
 
 func (c *Conn) call(ctx context.Context, method string, params jsontext.Value) (jsontext.Value, error) {
@@ -310,6 +331,15 @@ type outbound struct {
 
 func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 	c.mu.Lock()
+	if c.activity != nil {
+		var target struct {
+			Session string `json:"sessionId"`
+		}
+		if json.Unmarshal(params, &target) != nil || !c.permitsTarget(method, target.Session) {
+			c.mu.Unlock()
+			return nil, ErrDenied
+		}
+	}
 	if len(c.wait) >= c.limits.InFlight {
 		c.log.counts.Rejected++
 		c.mu.Unlock()
@@ -322,6 +352,10 @@ func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 	err := c.enqueue(frame{Method: method, ID: encode(id), Params: params}, key)
 	if err == nil {
 		c.wait[key] = pending
+		if method == "session/prompt" && c.activity != nil {
+			pending.work = newInsertion()
+			c.activity.prompt = pending.work
+		}
 	}
 	c.mu.Unlock()
 	if err != nil {

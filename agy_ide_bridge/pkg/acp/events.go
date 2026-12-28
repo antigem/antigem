@@ -31,6 +31,7 @@ type Metrics struct {
 }
 
 type Snapshot struct {
+	Sessions map[string]Activity `json:"sessions,omitempty"`
 	Cursor
 	Contract int
 	Dialect  int
@@ -72,6 +73,9 @@ func (c *Conn) Snapshot() Snapshot {
 	defer c.mu.Unlock()
 	b := &c.log
 	s := Snapshot{Cursor: Cursor{c.generation, b.seq}, Contract: ContractVersion, Dialect: c.peer.Version, Closed: c.err != nil, Metrics: b.counts}
+	if c.activity != nil {
+		s.Sessions = c.activity.snapshot()
+	}
 	s.Metrics.Pending = len(c.wait)
 	s.Metrics.Callbacks = len(c.incoming)
 	s.Metrics.Outbound = c.queued

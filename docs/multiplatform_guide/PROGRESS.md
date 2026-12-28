@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP05 · Separate ACP track
+
+Both local ACP dialects are exercised by the Kotlin integration tests and desktop Compose. No live account or Device Link execution is implied. [Evidence](../acp_docs/EVIDENCE.md#acp05). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP04 · Separate ACP track
 
 Added opt-in local ACP example chat in Android and the attached desktop workspace. Kotlin integration and desktop Compose tests used the actual local bridge. Physical devices and remote agent execution remain unconfirmed. [Evidence](../acp_docs/EVIDENCE.md#acp04). Migration phase totals and next step are unchanged.

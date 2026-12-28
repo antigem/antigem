@@ -58,6 +58,7 @@ type Manager struct {
 }
 
 type run struct {
+	dialect                    int
 	session, turn              string
 	blocked                    bool
 	owner, chat, claim, secret string
@@ -124,6 +125,10 @@ func (m *Manager) Review(a Authority, chat string, s Launch) (Review, error) {
 	p.review.ID = rand.Text()
 	p.review.Host = m.journal.host
 	p.review.Chat = chat
+	p.review.Dialect = 1
+	if s.Preference != Stable {
+		p.review.Dialect = 2
+	}
 	p.review.WorkspaceID = hashKey(s.Workspace)
 	p.review.Expires = now.Add(time.Minute).UnixMilli()
 	m.proposals[p.review.ID] = proposal{a.Actor, chat, a, p}
@@ -198,6 +203,9 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 		}
 		return Binding{}, Peer{}, err
 	}
+	m.mu.Lock()
+	r.dialect = peer.Version
+	m.mu.Unlock()
 	return Binding{r.chat, proc.conn.Generation(), r.secret}, peer, nil
 }
 

@@ -81,7 +81,7 @@ func (l *hostLab) start() Viewer {
 		l.Fatal("leak")
 	}
 	b, p, e := l.m.Start(l.Context(), l.a, plan.ID, true)
-	if e != nil || p.Version != 1 {
+	if e != nil || p.Version != int(l.spec.Preference) {
 		l.Fatal(e)
 	}
 	v, e := l.m.Attach(b, l.a.Actor)

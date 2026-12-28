@@ -31,6 +31,7 @@ type Launch struct {
 }
 
 type Review struct {
+	Dialect     int      `json:"dialect"`
 	Host        string   `json:"host"`
 	Chat        string   `json:"chat"`
 	WorkspaceID string   `json:"workspaceId"`

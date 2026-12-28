@@ -10,7 +10,13 @@ import (
 )
 
 func TestTurnAndApproval(t *testing.T) {
+	for _, pref := range []Preference{Stable, PreviewOnly} {
+		t.Run(fmt.Sprint(pref), func(t *testing.T) { testTurn(t, pref) })
+	}
+}
+func testTurn(t *testing.T, pref Preference) {
 	l := host(t)
+	l.spec.Preference = pref
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	v := l.start()

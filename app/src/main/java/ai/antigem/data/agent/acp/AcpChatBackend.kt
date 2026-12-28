@@ -11,7 +11,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.*
 
-internal data class AcpReview(val program: String, val folder: String, val fingerprint: String, val chat: String)
+internal data class AcpReview(val program: String, val folder: String, val fingerprint: String, val chat: String, val dialect: Int)
 internal data class AcpQuestion(val ticket: String, val title: String)
 
 /** Single active process for the opt-in example. The UI dispatcher serializes
@@ -39,6 +39,7 @@ internal class AcpChatBackend(
 
     private class Proposal(val api: AcpBridge, val data: JsonObject, val scope: AcpAccess, val target: AcpTarget)
     private class Session(val api: AcpBridge, var viewer: JsonObject, val binding: AcpBinding, val access: AcpAccess) {
+        val preview = if (binding.target.protocol == 2) AcpTimeline(requireNotNull(binding.peer), binding.chat) else null
         var seq = 0L
         var pendingStop = false
         var submitted = false
@@ -63,7 +64,10 @@ internal class AcpChatBackend(
         else -> L.acp.unavailable
     }
 
-    override fun startNewChat(draft: Conversation?) {
+    override fun startNewChat(draft: Conversation?) = reviewExample(1)
+
+    fun reviewExample(dialect: Int) {
+        require(dialect == 1 || dialect == 2)
         if (connecting.value || isStreaming.value) return
         val token = ++epoch
         connecting.value = true
@@ -85,15 +89,16 @@ internal class AcpChatBackend(
                         ?: record.conversation(L.acp.example, AcpAvailability.MISSING_PROFILE)
                 }
                 val chat = "acp-" + UUID.randomUUID()
-                val data = api.request("review") { put("chat", chat) }.jsonObject
+                val data = api.request("review") { put("chat", chat); put("dialect", dialect) }.jsonObject
+                require(data.getValue("dialect").jsonPrimitive.int == dialect)
                 require(data.text("chat") == chat && data.text("profile") == "fixture")
                 val host = AcpHost(data.text("host"), data.text("platform"), api.connection)
                 val account = AcpAccount(true)
-                val access = AcpAccess(true, host, setOf(1), data.text("workspaceId"), account, true)
-                val target = AcpTarget(host, account, data.text("sha256"), 1)
+                val access = AcpAccess(true, host, setOf(dialect), data.text("workspaceId"), account, true)
+                val target = AcpTarget(host, account, data.text("sha256"), dialect)
                 if (token != epoch) return@launch
                 proposal = Proposal(api, data, access, target)
-                review.value = AcpReview(data.text("program"), data.text("workspace"), target.fingerprint, chat)
+                review.value = AcpReview(data.text("program"), data.text("workspace"), target.fingerprint, chat, dialect)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -182,7 +187,9 @@ internal class AcpChatBackend(
         scope.launch {
             try {
                 val restored = withContext(io) { history.load(id) }
-                if (epoch == token) messages.value = restored
+                if (epoch == token) messages.value = restored.map {
+                    if (it.isStreaming) it.copy(isStreaming = false, content = it.content.ifEmpty { L.acp.unconfirmed }) else it
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (epoch == token) conversationError.value = L.acp.storage }
             finally { if (epoch == token) isLoadingConversation.value = false }
@@ -302,14 +309,38 @@ internal class AcpChatBackend(
     private suspend fun applyEvent(s: Session, e: JsonObject) {
         val params = e["params"]?.jsonObject
         when (e.text("kind")) {
+            "inserted" -> {
+                val nonce = queueTurn.value?.id ?: return
+                val preview = s.preview ?: error("Unexpected preview acknowledgment")
+                messages.value = preview.inserted(requireNotNull(params).text("messageId"), nonce, messages.value)
+            }
             "request" -> if (e.text("method") == "session/request_permission" && params != null) {
-                require(params.text("sessionId") == s.binding.peer)
-                val tool = params.getValue("toolCall").jsonObject
-                question.value = AcpQuestion(e.text("ticket"), tool["title"]?.jsonPrimitive?.content ?: L.acp.example)
+                val origin = params.text("sessionId")
+                val title = if (s.preview == null) params.getValue("toolCall").jsonObject["title"]?.jsonPrimitive?.content
+                    else params.text("title")
+                if (origin != s.binding.peer) {
+                    require(s.preview?.children?.containsKey(origin) == true)
+                    s.api.request("decide", s.viewer) { put("ticket", e.text("ticket")); put("choice", "cancel") }
+                    return
+                }
+                question.value = AcpQuestion(e.text("ticket"), title ?: L.acp.example)
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
-                require(params.text("sessionId") == s.binding.peer)
                 val update = params.getValue("update").jsonObject
+                if (s.preview != null) {
+                    val wasActive = s.preview.state in setOf("running", "requires_action")
+                    messages.value = s.preview.apply(params.text("sessionId"), update, messages.value)
+                    if (queueTurn.value == null && params.text("sessionId") == s.binding.peer && update.text("sessionUpdate") == "state_update") {
+                        if (s.preview.state in setOf("running", "requires_action") && !wasActive) running(true)
+                        if (s.preview.state == "idle" && isStreaming.value) {
+                            messages.value = messages.value.map { it.copy(isStreaming = false) }
+                            withContext(io) { history.save(s.binding.chat, messages.value) }
+                            if (live === s) running(false)
+                        }
+                    }
+                    return
+                }
+                require(params.text("sessionId") == s.binding.peer)
                 val before = messages.value
                 val last = before.lastOrNull()?.takeIf { it.role == MessageRole.ASSISTANT && it.isStreaming } ?: return
                 val row = when (update.text("sessionUpdate")) {
@@ -360,7 +391,7 @@ internal class AcpChatBackend(
         if (reason == "unconfirmed") conversationError.value = L.acp.unconfirmed
         question.value = null
         queueTurn.value = null
-        running(false)
+        running(s.preview?.state in setOf("running", "requires_action"))
         store.onTurnEnded(kind, s.binding.chat, reason !in listOf("end_turn", "cancelled"), reason == "cancelled")
     }
 
