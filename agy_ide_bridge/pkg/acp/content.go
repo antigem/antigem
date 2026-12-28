@@ -116,7 +116,7 @@ func (r *run) allowedURI(raw string, link bool, size *int64) bool {
 			path = strings.TrimPrefix(path, "/")
 		}
 		path = filepath.FromSlash(path)
-		if !filepath.IsAbs(path) || path != filepath.Clean(path) {
+		if protectedFile(path, false) {
 			return false
 		}
 		allowed := within(r.grant.Workspace, path)
@@ -131,7 +131,7 @@ func (r *run) allowedURI(raw string, link bool, size *int64) bool {
 			return false
 		}
 		info, e := os.Stat(path)
-		if e != nil || !info.Mode().IsRegular() || size != nil && info.Size() != *size {
+		if e != nil || !info.Mode().IsRegular() || !plainFile(info, false) || size != nil && info.Size() != *size {
 			return false
 		}
 		// Verify accessibility without reading any bytes or forwarding a path
@@ -140,8 +140,9 @@ func (r *run) allowedURI(raw string, link bool, size *int64) bool {
 		if e != nil {
 			return false
 		}
-		f.Close()
-		return true
+		defer f.Close()
+		opened, e := f.Stat()
+		return e == nil && os.SameFile(info, opened) && safeHandle(f, false)
 	default:
 		return false
 	}

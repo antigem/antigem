@@ -19,6 +19,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--acp-file-peer" {
+		os.Exit(runFilePeer())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--acp-decision-peer" {
 		os.Exit(runDecisionPeer())
 	}

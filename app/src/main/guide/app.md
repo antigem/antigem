@@ -171,6 +171,14 @@ For forms, turn on **questions** under the profile’s **Advanced** access limit
 
 One-time and remembered options belong to the agent. Remembered choices require the profile’s **persistentGrants** option and an extra confirmation. They never extend AntiGem file or terminal permissions. **Decline** refuses an interaction. **Cancel request** ends the request without choosing an offered option. A changed command or a decision from another authorized viewer invalidates the old request.
 
+## Review ACP file access
+
+In the profile’s **Advanced** access limits, enable **filesRead** or **filesWrite** separately and review a new v1 chat launch. These switches control AntiGem’s file service. A program can still use its own operating system permissions. Open **Waiting for your decision** → **Inspect file request**. Check the host, path, requested start line and maximum number of lines. On Android, **Use unsaved text for this read** selects the open editor copy. **Share these lines** sends only the displayed range.
+
+For a write, save or resolve any pending editor changes first. Compare **Change review**, **Current contents** and **Proposed contents**. Escapes show line endings, tabs and hidden control characters. Confirm a sensitive change separately. **Apply this change** authorizes one create or replacement. Protected locations, aliases and unsafe formats are refused. For an Android document URI, export a separate file to the project. Compare the copy before importing changes back into the original document.
+
+Use **File access** to withdraw read or write access for this session. To restore a change with write access enabled, choose the path or enter its original absolute path under **File checkpoints**. Choose **Review checkpoint** and compare the contents before **Restore checkpoint** or **Remove the created file**. After a disconnect, check the file on the original host with the same profile, project and account. Review any later edits manually before trying again.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

@@ -17,6 +17,10 @@ type DecisionOption struct {
 }
 
 type Decision struct {
+	Path                    string  `json:"path,omitempty"`
+	Start                   *uint32 `json:"start,omitzero"`
+	Limit                   *uint32 `json:"limit,omitzero"`
+	file                    *textRequest
 	Ticket                  string           `json:"ticket"`
 	Proof                   string           `json:"proof"`
 	Kind                    string           `json:"kind"`
@@ -45,6 +49,8 @@ type DecisionReply struct {
 }
 
 type Inbox struct {
+	FilesRead  bool       `json:"filesRead,omitempty"`
+	FilesWrite bool       `json:"filesWrite,omitempty"`
 	Profile    string     `json:"profile"`
 	Account    string     `json:"account"`
 	Host       string     `json:"host"`
@@ -71,6 +77,8 @@ func (c *Conn) offer(f frame, ticket string) (*Decision, error) {
 	d := &Decision{Ticket: ticket, Proof: hashKey(c.generation, ticket, string(f.ID), string(f.Params)),
 		Created: now.UnixMilli(), Expires: now.Add(c.limits.Decision).UnixMilli()}
 	switch f.Method {
+	case "fs/read_text_file", "fs/write_text_file":
+		return d, c.fileOffer(f, d)
 	case "session/request_permission":
 		var params struct {
 			Session     string           `json:"sessionId"`
@@ -323,7 +331,8 @@ func (m *Manager) decisions(v Viewer, actor string) (Inbox, error) {
 	if c.auth.blocked {
 		return Inbox{}, ErrAccount
 	}
-	out := Inbox{Profile: r.grant.Profile, Account: r.grant.Account, Host: m.journal.host, Workspace: r.grant.Workspace,
+	out := Inbox{FilesRead: r.dialect == 1 && c.features.FilesRead, FilesWrite: r.dialect == 1 && c.features.FilesWrite,
+		Profile: r.grant.Profile, Account: r.grant.Account, Host: m.journal.host, Workspace: r.grant.Workspace,
 		Chat: v.Chat, Root: r.session, Generation: v.Generation, Persistent: r.mayPersist()}
 	for _, cb := range c.incoming {
 		if d := cb.decision; d != nil && d.Expires > time.Now().UnixMilli() {
@@ -368,8 +377,11 @@ func (m *Manager) resolveDecision(v Viewer, actor, ticket string, reply Decision
 			d.parent != "" && c.wait[d.parent] == nil || d.Session != "" && !c.knownSession(d.Session) {
 			return nil, ErrStale
 		}
-		if d.claim != "" && d.claim != v.Lease {
+		if d.claim != "" && (d.claim != v.Lease || d.file != nil) {
 			return nil, ErrStale
+		}
+		if reply.Action == "decline" && d.file != nil {
+			return struct{}{}, c.answer(key, cb, rpcError(cb.id, -32603), "answered")
 		}
 		if reply.Action == "cancel" {
 			return struct{}{}, c.cancelCallback(key)

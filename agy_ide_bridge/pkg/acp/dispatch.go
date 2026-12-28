@@ -130,6 +130,9 @@ func (c *Conn) receive(raw []byte) error {
 					return ErrProtocol
 				}
 				c.children[relation.Update.Child] = params.Session
+				if e := c.trackChild(f.Params); e != nil {
+					return e
+				}
 			}
 			switch params.Update.Tag {
 			case "tool_call", "tool_call_update", "terminal_update":
@@ -176,6 +179,9 @@ func (c *Conn) receive(raw []byte) error {
 		default:
 			return c.reject(f.ID, -32800)
 		}
+	}
+	if c.stoppingTurn && (f.Method == "fs/read_text_file" || f.Method == "fs/write_text_file") {
+		return c.reject(f.ID, -32800)
 	}
 	if c.stoppingTurn && f.Method == "elicitation/create" {
 		return c.enqueue(frame{ID: f.ID, Result: encode(map[string]string{"action": "cancel"})}, "")
@@ -321,7 +327,7 @@ func (c *Conn) complete(key string, f frame) error {
 		c.stoppingTurn = false
 		clear(c.toolDetails)
 		for incoming, request := range c.incoming {
-			if request.event.Method == "session/request_permission" || request.event.Method == "elicitation/create" {
+			if request.decision != nil || request.event.Method == "session/request_permission" || request.event.Method == "elicitation/create" {
 				if e := c.cancelCallback(incoming); e != nil {
 					return e
 				}

@@ -310,6 +310,60 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun fileAccessRequiresReviewBeforeEachEffect() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        val file=project.resolve("test.txt")
+        file.writeText("one\ntwo\n")
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember { DesktopAcp(scope,home){api} }
+                    DisposableEffect(owner){onDispose {owner.close()}}
+                    LaunchedEffect(owner){
+                        val actions=owner.chat.profiles
+                        val draft=actions.storage.save(ai.antigem.data.agent.acp.fileDraft(requireNotNull(peer),project))
+                        owner.chat.startProfile(actions.reviewTest(actions.preflight(draft),chat=true),owner::select)
+                        check(owner.chat.submit("one"))
+                    }
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(460.dp,610.dp)){AcpChatPane(owner)}
+                }
+            }
+            fun press(label:String){
+                waitFor(label)
+                compose.onNodeWithText(label).performScrollTo().performClick()
+            }
+            val waiting=L.acp.waitingForYou+" · 1"
+            try {
+                waitFor(waiting)
+                compose.onNodeWithText(waiting).performClick()
+                compose.onNodeWithTag("acpFileConfirm").assertDoesNotExist()
+                press(L.acp.filePreview)
+                press(L.acp.fileShare)
+                compose.waitUntil(10000){
+                    compose.onAllNodesWithText(L.acp.fileRead).fetchSemanticsNodes().isEmpty() &&
+                        (compose.onAllNodesWithText(waiting).fetchSemanticsNodes().isNotEmpty())
+                }
+                if(compose.onAllNodesWithText(L.acp.fileWrite).fetchSemanticsNodes().isEmpty())
+                    compose.onNodeWithText(waiting).performClick()
+                waitFor(L.acp.fileWrite)
+                press(L.acp.filePreview)
+                waitFor(L.acp.fileApply)
+                check(file.readText()=="one\ntwo\n")
+                press(L.acp.fileApply)
+                waitFor(L.acp.finished)
+                check(file.readText()=="updated\n")
+            }finally{
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun switchInboxRequestsWithKeyboardWithoutApproving() {
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

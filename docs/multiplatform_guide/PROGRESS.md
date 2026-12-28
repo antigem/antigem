@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP14 · Separate ACP track
+
+Scoped v1 file previews and checkpoints now share Kotlin and the existing Go host service. Android integrates local unsaved editor text by explicit choice. Desktop uses saved copies. Runtime file and permission behavior on physical devices and other operating systems remains separate. [Evidence](../acp_docs/EVIDENCE.md#acp14). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP13 · Separate ACP track
 
 ACP approvals now use the shared inbox and the existing Android attention path with open-only generic notifications. Desktop Compose covered keyboard navigation and rotation-style dialog reentry. Physical background delivery and rotation remain unverified. [Evidence](../acp_docs/EVIDENCE.md#acp13). Migration phase totals and next step are unchanged.

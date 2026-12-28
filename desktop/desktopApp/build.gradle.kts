@@ -55,7 +55,7 @@ kotlin {
             "AgentChatBackend.kt", "RunningCommand.kt", "ChatSessionStore.kt", "PromptText.kt",
             "HiddenChats.kt", "PinnedChatsStore.kt", "TeamModels.kt",
             "queue/QueueFiles.kt", "queue/MessageQueueManager.kt", "queue/QueueLimits.kt",
-            "acp/AcpDecisions.kt", "AcpInboxDialog.kt", "acp/AcpActivity.kt", "acp/AcpMediaStore.kt", "acp/AcpContent.kt", "AcpMediaUi.kt",
+            "acp/AcpFiles.kt", "AcpFileUi.kt", "acp/AcpDecisions.kt", "AcpInboxDialog.kt", "acp/AcpActivity.kt", "acp/AcpMediaStore.kt", "acp/AcpContent.kt", "AcpMediaUi.kt",
             "acp/AcpControlsState.kt", "AcpSettingsDialog.kt", "acp/AcpDraftCache.kt", "acp/AcpSessions.kt", "AcpHistoryDialogs.kt", "acp/AcpLogin.kt", "AcpAccountDialog.kt", "acp/AcpInstallSession.kt", "AcpInstaller.kt",
             "acp/AcpDocuments.kt", "acp/AcpProfileStore.kt", "acp/AcpProfileActions.kt", "AcpProfileEditor.kt", "AcpProfileFields.kt",
             "acp/AcpCatalog.kt", "acp/AcpCatalogStore.kt", "acp/AcpCatalogHttp.kt", "AcpBrowser.kt",
@@ -101,7 +101,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/navigation")
         kotlin.include(
             "LinkWireTest.kt", "PairingTest.kt", "NearbyTest.kt", "PeerChannelsTest.kt", "LinkedServicesTest.kt", "HostPermissionsTest.kt",
-            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpDecisionsTest.kt", "AcpContentTest.kt", "AcpControlsStateTest.kt", "AcpSessionsTest.kt", "AcpLoginTest.kt", "AcpInstallTest.kt", "AcpProfileTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
+            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpFilesTest.kt", "AcpDecisionsTest.kt", "AcpContentTest.kt", "AcpControlsStateTest.kt", "AcpSessionsTest.kt", "AcpLoginTest.kt", "AcpInstallTest.kt", "AcpProfileTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
             "ai/**", "HubProtoJsonTest.kt", "WireProtocolTest.kt",
             "ChatModelCompatibilityTest.kt", "NumberedLinesTest.kt", "TrajectoryIdleTest.kt",
             "TrajectoryToolExposureTest.kt", "TrajectoryToolImagesTest.kt", "TrajectoryStepTypesTest.kt",

@@ -225,11 +225,11 @@ After ACP09, 12 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Reco
 
 After ACP13 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp14)
 
-- [ ] **ACP14.1** Implement independent read and write capabilities against a verified execution workspace. Resolve editor buffers, URI bridges, additional roots and child roots explicitly. Refuse unsafe host mappings.
-- [ ] **ACP14.2** Support text ranges, bounded output, create and replace, encoding and newline review. Bind decisions to revision and exact diff, lock concurrent writes and record checkpoints.
-- [ ] **ACP14.3** Protect private paths and recheck identity at execution. Reconcile interrupted writes before retry. Keep v2 file access separate through approved tools.
-- [ ] **ACP14.T** T14 · Cover first and final lines, empty file, unsaved buffer, project switch, symlink change, protected file, missing parent directory, full disk, concurrent edits and a crash after replacement. v2 gets no v1 callback.
-- [ ] **ACP14.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP14.1** Implement independent read and write capabilities against a verified execution workspace. Resolve editor buffers, URI bridges, additional roots and child roots explicitly. Refuse unsafe host mappings.
+- [x] **ACP14.2** Support text ranges, bounded output, create and replace, encoding and newline review. Bind decisions to revision and exact diff, lock concurrent writes and record checkpoints.
+- [x] **ACP14.3** Protect private paths and recheck identity at execution. Reconcile interrupted writes before retry. Keep v2 file access separate through approved tools.
+- [x] **ACP14.T** T14 · Cover first and final lines, empty file, unsaved buffer, project switch, symlink change, protected file, missing parent directory, full disk, concurrent edits and a crash after replacement. v2 gets no v1 callback.
+- [x] **ACP14.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Withdraw write or read separately. Preserve receipts and recover through reviewed checkpoints.
 

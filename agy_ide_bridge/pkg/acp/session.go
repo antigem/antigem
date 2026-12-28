@@ -197,7 +197,7 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 	}
 	c.stoppingTurn = true
 	for key, p := range c.incoming {
-		if p.event.Method != "session/request_permission" && p.event.Method != "elicitation/create" {
+		if p.event.Method != "session/request_permission" && p.event.Method != "elicitation/create" && p.decision == nil {
 			continue
 		}
 		if err = c.cancelCallback(key); err != nil {

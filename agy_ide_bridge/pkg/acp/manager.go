@@ -61,6 +61,8 @@ type Manager struct {
 }
 
 type run struct {
+	undo                       map[string]*fileProposal
+	changedFiles               map[string]string
 	contextSent                bool
 	writer                     string
 	management                 bool

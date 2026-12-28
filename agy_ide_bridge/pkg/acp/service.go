@@ -73,6 +73,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	File         FileAction       `json:"file,omitzero"`
 	Answer       DecisionReply    `json:"answer,omitzero"`
 	Blocks       []jsontext.Value `json:"blocks,omitempty"`
 	Control      ControlRequest   `json:"control,omitzero"`
@@ -142,6 +143,18 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrFileScope):
+			fail(403, "file_scope")
+		case errors.Is(err, ErrFileEditor):
+			fail(409, "file_editor")
+		case errors.Is(err, ErrFileRevision):
+			fail(409, "file_revision")
+		case errors.Is(err, ErrFileFormat):
+			fail(400, "file_format")
+		case errors.Is(err, ErrFileLocked):
+			fail(409, "file_locked")
+		case errors.Is(err, ErrFileUncertain):
+			fail(409, "file_uncertain")
 		case errors.Is(err, ErrInvalidForm):
 			fail(400, "invalid_form")
 		case errors.Is(err, ErrContent):
@@ -206,6 +219,12 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "file_preview", "file_apply", "file_withdraw", "file_checkpoints", "file_checkpoint_preview", "file_checkpoint_restore":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.fileOperation(op, q, localActor)
 	case "decisions", "decision_answer":
 		m, e := s.open()
 		if e != nil {

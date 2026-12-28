@@ -20,6 +20,7 @@ import kotlinx.serialization.json.*
     val ticket:String,val proof:String,val kind:String,val title:String,
     val created:Long,val expires:Long,val session:String="",val request:String="",
     val description:String="",val tool:String="",val terminal:String="",
+    val path:String="",val start:Long?=null,val limit:Long?=null,
     val subject:JsonObject?=null,val form:JsonObject?=null,
     val options:List<AcpDecisionChoice> = emptyList(),val url:String="",val host:String="",
 )
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.*
 @Serializable internal data class AcpInbox(
     val chat:String,val generation:String,val root:String,val profile:String,val account:String,
     val workspace:String,val host:String,val persistent:Boolean,val pending:List<AcpDecision>,
+    val filesRead:Boolean=false,val filesWrite:Boolean=false,
 )
 
 internal object AcpAnswers {
@@ -98,6 +100,7 @@ internal class AcpDecisions(
     val open=MutableStateFlow(false)
     val answers=MutableStateFlow<Map<String,JsonObject>>(emptyMap())
     val selected=MutableStateFlow<String?>(null)
+    val files=AcpFiles(api,::scope,{inbox.value},{refresh()})
     private val serial=Mutex()
     private var closed=false
 

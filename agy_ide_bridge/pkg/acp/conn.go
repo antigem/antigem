@@ -43,6 +43,7 @@ type request struct {
 	done    chan result
 }
 type callback struct {
+	previews map[string]*fileProposal
 	decision *Decision
 	bytes    int
 	browser  *BrowserRequest
@@ -56,6 +57,7 @@ type write struct {
 }
 
 type Conn struct {
+	childPaths      map[string]childRoot
 	toolDetails     map[[2]string]jsontext.Value
 	managed         bool
 	children        map[string]string

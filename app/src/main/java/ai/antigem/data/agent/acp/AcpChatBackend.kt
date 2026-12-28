@@ -273,7 +273,16 @@ internal class AcpChatBackend(
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
         live = session
-        if (!warning) bindDecisions(session)
+        if (!warning) {
+            bindDecisions(session)
+            val policies=state.check.report.obj("policies")
+            if (state.dialect==1 && listOf("filesRead","filesWrite").any{ policies[it]==JsonPrimitive(true) }) {
+                val owner=decisions.value
+                scope.launch {
+                    try {owner?.refresh()}catch(e:CancellationException){throw e}catch(_:Exception){}
+                }
+            }
+        }
         agentLabel.value = state.check.draft.label
         example.value = false
         conversations.value = listOf(conversation) + conversations.value
@@ -807,7 +816,7 @@ internal class AcpChatBackend(
                 val preview = s.preview ?: error("Unexpected preview acknowledgment")
                 messages.value = preview.inserted(requireNotNull(params).text("messageId"), nonce, messages.value)
             }
-            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create")) {
+            "request" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file")) {
                 decisions.value?.refresh()
             }
             "notification" -> if (e.text("method") == "session/update" && params != null) {
@@ -829,7 +838,7 @@ internal class AcpChatBackend(
                 }
                 if(params.text("sessionId")==s.binding.peer)messages.value=s.projection.v1(messages.value,update,live=true)
             }
-            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create") &&
+            "answered","cancelled" -> if (e.field("method") in setOf("session/request_permission","elicitation/create","fs/read_text_file","fs/write_text_file") &&
                 alerts.value?.pending?.any { it.ticket==e.field("ticket") } == true) decisions.value?.refresh()
             "turn_end" -> {
                 requireNotNull(params)
