@@ -39,7 +39,7 @@ private fun AcpSubset.title() = when (this) {
     AcpSubset.ELSEWHERE -> L.acp.otherHosts
     AcpSubset.UPDATES -> L.acp.updates
 }
-private fun AcpMatch.reason() = when (this) {
+internal fun AcpMatch.reason() = when (this) {
     AcpMatch.CHECK_INSTALL -> L.acp.availableRoute
     AcpMatch.NO_DIGEST -> L.acp.missingDigest
     AcpMatch.RUNTIME -> L.acp.needsRuntime
@@ -70,6 +70,12 @@ private fun checkedDate(time: Long) = DateFormat.getDateTimeInstance(DateFormat.
 
 @Composable
 internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
+    var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
+    val currentEditor = editor
+    if (currentEditor != null) {
+        AcpProfileDialog(currentEditor, allowLaunch) { editor = null }
+        return
+    }
     val store = backend.catalog
     val scope = rememberCoroutineScope()
     var library by remember { mutableStateOf<AcpLibrary?>(null) }
@@ -184,7 +190,8 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                             }
                         }
                         CatalogRow {
-                            FilledTonalButton(onClick = { navigate(CatalogPage.MANUAL) }) { Text(L.acp.manual) }
+                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles) }) { Text(L.acp.profiles) }
+                            TextButton(onClick = { navigate(CatalogPage.MANUAL) }) { Text(L.acp.manual) }
                             if (allowLaunch) TextButton(onClick = { backend.dismiss(); backend.reviewExample(1) }) { Text(L.acp.example) }
                         }
                     }
@@ -205,6 +212,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean) {
                     }
                     CatalogPage.DETAILS -> catalog.entries[selected]?.let { item ->
                         CatalogRow {
+                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, item) }) { Text(L.acp.profileSetup) }
                             val saved = item.key in catalog.saved
                             FilterChip(saved, { perform { store.favorite(item.key) } },
                                 label = { Text(if (saved) L.acp.unfavorite else L.acp.favorite) }, enabled = !busy)

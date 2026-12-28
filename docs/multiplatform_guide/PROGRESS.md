@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 28 December 2026 · ACP07 · Separate ACP track
+
+Shared ACP launch editor, private revision store, masked preflight and initialization-only approval work through the local host. Remote Android browsing keeps checks disabled. No package or credential installation. [Evidence](../acp_docs/EVIDENCE.md#acp07). Migration phase totals and next step are unchanged.
+
 ### 28 December 2026 · ACP06 · Separate ACP track
 
 The Android and desktop agent pickers share the offline ACP browser. Android remote mode permits passive discovery and hides the local example. The desktop browser ran without a bridge call. No Link permissions changed. [Evidence](../acp_docs/EVIDENCE.md#acp06). Migration phase totals and next step are unchanged.

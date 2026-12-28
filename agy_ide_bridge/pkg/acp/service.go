@@ -15,14 +15,15 @@ import (
 )
 
 // Local is mounted behind the bridge's existing authenticated local channel.
-// No executable names, argv, environment, RPC methods or actor IDs are taken
-// from this API. Open a private host index lazily, never while listing agents.
+// Review typed profile settings in a separate operation before executing.
+// Never accept an RPC method or actor ID. Open state only after discovery.
 type Local struct {
 	mu        sync.Mutex
 	cfg       ManagerOptions
 	directory string
 	manager   *Manager
 	closed    bool
+	profiles  profileService
 }
 
 const localActor = "local-operator"
@@ -55,6 +56,7 @@ func (s *Local) open() (*Manager, error) {
 func (s *Local) Close() error {
 	s.mu.Lock()
 	s.closed = true
+	s.profiles.clear()
 	m := s.manager
 	s.mu.Unlock()
 	if m != nil {
@@ -64,17 +66,20 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
-	Dialect  int    `json:"dialect,omitempty"`
-	Contract int    `json:"contract"`
-	Chat     string `json:"chat,omitempty"`
-	Review   string `json:"review,omitempty"`
-	Trust    bool   `json:"trust,omitempty"`
-	Viewer   Viewer `json:"viewer,omitempty"`
-	Nonce    string `json:"nonce,omitempty"`
-	Text     string `json:"text,omitempty"`
-	Ticket   string `json:"ticket,omitempty"`
-	Choice   string `json:"choice,omitempty"`
-	After    Cursor `json:"after,omitempty"`
+	Input       *ProfileInput  `json:"input,omitzero"`
+	Fingerprint string         `json:"fingerprint,omitempty"`
+	Secret      *profileSecret `json:"secret,omitzero"`
+	Dialect     int            `json:"dialect,omitempty"`
+	Contract    int            `json:"contract"`
+	Chat        string         `json:"chat,omitempty"`
+	Review      string         `json:"review,omitempty"`
+	Trust       bool           `json:"trust,omitempty"`
+	Viewer      Viewer         `json:"viewer,omitempty"`
+	Nonce       string         `json:"nonce,omitempty"`
+	Text        string         `json:"text,omitempty"`
+	Ticket      string         `json:"ticket,omitempty"`
+	Choice      string         `json:"choice,omitempty"`
+	After       Cursor         `json:"after,omitempty"`
 }
 
 func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +146,8 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
 	}
 	switch op {
+	case "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate":
+		return s.profileAction(ctx, op, q)
 	case "review", "start", "attach", "heartbeat", "detach", "stop", "snapshot", "events", "prompt", "decide", "cancel", "receipt":
 	default:
 		return nil, ErrDenied

@@ -1,0 +1,97 @@
+package ai.antigem.data.agent.acp
+
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+
+/** In-memory only. Neither an approval nor a one-use override can be restored
+ * from a profile, saved state, pasted JSON or an earlier bridge connection. */
+internal class AcpPreflight(
+    val api: AcpBridge,
+    val draft: AcpDraft,
+    val input: JsonObject,
+    val report: JsonObject,
+) {
+    val passed get() = report.field("fingerprint").length == 64 && report.list("issues").isEmpty()
+    val host get() = report.field("host")
+}
+internal class AcpTestReview(val checked: AcpPreflight, val inspection: JsonObject)
+
+internal class AcpProfileActions(
+    val storage: AcpProfileStore, private val bridge: () -> AcpBridge,
+) {
+    private val checked = mutableMapOf<String, AcpPreflight>()
+    private val pending = mutableMapOf<String, AcpTestReview>()
+
+    private fun forget(id: String) = synchronized(checked) { pending.remove(id); checked.remove(id) }
+
+    suspend fun invalidate(id: String) {
+        val old = forget(id) ?: return
+        try {
+            old.api.request("profile_invalidate") { putJsonObject("input") { put("id", id) } }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* A dropped host is fenced by its connection generation and review TTL. */ }
+    }
+
+    suspend fun preflight(draft: AcpDraft, once: String = "", inputs: String = ""): AcpPreflight {
+        invalidate(draft.id)
+        val api = bridge()
+        val input = withContext(Dispatchers.Default) {
+            draft.input(AcpDocuments.oneUse(once), AcpDocuments.inputs(inputs))
+        }
+        val data = api.request("profile_preflight") { put("input", input) }.jsonObject
+        require(data.text("host").isNotBlank() && data.getValue("revision").jsonPrimitive.long == draft.revision.coerceAtLeast(1))
+        return AcpPreflight(api, draft, input, data).also {
+            synchronized(checked) { checked[draft.id] = it }
+        }
+    }
+
+    suspend fun bind(draft: AcpDraft, alias: String, value: String?, target: AcpPreflight) {
+        require(target.draft == draft && synchronized(checked) { checked[draft.id] === target })
+        require(alias.isNotBlank() && (value == null || value.isNotEmpty()))
+        forget(draft.id)
+        target.api.request("profile_secret") {
+            put("trust", true)
+            putJsonObject("secret") {
+                put("profile", draft.id); put("account", draft.account); put("alias", alias)
+                if (value == null) put("remove", true) else put("value", value)
+            }
+        }
+    }
+
+    suspend fun current(target: AcpPreflight) {
+        val draft = target.draft
+        if (draft.revision > 0L && withContext(Dispatchers.IO) { storage.current(draft.id) } != draft) {
+            invalidate(draft.id)
+            throw AcpFailure("stale")
+        }
+        if (!target.passed || synchronized(checked) { checked[draft.id] !== target }) throw AcpFailure("stale")
+    }
+
+    suspend fun reviewTest(target: AcpPreflight): AcpTestReview {
+        current(target)
+        val claim = "probe-" + UUID.randomUUID()
+        val report = target.api.request("profile_review") {
+            put("input", target.input)
+            put("fingerprint", target.report.text("fingerprint"))
+            put("chat", claim)
+        }.jsonObject
+        require(report.text("host") == target.host && report.text("chat") == claim &&
+            report.text("profile") == target.draft.id && report.text("program") == target.report.text("program") &&
+            report.text("workspace") == target.report.text("cwd") && report["args"] == target.report["args"])
+        return AcpTestReview(target, report).also { synchronized(checked) { pending[target.draft.id] = it } }
+    }
+
+    suspend fun test(review: AcpTestReview): Int {
+        val check = review.checked
+        current(check)
+        val id = check.draft.id
+        if (synchronized(checked) { pending.remove(id) !== review || checked.remove(id) !== check }) throw AcpFailure("stale")
+        val response = check.api.request("profile_test") {
+            put("input", check.input); put("fingerprint", check.report.text("fingerprint"))
+            put("review", review.inspection.text("id")); put("trust", true)
+        }.jsonObject
+        require(response["initialized"] == JsonPrimitive(true))
+        return response.getValue("version").jsonPrimitive.int.also { require(it in 1..2) }
+    }
+}

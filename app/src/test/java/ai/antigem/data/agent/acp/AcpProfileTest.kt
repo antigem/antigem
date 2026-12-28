@@ -1,0 +1,162 @@
+package ai.antigem.data.agent.acp
+
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class AcpProfileTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private val example = """
+        {
+          "formatVersion": 1, "label":"Reviewer", "enabled":false,
+          "protocol":{"preferred":2, "allowed":[2,1]},
+          "program":"RUNTIME/tools/example-agent", "cwd":"WORKSPACE",
+          "variables":{"style":"normal"},
+          "args":["acp","--style","STYLE","--label","Review A","--tag","ui","--tag","api"],
+          "environment":{
+            "inherit":["LANG"], "set":{"PROJECT_ROOT":"WORKSPACE","OPTIONAL_NOTE":""},
+            "secretRefs":{"EXAMPLE_TOKEN":"review-account"}, "unset":["DEBUG"]
+          },
+          "mcpServers":[], "options":[{"configId":"example-effort","choice":"high","required":true}],
+          "future":{"field":42}
+        }
+    """.trimIndent().replace("RUNTIME","\${runtime.home}").replace("WORKSPACE","\${workspace.path}").replace("STYLE","\${var.style}")
+
+    @Test fun versionedExamplePreservesExtensionsAndStripsPortableSecrets() {
+        val doc = AcpDocuments.parse(example)
+        assertEquals(doc, AcpDocuments.parse(doc.pretty()))
+        assertEquals("42", doc.obj("future").field("field"))
+        assertEquals(2, doc.list("args").count { it == JsonPrimitive("--tag") })
+        val portable = AcpDocuments.portable(doc.putText("account","private-account").putText("program","/private/bin"))
+        assertEquals(portable, AcpDocuments.parse(portable.pretty()))
+        for (term in listOf("/private", "private-account", "review-account", "Review A", "Reviewer", "future", "LANG")) {
+            assertFalse(term, portable.toString().contains(term))
+        }
+        val imported = AcpDocuments.import(example.replace("false", "true"), false)
+        assertEquals(JsonPrimitive(false), imported["enabled"])
+        val mapped = AcpDocuments.import("""{"command":"/My tools/agent","args":["","--","a b"],"env":{"A":"1"}}""", true)
+        assertEquals("", mapped.list("args").first().jsonPrimitive.content)
+        assertEquals("1", mapped.obj("environment").obj("set").field("A"))
+        assertTrue(runCatching { AcpDocuments.import("""{"command":"node --run scripts"}""", true) }.isFailure)
+    }
+
+    @Test fun duplicateKeysAndUnsafeCredentialSinksAreRejected() {
+        for (data in listOf(example.replace("\"label\"", "\"label\":\"b\",\"l\\u0061bel\""),
+            example.replace("\"style\":\"normal\"", "\"style\":\"Bearer CANARY_1122\""),
+            example.replace("OPTIONAL_NOTE","PASSWORD"), example.replace("--style","--api-key"),
+            example.replace("[\"DEBUG\"]","[\"LANG\"]"), example.replace("\"preferred\":2","\"preferred\":3"),
+            example.replace("normal", "\\u0000"), example.replace("normal", "\\uD800"),
+            example.replace("\"field\":42", "\"token\":\"CANARY_1122\""))) {
+            val failure = runCatching { AcpDocuments.parse(data) }.exceptionOrNull()
+            assertNotNull(failure)
+            assertFalse(failure.toString().contains("CANARY_1122"))
+        }
+        assertTrue(runCatching { AcpDocuments.raw("[".repeat(25) + "]".repeat(25)) }.isFailure)
+        assertTrue(runCatching { AcpDocuments.oneUse("""{"args":"shell string"}""") }.isFailure)
+    }
+
+    @Test fun dotenvImportSupportsExplicitEmptyAndReportsConflictsWithoutSensitiveContent() {
+        val data = AcpDocuments.dotenv("# ignored\nA=1=2 # trailing\nB=' hi # there '\nC=\nAPI_KEY=ENV_CANARY", setOf("A"))
+        assertEquals(mapOf("A" to "1=2", "B" to " hi # there ", "C" to ""), data.data)
+        assertEquals(setOf("A"), data.conflicts)
+        assertEquals(setOf("API_KEY"), data.secrets)
+        assertFalse(data.toString().contains("ENV_CANARY"))
+        for (line in listOf("A=first\nA=last", "export KEY=hi", "P=$(touch nowhere)", "X=\${env.X}", "X='unfinished")) {
+            assertTrue(runCatching { AcpDocuments.dotenv(line, emptySet()) }.isFailure)
+        }
+    }
+
+    @Test fun everyReviewedDistributionCanSeedAnInactiveDraft() {
+        var count = 0
+        for (entry in AcpCatalog.seed.agents) {
+            for (dist in entry.routes) {
+                val doc = AcpDocuments.parse(AcpDocuments.fromCatalog(entry, dist).toString())
+                assertEquals(entry.key, doc.obj("source").field("key"))
+                assertEquals(JsonPrimitive(false), doc["enabled"])
+                assertEquals(dist.args, doc.list("args").map { it.jsonPrimitive.content })
+                count++
+            }
+        }
+        assertEquals(174, count)
+    }
+
+    @Test fun stableRevisionConflictAndThreeWayMerge() {
+        val dir = temp.newFolder()
+        val one = AcpProfileStore(dir)
+        val two = AcpProfileStore(dir)
+        val initial = one.save(AcpDraft(document = AcpDocuments.parse(example)))
+        val mine = initial.copy(document = initial.document.putText("cwd", "/local").putText("label","Mine"))
+        val theirs = two.save(initial.copy(document = initial.document.putText("model","x").putText("label","Theirs")))
+        assertEquals(theirs, assertThrows(AcpConflict::class.java) { one.save(mine) }.latest)
+        val diff = AcpDocuments.merge(initial.document, mine.document, theirs.document)
+        assertEquals(listOf("/label"), diff.conflicts)
+        val resolved = AcpDocuments.merge(initial.document, mine.document, theirs.document, diff.conflicts.toSet())
+        val saved = one.save(theirs.copy(document = resolved.result))
+        assertEquals(3L, saved.revision)
+        assertEquals("x", saved.document.field("model"))
+        assertEquals("Mine", saved.label)
+        assertEquals("/local", saved.document.field("cwd"))
+        val changes = AcpDocuments.changes(initial.document, saved.document)
+        assertTrue(changes.single { it.path == "cwd" }.requiresReview)
+        assertFalse(changes.single { it.path == "label" }.requiresReview)
+        assertNotEquals(saved.id, saved.copyAsNew().id)
+        assertEquals(0L, saved.copyAsNew().revision)
+        assertEquals(initial.document, two.save(initial.copy(revision = saved.revision)).document)
+    }
+
+    @Test fun damagedProfileIsIsolatedAndRecoversPriorRevision() {
+        val dir = temp.newFolder()
+        val store = AcpProfileStore(dir)
+        val first = store.save(AcpDraft(document = AcpDocuments.parse(example)))
+        val other = store.save(first.copyAsNew())
+        val head = store.save(first)
+        repeat(15) { store.save(requireNotNull(store.current(other.id))) }
+        assertEquals(10, store.revisions(other.id).size)
+        dir.resolve("acp/profiles/" + head.id + ".json").writeText("{")
+        assertEquals(listOf(first.id), store.list().corrupt)
+        assertEquals(other.id, store.list().entries.single().id)
+        assertEquals(first, store.recover(head.id))
+        assertEquals(2, store.list().entries.size)
+        assertTrue(runCatching { store.current("../invalid") }.isFailure)
+    }
+
+    @Test fun realHostPreflightSessionsRevokeStaleReviewsAndClearSecrets() {
+        val storage = AcpProfileStore(temp.newFolder())
+        org.junit.Assume.assumeTrue(!System.getenv("ANTIGEM_ACP_TEST_BRIDGE").isNullOrBlank())
+        val program = File(requireNotNull(System.getenv("ANTIGEM_ACP_TEST_BRIDGE"))).canonicalPath
+        val cwd = temp.newFolder("Review A").canonicalPath
+        val document = AcpDocuments.template().putText("program",program)
+            .putValue("args",JsonArray(listOf(JsonPrimitive("--acp-fixture"))))
+            .putValue("environment", buildJsonObject { putJsonObject("secretRefs") { put("EXAMPLE_TOKEN","slot") } })
+        val draft = storage.save(AcpDraft(document = document, project = cwd))
+        val canary = "SYNTHETIC_77"
+        withAcpBridge(temp.newFolder()) { api ->
+            val actions = AcpProfileActions(storage) { api }
+            val missing = actions.preflight(draft)
+            assertFalse(missing.passed)
+            actions.bind(draft,"slot",canary,missing)
+            val checked = actions.preflight(draft)
+            assertTrue(checked.report.toString(),checked.passed)
+            assertFalse(checked.report.toString().contains(canary))
+            val review = actions.reviewTest(checked)
+            assertFalse(review.inspection.toString().contains(canary))
+            assertEquals(1,actions.test(review))
+            assertTrue(runCatching { actions.test(review) }.isFailure)
+            val other = actions.preflight(draft, """{"variables":{"label":"only this test"}}""")
+            assertNotEquals(other.report.field("fingerprint"), checked.report.field("fingerprint"))
+            val stale = actions.reviewTest(other)
+            storage.save(draft.copy(document = draft.document.putText("label","edited")))
+            assertTrue(runCatching { actions.test(stale) }.isFailure)
+            assertFalse(storage.current(draft.id)!!.document.toString().contains("only this test"))
+            assertFalse(storage.current(draft.id)!!.document.toString().contains(canary))
+        }
+        withAcpBridge(temp.newFolder()) { api ->
+            val reopened = AcpProfileActions(storage) { api }
+            assertFalse(reopened.preflight(storage.current(draft.id)!!).passed)
+        }
+    }
+}

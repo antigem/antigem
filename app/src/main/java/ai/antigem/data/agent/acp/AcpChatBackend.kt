@@ -31,6 +31,7 @@ internal class AcpChatBackend(
     override val queueTurn = MutableStateFlow<QueueTurn?>(null)
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
+    val profiles by lazy { AcpProfileActions(AcpProfileStore(directory), endpoint) }
     val catalog by lazy { AcpCatalogStore(directory) }
     val browsing = MutableStateFlow(false)
     val review = MutableStateFlow<AcpReview?>(null)

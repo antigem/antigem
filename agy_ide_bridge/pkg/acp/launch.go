@@ -28,6 +28,7 @@ type Launch struct {
 	Revision           uint64
 	Preference         Preference
 	Features           ClientFeatures
+	Settings           *ProfileReport
 }
 
 type Review struct {

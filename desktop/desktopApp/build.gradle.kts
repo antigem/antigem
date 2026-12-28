@@ -55,6 +55,7 @@ kotlin {
             "AgentChatBackend.kt", "RunningCommand.kt", "ChatSessionStore.kt", "PromptText.kt",
             "HiddenChats.kt", "PinnedChatsStore.kt", "TeamModels.kt",
             "queue/QueueFiles.kt", "queue/MessageQueueManager.kt", "queue/QueueLimits.kt",
+            "acp/AcpDocuments.kt", "acp/AcpProfileStore.kt", "acp/AcpProfileActions.kt", "AcpProfileEditor.kt", "AcpProfileFields.kt",
             "acp/AcpCatalog.kt", "acp/AcpCatalogStore.kt", "acp/AcpCatalogHttp.kt", "AcpBrowser.kt",
             "acp/AcpIdentity.kt", "acp/AcpIdentityStore.kt", "acp/AcpUnavailable.kt",
             "acp/AcpChatBackend.kt", "acp/AcpTimeline.kt", "acp/AcpBridge.kt", "acp/AcpHistory.kt", "AcpControls.kt",
@@ -98,7 +99,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/navigation")
         kotlin.include(
             "LinkWireTest.kt", "PairingTest.kt", "NearbyTest.kt", "PeerChannelsTest.kt", "LinkedServicesTest.kt", "HostPermissionsTest.kt",
-            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
+            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpProfileTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
             "ai/**", "HubProtoJsonTest.kt", "WireProtocolTest.kt",
             "ChatModelCompatibilityTest.kt", "NumberedLinesTest.kt", "TrajectoryIdleTest.kt",
             "TrajectoryToolExposureTest.kt", "TrajectoryToolImagesTest.kt", "TrajectoryStepTypesTest.kt",

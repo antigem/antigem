@@ -103,6 +103,18 @@ From a new chat, open the agent picker and choose **ACP**. Search names, IDs, au
 
 **Add manually** saves an ID, display name and optional HTTPS setup guide. Saving a listing does not install or start the agent. **Load icon** contacts the displayed site without credentials. Unsupported images stay hidden.
 
+## Set up an ACP profile
+
+In **Browse ACP agents**, open a listing → **Set up agent** and select a distribution or an existing installation. For an unlisted program use **Profiles** → **New profile**. Give it a name. Enter the absolute program path and project directory on the machine that will run it. Use a native executable or an interpreter with a separate script argument. Choosing a catalog package records its source and requested arguments. It does not download anything.
+
+In **Arguments**, add one item per argument. Empty items, repeated flags and spaces stay separate. **Variables** supports explicit inheritance, empty values, removal, path lists and host secret references. By default the environment starts empty. Use `${workspace.path}`, `${var.name}`, `${env.NAME}` for a selected variable or `${input.name}` for one-run input. Escape a dollar sign with `$$` or switch on **Use literal values**. **Paste dotenv data** previews names and conflicts. Enter only non-sensitive values. Shell expressions are refused.
+
+**Advanced** records model and session choices, access limits and timeouts. Actual options depend on the agent. These limits govern AntiGem's requests. A process can use the host's own file and network permissions. **Project preset** uses the exact project path. Supply one-run overrides as a JSON object and one-time inputs as a map of names to strings. Use **Profile JSON** for the complete document and apply edits before switching views.
+
+**Save draft** writes a private, inactive revision. **Check without starting** resolves the selected profile on the host and checks paths without starting the agent. A missing secret prompts **Bind secret on this host**. The value is scoped to the profile and account and expires when the bridge stops. Changing a binding requires a new review. **Test connection** shows the actual executable, arguments, environment names and working directory. **Start connection test** runs that program, which can contact external services. AntiGem initializes the protocol, then stops the process without submitting a chat prompt.
+
+**Revisions** lets you inspect changes and restore a prior revision. Save to apply it to future launches. Concurrent edits can be merged field by field, reloaded or saved with **Save a copy**. **Portable template** removes local values and leaves slots to fill. **Import profile** supports AntiGem profile JSON or a command, arguments and environment map. Review the imported draft and bind credentials locally. Never paste credentials into profile text.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

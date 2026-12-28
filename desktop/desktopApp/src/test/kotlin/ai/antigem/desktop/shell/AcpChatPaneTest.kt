@@ -66,6 +66,62 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun createCheckAndApproveAnExistingInstallation() {
+        withAcpBridge(temp.newFolder()) { api ->
+            val home = temp.newFolder()
+            val project = temp.newFolder("Review A")
+            val executable = requireNotNull(System.getenv("ANTIGEM_ACP_TEST_BRIDGE"))
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if (mounted) DesktopTheme(DesktopAppearancePrefs()) {
+                    val scope = rememberCoroutineScope()
+                    val owner = remember { DesktopAcp(scope, home) { api } }
+                    DisposableEffect(owner) { onDispose { owner.close() } }
+                    LaunchedEffect(owner) { owner.chat.browse() }
+                    AcpLaunchDialog(owner.chat, select = owner::select)
+                }
+            }
+            fun click(label: String) {
+                waitFor(label)
+                compose.waitUntil(10_000) { compose.onAllNodes(hasText(label) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                val node = compose.onNodeWithText(label)
+                if (!node.isDisplayed()) node.performScrollTo()
+                node.assertIsDisplayed().performClick()
+            }
+            try {
+                click(L.acp.profiles)
+                click(L.acp.profileNew)
+                waitFor(L.acp.configHelp)
+                compose.onNodeWithTag("acp-program").performTextInput(executable)
+                compose.onNodeWithTag("acp-project").performTextInput(project.canonicalPath)
+                click(L.acp.arguments)
+                click(L.acp.addArgument)
+                compose.onNodeWithText(L.acp.arguments + " [0]").performTextInput("--acp-fixture")
+                click(L.acp.saveDraft)
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(L.acp.profileDraft, substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                click(L.acp.preflight)
+                waitFor(L.acp.preflightPass)
+                compose.onNodeWithText(L.acp.testApprove).assertDoesNotExist()
+                click(L.acp.testConnection)
+                compose.waitUntil(10_000) {
+                    compose.onAllNodes(hasText(L.acp.testWarning) or hasText(L.acp.reviewChanged) or
+                        hasText(L.acp.testFailed) or hasText(L.acp.badConfig)).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithText(L.acp.testWarning).assertExists()
+                click(L.acp.testApprove)
+                waitFor(L.acp.testPassed + " · ACP v1")
+                compose.onNodeWithText(L.common.send).assertDoesNotExist()
+                val drafts = ai.antigem.data.agent.acp.AcpProfileStore(home).list().entries
+                org.junit.Assert.assertEquals(project.canonicalPath, drafts.single().project)
+            } finally {
+                compose.runOnIdle { mounted = false }
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun approvedExampleStreamsIntoTheFeed() = showExample(false)
     @Test fun previewIsAnExplicitChoice() = showExample(true)
 

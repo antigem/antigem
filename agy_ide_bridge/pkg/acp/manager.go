@@ -20,12 +20,14 @@ import (
 type Authority struct {
 	Actor, Profile, Account, Workspace string
 	Revision                           uint64
+	Fingerprint, Purpose               string
 	Context                            context.Context
 	Launch, Write, Decide              bool
 }
 
 func (a Authority) permits(p Launch) bool {
-	return a.Context != nil && a.Context.Err() == nil && a.Actor != "" && a.Profile == p.Profile && a.Account == p.Account && a.Workspace == p.Workspace && a.Revision == p.Revision
+	return a.Context != nil && a.Context.Err() == nil && a.Actor != "" && a.Profile == p.Profile && a.Account == p.Account && a.Workspace == p.Workspace && a.Revision == p.Revision &&
+		(p.Settings == nil && a.Fingerprint == "" || p.Settings != nil && p.Settings.Fingerprint == a.Fingerprint && a.Fingerprint != "")
 }
 
 type ManagerOptions struct {
@@ -146,7 +148,7 @@ func (m *Manager) admit(a Authority, review string, trust bool) (*run, plan, err
 	if !ok || m.closed || !trust || !a.Launch || !a.permits(pending.plan.spec) ||
 		pending.actor != a.Actor || pending.grant.Context.Err() != nil ||
 		pending.grant.Context.Done() != a.Context.Done() ||
-		pending.grant.Write != a.Write || pending.grant.Decide != a.Decide {
+		pending.grant.Purpose != a.Purpose || pending.grant.Write != a.Write || pending.grant.Decide != a.Decide {
 		return nil, empty, ErrDenied
 	}
 	delete(m.proposals, review)
@@ -186,7 +188,16 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 	}
 	abort := context.AfterFunc(ctx, r.cancel)
 	defer abort()
-	proc, err := startProcess(r.ctx, p, m.cfg.Limits)
+	limits := m.cfg.Limits
+	if opts := p.spec.Settings; opts != nil {
+		if seconds := opts.Timeouts["callback"]; seconds > 0 {
+			limits.Decision = time.Duration(seconds) * time.Second
+		}
+		if seconds := opts.Timeouts["total"]; seconds > 0 {
+			limits.Call = time.Duration(seconds) * time.Second
+		}
+	}
+	proc, err := startProcess(r.ctx, p, limits)
 	if err != nil {
 		m.retire(r, nil)
 		return Binding{}, Peer{}, err
@@ -195,7 +206,15 @@ func (m *Manager) Start(ctx context.Context, a Authority, review string, trust b
 	r.process = proc
 	m.mu.Unlock()
 	go m.watch(r)
-	peer, err := proc.conn.Initialize(r.ctx, p.spec.Preference, p.spec.Features, m.cfg.Version)
+	handshake := r.ctx
+	if opts := p.spec.Settings; opts != nil {
+		if seconds := opts.Timeouts["initialize"]; seconds > 0 {
+			var end context.CancelFunc
+			handshake, end = context.WithTimeout(r.ctx, time.Duration(seconds)*time.Second)
+			defer end()
+		}
+	}
+	peer, err := proc.conn.Initialize(handshake, p.spec.Preference, p.spec.Features, m.cfg.Version)
 	if err != nil || ctx.Err() != nil || r.ctx.Err() != nil {
 		r.cancel()
 		if err == nil {

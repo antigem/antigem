@@ -145,7 +145,7 @@ An opt-in profile discovery or binding API by itself cannot establish a running 
 
 The bridge owns an on-demand [local service](../../agy_ide_bridge/pkg/acp/service.go). The configured bind address and socket peer must both be loopback. The existing framed-header middleware authenticates the application. Browser-origin requests, proxy forwarding headers, query parameters, unrecognized input fields, public binds, Link-only and headless roles cannot use this service. It bypasses generic request and response logging and adds no second listener. Authentication trusts the local bridge principal. The same OS user and any software with the bridge credential are part of the trust boundary.
 
-Use POST under `/api/acp/` with a JSON object carrying `contract: 1`. Inspection is inert. The only local profile is the packaged example, with no external package resolution or inherited environment.
+Use POST under `/api/acp/` with a JSON object carrying `contract: 1`. Inspection is inert. The ACP03 path is the packaged example with no inherited environment. User profiles go through separate operations below.
 
 | Operation | Input and result |
 | --- | --- |
@@ -158,3 +158,19 @@ Use POST under `/api/acp/` with a JSON object carrying `contract: 1`. Inspection
 | stop | End the owned process. Wait for the result and inspect any unconfirmed effect. |
 
 Never store a viewer handle in the transcript, a URL, a model tool response or support records. The private journal retains hashed scope, intent and settlement independently of an agent response. A process crash can leave a durable hold. Do not delete a hold or retry under a fresh ID without reconciling the original process and effects. The example intentionally has no project file service. A real executable can act under its OS identity, including while detached. Process groups are lifecycle controls, not isolation. On Windows the existing tree termination helper needs the original live parent. A daemon that escapes its group or a reused process ID requires separate host containment and evidence.
+
+## ACP07 profile checks
+
+The application stores private drafts and the last ten revisions independently from chat ownership. A clone receives a fresh identity. Saving, importing or restoring a document cannot grant process execution. Unknown data remains editable in the versioned document. [The host resolver](../../agy_ide_bridge/pkg/acp/profile.go) understands only its typed fields. A private agent process can still use its ordinary OS access, including access to files and networking. Local framed-header authentication trusts the bearer to review and authorize a binary on the host.
+
+| Operation | Authority and lifetime |
+| --- | --- |
+| profile_preflight | Resolves the selected document, revision, project, one-time inputs and overrides. Checks available paths and permissions without invoking programs. Returns a public report, masked environment and a fingerprint only when complete. |
+| profile_secret | An explicit bind or remove updates a session-only slot keyed to the profile, account and alias on the selected bridge. It revokes pending approvals. No secret read API exists. |
+| profile_review | Requires the current preflight fingerprint. Checks the actual executable, digest, workspace and source settings. Admission is limited to initialization. |
+| profile_test | Requires the same settings and fingerprint, a single-use inspection and fresh affirmative approval. Stops after initialization. No session, tool calls, login request or prompt is initiated by AntiGem. |
+| profile_invalidate | Drops outstanding host reviews for the profile. Editing in another window also fences the local approval against a freshly loaded revision before submission. |
+
+The document may include `registry`, `template`, root fields, project-path keyed `presets` and `session`. The final one-run layer is never serialized into the saved profile. Arrays replace, with optional `prependArgs`, `appendArgs` and zero-based `replaceArgs` in that order. Environment operations are mutually exclusive within a layer. Secret references are destinations only. The illustration is never passed to a shell. Raw profile fields and variable slots are for public data. Detection of probable credentials is a guardrail and cannot recognize arbitrary secrets.
+
+A test enforces startup and initialization limits under the local request ceiling and accepts callback and call bounds. Other timeouts, policy choices, optional configuration path, model choices and options are stored as requested settings for their owning runtime stages. They do not add protocol capabilities or edit external configuration files. No account or package is acquired by a test.

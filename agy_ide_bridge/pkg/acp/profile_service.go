@@ -1,0 +1,162 @@
+package acp
+
+import (
+	"context"
+	"crypto/rand"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+// This vault is deliberately ephemeral and private to one bridge. A persistent
+// credential provider can bind the same scoped references after authentication.
+type profileSecret struct {
+	Profile string `json:"profile"`
+	Account string `json:"account"`
+	Alias   string `json:"alias"`
+	Value   string `json:"value,omitempty"`
+	Remove  bool   `json:"remove,omitempty"`
+}
+type profileService struct {
+	mu      sync.Mutex
+	secrets map[[3]string][2]string
+	closed  bool
+}
+
+func (p *profileService) clear() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	clear(p.secrets)
+	p.closed = true
+}
+
+func (p *profileService) bind(secret *profileSecret) error {
+	if secret == nil || !aliasPattern.MatchString(secret.Profile) || secret.Profile == "fixture" ||
+		!aliasPattern.MatchString(secret.Account) || !aliasPattern.MatchString(secret.Alias) ||
+		len(secret.Value) > 16384 || strings.ContainsRune(secret.Value, 0) || secret.Remove != (secret.Value == "") {
+		return ErrDenied
+	}
+	if p.secrets == nil {
+		p.secrets = map[[3]string][2]string{}
+	}
+	key := [3]string{secret.Profile, secret.Account, secret.Alias}
+	if secret.Remove {
+		delete(p.secrets, key)
+		return nil
+	}
+	if _, exists := p.secrets[key]; !exists && len(p.secrets) >= 512 {
+		return ErrCapacity
+	}
+	p.secrets[key] = [2]string{secret.Value, rand.Text()}
+	return nil
+}
+
+func (p *profileService) getSecret(profile, account, alias string) (string, string, bool) {
+	binding, ok := p.secrets[[3]string{profile, account, alias}]
+	return binding[0], binding[1], ok
+}
+
+func (m *Manager) invalidateProfile(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key, p := range m.proposals {
+		if p.plan.spec.Profile == id {
+			delete(m.proposals, key)
+		}
+	}
+}
+
+// Profile reviews, credential rotation and admission share a fence. Other
+// agents can still dispatch, answer, detach or stop during a connection test.
+func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (any, error) {
+	m, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	p := &s.profiles
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || ctx.Err() != nil {
+		return nil, ErrStale
+	}
+	if op == "profile_secret" {
+		if !q.Trust {
+			return nil, ErrDenied
+		}
+		if e := p.bind(q.Secret); e != nil {
+			return nil, e
+		}
+		m.invalidateProfile(q.Secret.Profile)
+		return struct{}{}, nil
+	}
+	if q.Input == nil || q.Secret != nil {
+		return nil, ErrDenied
+	}
+	if op == "profile_invalidate" {
+		if !aliasPattern.MatchString(q.Input.ID) || q.Input.ID == "fixture" {
+			return nil, ErrDenied
+		}
+		m.invalidateProfile(q.Input.ID)
+		return struct{}{}, nil
+	}
+	host := profileHost{OS: runtime.GOOS, CPU: runtime.GOARCH, Home: filepath.Dir(filepath.Dir(s.cfg.State)),
+		Data: filepath.Join(s.cfg.State, "data", hashKey(q.Input.ID)), Host: m.journal.host, Environment: os.LookupEnv, Secret: p.getSecret}
+	out, spec, err := resolveProfile(host, *q.Input)
+	if err != nil {
+		return nil, err
+	}
+	if len(out.Issues) == 0 {
+		if _, e := inspect(spec.Program, false); e != nil {
+			out.Issues = append(out.Issues, profileIssue{Code: "executable_unavailable", Field: "program"})
+		}
+		if _, e := inspect(spec.Workspace, true); e != nil || within(spec.Workspace, s.cfg.State) || within(s.cfg.State, spec.Workspace) {
+			out.Issues = append(out.Issues, profileIssue{Code: "workspace_unavailable", Field: "cwd"})
+		}
+		for _, path := range out.Roots {
+			if _, e := inspect(path, true); e != nil || within(path, s.cfg.State) || within(s.cfg.State, path) {
+				out.Issues = append(out.Issues, profileIssue{Code: "root_unavailable", Field: "roots"})
+				break
+			}
+		}
+		if len(out.Issues) > 0 {
+			out.Fingerprint = ""
+		}
+	}
+	if op == "profile_preflight" {
+		return out, nil
+	}
+	if len(out.Issues) > 0 || out.Fingerprint == "" || q.Fingerprint != out.Fingerprint {
+		return nil, ErrStale
+	}
+	a := Authority{Actor: localActor, Profile: spec.Profile, Revision: spec.Revision, Account: spec.Account,
+		Context: context.Background(), Workspace: spec.Workspace, Launch: true, Write: false, Decide: false,
+		Fingerprint: out.Fingerprint, Purpose: "initialize"}
+	switch op {
+	case "profile_review":
+		return m.Review(a, q.Chat, spec)
+	case "profile_test":
+		if !q.Trust {
+			return nil, ErrDenied
+		}
+		limit := 30 * time.Second
+		if seconds := out.Timeouts["startup"]; seconds > 0 {
+			limit = min(limit, time.Duration(seconds)*time.Second)
+		}
+		run, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+		b, peer, e := m.Start(run, a, q.Review, true)
+		if e != nil {
+			return nil, e
+		}
+		stop, done := context.WithTimeout(context.Background(), 5*time.Second)
+		defer done()
+		if e = m.Stop(stop, b, a.Actor); e != nil {
+			return nil, e
+		}
+		return map[string]any{"initialized": true, "version": peer.Version}, nil
+	}
+	return nil, ErrDenied
+}

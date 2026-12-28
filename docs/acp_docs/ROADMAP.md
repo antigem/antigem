@@ -125,11 +125,11 @@ After ACP01, 04–05 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [R
 
 After ACP06 · [Design](PROFILES.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp07)
 
-- [ ] **ACP07.1** Build the guided setup and advanced profile editor over a single validated data model. Configure runtime, program, ordered arguments, environment, variables, working directories, model choices, policies, timeouts and secrets.
-- [ ] **ACP07.2** Resolve layers, references and overrides into a deterministic masked preview. Include platform quoting and environment rules, explicit empty and removed values, source locations, revision diff and change impact.
-- [ ] **ACP07.3** Implement safe raw editing, templates, clone, import/export, conflict resolution, per-project presets and one-use overrides. Provide a no-execution preflight distinct from Test connection.
-- [ ] **ACP07.T** T07 · Round-trip the example and edge cases. Resolve two account scopes and projects on each OS, reject cycles and ambiguous keys, test redaction in every view and invalidate stale approvals. Imported profiles remain inactive until reviewed.
-- [ ] **ACP07.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP07.1** Build the guided setup and advanced profile editor over a single validated data model. Configure runtime, program, ordered arguments, environment, variables, working directories, model choices, policies, timeouts and secrets.
+- [x] **ACP07.2** Resolve layers, references and overrides into a deterministic masked preview. Include platform quoting and environment rules, explicit empty and removed values, source locations, revision diff and change impact.
+- [x] **ACP07.3** Implement safe raw editing, templates, clone, import/export, conflict resolution, per-project presets and one-use overrides. Provide a no-execution preflight distinct from Test connection.
+- [x] **ACP07.T** T07 · Round-trip the example and edge cases. Resolve two account scopes and projects on each OS, reject cycles and ambiguous keys, test redaction in every view and invalidate stale approvals. Imported profiles remain inactive until reviewed.
+- [x] **ACP07.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Restore the previous revision for new sessions. Quarantine corrupt profiles independently and preserve unsaved edits.
 
