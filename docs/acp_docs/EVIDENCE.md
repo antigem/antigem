@@ -57,3 +57,13 @@ Android Gradle `:app:compileDebugKotlin` and `:app:testDebugUnitTest` passed 118
 T01 covers a disabled catalog, unknown or no-login account, same-label profiles, identical native session names, clone and rename, stale revision, different environment, removal and re-enable, read-only missing owner, a duplicate writer, stale closed handle, nested child conflicts, native and ACP queue entries, persisted attachments, draft and checkpoint links, interrupted backend, refusal of a future schema and recovery into a separate copy. The new queue test keeps an ACP message on its original key when presented with a rekey or replacement profile. Actual device UI, service-driven profile discovery, external agents and live credential stores remain untested.
 
 **Rollback** · Keep the private sidecar and closed backup, disable ACP discovery and return to native selection. Restore only into a separate private directory. Existing app profile and desktop journal formats are unchanged.
+
+<a id="acp02"></a>
+
+## ACP02 · 28 December 2026
+
+Linux x86_64, Go 1.27.5, source based on `f735667b`. [Connection](../../agy_ide_bridge/pkg/acp/conn.go), [wire](../../agy_ide_bridge/pkg/acp/wire.go), [dispatch](../../agy_ide_bridge/pkg/acp/dispatch.go) and [events](../../agy_ide_bridge/pkg/acp/events.go) provide the host-internal primitive. No app registration or live agent in this phase.
+
+T02, W01 and negotiation checks used independent full-duplex pipes. Covered split multibyte and coalesced frames, CRLF, EOF, invalid UTF-8, nesting, duplicate keys, JSON batches, bad IDs, pre-init traffic, unsupported versions, v1 callback suppression after downgrade, unknown extensions, late completions, reused callback IDs, 20 concurrent decisions, timeout, expiry, blocked and short writes, history loss and stderr privacy. The initial oversized unterminated line test stalled because the reader waited to fill a second buffer. The corrected reader stops at the first excess byte. Fresh `go test -timeout=40s -race -count=20 ./pkg/acp/...` and `go vet ./pkg/acp/...` passed. `FuzzFrames` passed 65,158 executions in a 15-second fuzz campaign. The full bridge run passed 355 tests and subtests with the two existing live Codex tests excluded. Cross-compiled the package for Android arm64 and amd64, macOS and Windows amd64 and arm64, Linux arm and arm64. No production registration in the main package.
+
+**Recovery** · Close the affected connection only. A previously dispatched request gets an unconfirmed result on transport loss. Reattach with the exact generation and cursor or request a new snapshot on a gap. Pending replies are invalidated on close. Never interpret a connection receipt as a completed turn.

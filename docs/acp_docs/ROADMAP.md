@@ -53,11 +53,11 @@ After ACP00 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) · [Record
 
 After ACP00–01 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp02)
 
-- [ ] **ACP02.1** Implement bounded stdio readers, a serialized writer and independently serviced inbound calls in the Go bridge. Negotiate each version with its own codec. Keep version-specific fields out of business logic.
-- [ ] **ACP02.2** Track outstanding IDs by generation and direction. Enforce framing, deadlines, error mapping, cancellation, shutdown, one response and safe extension handling. Drain stderr separately with redaction and limits.
-- [ ] **ACP02.3** Introduce versioned internal commands, ordered events, targeted replies and a cursor-based snapshot boundary. Instrument queues and backpressure before connecting real agents.
-- [ ] **ACP02.T** T02 · Split and join frames, interleave calls with a pending prompt, inject malformed JSON, invalid IDs, duplicate responses, unsupported versions, pre-init traffic, delayed replies and stdout pollution. Confirm bounded memory and no deadlock.
-- [ ] **ACP02.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP02.1** Implement bounded stdio readers, a serialized writer and independently serviced inbound calls in the Go bridge. Negotiate each version with its own codec. Keep version-specific fields out of business logic.
+- [x] **ACP02.2** Track outstanding IDs by generation and direction. Enforce framing, deadlines, error mapping, cancellation, shutdown, one response and safe extension handling. Drain stderr separately with redaction and limits.
+- [x] **ACP02.3** Introduce versioned internal commands, ordered events, targeted replies and a cursor-based snapshot boundary. Instrument queues and backpressure before connecting real agents.
+- [x] **ACP02.T** T02 · Split and join frames, interleave calls with a pending prompt, inject malformed JSON, invalid IDs, duplicate responses, unsupported versions, pre-init traffic, delayed replies and stdout pollution. Confirm bounded memory and no deadlock.
+- [x] **ACP02.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disconnect only the faulty generation. Preserve private failure category and undetermined sends.
 

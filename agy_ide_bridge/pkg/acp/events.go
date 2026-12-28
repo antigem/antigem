@@ -1,0 +1,125 @@
+package acp
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"sort"
+	"sync/atomic"
+)
+
+// Cursor identifies an applied prefix in one process generation. A new
+// subscriber starts at sequence zero for the generation it was handed.
+type Cursor struct {
+	Generation string `json:"generation"`
+	Seq        uint64 `json:"seq"`
+}
+
+type Event struct {
+	Cursor
+	Kind   string         `json:"kind"`
+	Method string         `json:"method"`
+	Ticket string         `json:"ticket,omitempty"`
+	Params jsontext.Value `json:"params,omitzero"`
+}
+
+func (e Event) size() int   { return len(e.Params) + len(e.Method) + len(e.Ticket) + 128 }
+func (e Event) copy() Event { e.Params = e.Params.Clone(); return e }
+
+type Metrics struct {
+	Pending, Callbacks, Outbound, RetainedBytes                 int
+	Received, Sent, Dropped, Ignored, Rejected, DiagnosticBytes uint64
+}
+
+type Snapshot struct {
+	Cursor
+	Contract int
+	Dialect  int
+	Closed   bool
+	Pending  []Event
+	Metrics  Metrics
+}
+
+type logbook struct {
+	events      []Event
+	bytes       int
+	seq         uint64
+	signal      chan struct{}
+	counts      Metrics
+	diagnostics atomic.Uint64
+}
+
+func (c *Conn) emit(e Event) Event {
+	b := &c.log
+	b.seq++
+	e.Cursor = Cursor{c.generation, b.seq}
+	b.events = append(b.events, e)
+	b.bytes += e.size()
+	for b.bytes > c.limits.History || len(b.events) > c.limits.Events {
+		b.bytes -= b.events[0].size()
+		b.events[0] = Event{}
+		b.events = b.events[1:]
+		b.counts.Dropped++
+	}
+	close(b.signal)
+	b.signal = make(chan struct{})
+	return e
+}
+
+// Snapshot captures the high water mark and live decisions in the same lock.
+// It does not claim that the peer can restore missing session history.
+func (c *Conn) Snapshot() Snapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b := &c.log
+	s := Snapshot{Cursor: Cursor{c.generation, b.seq}, Contract: ContractVersion, Dialect: c.peer.Version, Closed: c.err != nil, Metrics: b.counts}
+	s.Metrics.Pending = len(c.wait)
+	s.Metrics.Callbacks = len(c.incoming)
+	s.Metrics.Outbound = c.queued
+	s.Metrics.RetainedBytes = b.bytes
+	s.Metrics.DiagnosticBytes = b.diagnostics.Load()
+	for _, p := range c.incoming {
+		s.Pending = append(s.Pending, p.event.copy())
+	}
+	sort.Slice(s.Pending, func(i, j int) bool { return s.Pending[i].Seq < s.Pending[j].Seq })
+	return s
+}
+
+// Next parks without API calls. Consumers can take independent pages. A missed
+// prefix requires an explicit snapshot; never silently jump a dropped event.
+func (c *Conn) Next(ctx context.Context, after Cursor, limit int) ([]Event, error) {
+	if after.Generation != c.generation {
+		return nil, ErrStale
+	}
+	if limit < 1 || limit > 128 {
+		return nil, ErrCapacity
+	}
+	for {
+		c.mu.Lock()
+		b := &c.log
+		first := b.seq - uint64(len(b.events))
+		switch {
+		case after.Seq < first || after.Seq > b.seq:
+			c.mu.Unlock()
+			return nil, ErrGap
+		case after.Seq < b.seq:
+			rows := b.events[after.Seq-first:]
+			result := make([]Event, min(limit, len(rows)))
+			for i := range result {
+				result[i] = rows[i].copy()
+			}
+			c.mu.Unlock()
+			return result, nil
+		case c.err != nil:
+			err := c.err
+			c.mu.Unlock()
+			return nil, err
+		}
+		wake := b.signal
+		c.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-wake:
+		}
+	}
+}
