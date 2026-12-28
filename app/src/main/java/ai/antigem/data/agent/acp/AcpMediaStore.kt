@@ -53,7 +53,8 @@ internal class AcpMediaStore(private val base:File) {
 
     @Synchronized fun activity(chat:String,value:AcpActivity) {
         val file=folder(chat).resolve("activity.json")
-        val bytes=Json.encodeToString(value).encodeToByteArray()
+        val saved=if(value.branches.visible)value.copy(branches=value.branches.copy(stale=true))else value
+        val bytes=Json.encodeToString(saved).encodeToByteArray()
         val bounded=if(bytes.size<=3*1024*1024)bytes else Json.encodeToString(AcpActivity(
             truncated=true,position=value.position,unknown=value.unknown.takeLast(20),
         )).encodeToByteArray()

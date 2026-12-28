@@ -47,6 +47,7 @@ type BrowserRequest struct {
 }
 
 type AccountView struct {
+	Snapshot uint64 `json:"snapshot"`
 	AuthStatus
 	Epoch     uint64          `json:"epoch"`
 	CanStatus bool            `json:"canStatus"`
@@ -61,6 +62,7 @@ type AccountView struct {
 // Owned under Conn.mu so an identity change is ordered against both wire
 // requests and pending answers. Display fields are not account credentials.
 type authBook struct {
+	sequence              uint64
 	status                AuthStatus
 	methods               []AuthMethod
 	epoch                 uint64
@@ -224,7 +226,14 @@ func (c *Conn) updateAccount(raw jsontext.Value) error {
 func (c *Conn) accountView() AccountView {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	v := AccountView{AuthStatus: c.auth.status, Methods: c.auth.methods, Epoch: c.auth.epoch, Blocked: c.auth.blocked,
+	return c.accountViewLocked()
+}
+
+// Order even equal-epoch snapshots, including a concurrent inspection while
+// an external browser login transitions from busy to complete.
+func (c *Conn) accountViewLocked() AccountView {
+	c.auth.sequence++
+	v := AccountView{Snapshot: c.auth.sequence, AuthStatus: c.auth.status, Methods: c.auth.methods, Epoch: c.auth.epoch, Blocked: c.auth.blocked,
 		CanStatus: c.peer.permits("auth/status"), CanLogout: c.peer.Version == 1 && c.peer.permits("logout") ||
 			c.peer.Version == 2 && c.peer.permits("auth/logout"), Busy: c.auth.busy}
 	for _, cb := range c.incoming {
@@ -435,9 +444,13 @@ func (m *Manager) authRPC(ctx context.Context, v Viewer, actor, op, methodID str
 	}
 	c.mu.Unlock()
 	stop := context.AfterFunc(r.ctx, cancel)
+	released := false
 	defer func() {
 		stop()
 		cancel()
+		if released {
+			return
+		}
 		c.mu.Lock()
 		c.auth.busy = false
 		c.auth.cancel = nil
@@ -455,8 +468,12 @@ func (m *Manager) authRPC(ctx context.Context, v Viewer, actor, op, methodID str
 			return AccountView{}, e
 		}
 	}
-	view := c.accountView()
-	view.Busy = false
+	c.mu.Lock()
+	c.auth.busy = false
+	c.auth.cancel = nil
+	released = true
+	view := c.accountViewLocked()
+	c.mu.Unlock()
 	return view, nil
 }
 

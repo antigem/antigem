@@ -164,6 +164,24 @@ class AcpIdentityStore private constructor(
         return child
     }
 
+    /** Batch materialization gives each announced child a stable app ID,
+     * including nested children, without rewriting the index on each chunk. */
+    @Synchronized internal fun children(root:AcpBinding,tree:AcpBranches){
+        if(tree.nodes.isEmpty())return
+        val index=current()
+        require(root.peer==tree.root && index.chats[root.chat]==root)
+        val known=mutableMapOf(tree.root to root)
+        val next=index.chats.toMutableMap()
+        for(item in tree.nodes.values.sortedBy{tree.depth(it)}){
+            val parent=known[item.parent]?:continue
+            val child=index.chats.values.firstOrNull{it.parent==parent.chat&&it.peer==item.id}
+                ?:parent.copy(chat="acp-"+UUID.randomUUID(),parent=parent.chat,peer=item.id,createdAt=now())
+            next[child.chat]=child
+            known[item.id]=child
+        }
+        if(next.size!=index.chats.size)commit(index.copy(chats=next))
+    }
+
     @Synchronized fun availability(chat: String, access: AcpAccess): AcpAvailability {
         val b = binding(chat) ?: return AcpAvailability.MISSING_PROFILE
         return access.availability(book.profiles[b.profile], b)

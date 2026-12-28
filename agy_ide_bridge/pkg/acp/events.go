@@ -56,6 +56,9 @@ func (c *Conn) emit(e Event) Event {
 	b := &c.log
 	b.seq++
 	e.Cursor = Cursor{c.generation, b.seq}
+	if c.capture != nil {
+		c.capture.observe(e)
+	}
 	b.events = append(b.events, e)
 	b.bytes += e.size()
 	for b.bytes > c.limits.History || len(b.events) > c.limits.Events {

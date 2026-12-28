@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP16 accepted for the tested scope.** 17/24 phases accepted, 51/72 numbered work items, 17/24 scenario groups and 17/24 exit reviews completed. [Evidence](EVIDENCE.md#acp16)
+**29 December 2026 · ACP17 accepted for the tested scope.** 18/24 phases accepted, 54/72 numbered work items, 18/24 scenario groups and 18/24 exit reviews completed. [Evidence](EVIDENCE.md#acp17)
 
-**Next step** — [ACP17.1](ROADMAP.md#acp17) · Show agent-owned child sessions, then deliver bounded app-owned assignment reports.
+**Next step** — [ACP18.1](ROADMAP.md#acp18) · Add authenticated scoped Device Link operations and operator control without relocating work.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -29,7 +29,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp14"></a>[ACP14](ROADMAP.md#acp14) | Serve scoped v1 file requests | Accepted | 3/3 | [T14 passed](EVIDENCE.md#acp14) | Reviewed |
 | <a id="acp15"></a>[ACP15](ROADMAP.md#acp15) | Manage terminals and running work | Accepted | 3/3 | [T15 passed](EVIDENCE.md#acp15) | Reviewed |
 | <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Accepted | 3/3 | [T16 passed](EVIDENCE.md#acp16) | Reviewed |
-| <a id="acp17"></a>[ACP17](ROADMAP.md#acp17) | Show native children and return work | Planned | 0/3 | T17 pending | Pending |
+| <a id="acp17"></a>[ACP17](ROADMAP.md#acp17) | Show native children and return work | Accepted | 3/3 | [T17 passed](EVIDENCE.md#acp17) | Reviewed |
 | <a id="acp18"></a>[ACP18](ROADMAP.md#acp18) | Operate across devices and headless hosts | Planned | 0/3 | T18 pending | Pending |
 | <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Planned | 0/3 | T19 pending | Pending |
 | <a id="acp20"></a>[ACP20](ROADMAP.md#acp20) | Handle extensions and future releases | Planned | 0/3 | T20 pending | Pending |
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP17
+
+Agent-owned branches now have scoped history, nested ownership, linked message views, child-specific decisions and cancellation. App-owned worker sessions use a separate review and return service. A durable event and receipt deliver the authorized public report without automatically prompting the parent. Explicit return, grouping, interrupted-parent recovery and held background work are separate operations. [Results and recovery](EVIDENCE.md#acp17).
 
 ### 29 December 2026 · ACP16
 

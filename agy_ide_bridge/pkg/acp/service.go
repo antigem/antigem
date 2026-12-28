@@ -74,30 +74,31 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
-	MCP          MCPRequest       `json:"mcp,omitzero"`
-	Job          TerminalAction   `json:"job,omitzero"`
-	File         FileAction       `json:"file,omitzero"`
-	Answer       DecisionReply    `json:"answer,omitzero"`
-	Blocks       []jsontext.Value `json:"blocks,omitempty"`
-	Control      ControlRequest   `json:"control,omitzero"`
-	Session      SessionRequest   `json:"session,omitzero"`
-	MethodID     string           `json:"methodId,omitempty"`
-	AccountEpoch uint64           `json:"accountEpoch,omitempty"`
-	Installation *install.Request `json:"installation,omitzero"`
-	Input        *ProfileInput    `json:"input,omitzero"`
-	Fingerprint  string           `json:"fingerprint,omitempty"`
-	Secret       *profileSecret   `json:"secret,omitzero"`
-	Dialect      int              `json:"dialect,omitempty"`
-	Contract     int              `json:"contract"`
-	Chat         string           `json:"chat,omitempty"`
-	Review       string           `json:"review,omitempty"`
-	Trust        bool             `json:"trust,omitempty"`
-	Viewer       Viewer           `json:"viewer,omitempty"`
-	Nonce        string           `json:"nonce,omitempty"`
-	Text         string           `json:"text,omitempty"`
-	Ticket       string           `json:"ticket,omitempty"`
-	Choice       string           `json:"choice,omitempty"`
-	After        Cursor           `json:"after,omitempty"`
+	Assignment   AssignmentRequest `json:"assignment,omitzero"`
+	MCP          MCPRequest        `json:"mcp,omitzero"`
+	Job          TerminalAction    `json:"job,omitzero"`
+	File         FileAction        `json:"file,omitzero"`
+	Answer       DecisionReply     `json:"answer,omitzero"`
+	Blocks       []jsontext.Value  `json:"blocks,omitempty"`
+	Control      ControlRequest    `json:"control,omitzero"`
+	Session      SessionRequest    `json:"session,omitzero"`
+	MethodID     string            `json:"methodId,omitempty"`
+	AccountEpoch uint64            `json:"accountEpoch,omitempty"`
+	Installation *install.Request  `json:"installation,omitzero"`
+	Input        *ProfileInput     `json:"input,omitzero"`
+	Fingerprint  string            `json:"fingerprint,omitempty"`
+	Secret       *profileSecret    `json:"secret,omitzero"`
+	Dialect      int               `json:"dialect,omitempty"`
+	Contract     int               `json:"contract"`
+	Chat         string            `json:"chat,omitempty"`
+	Review       string            `json:"review,omitempty"`
+	Trust        bool              `json:"trust,omitempty"`
+	Viewer       Viewer            `json:"viewer,omitempty"`
+	Nonce        string            `json:"nonce,omitempty"`
+	Text         string            `json:"text,omitempty"`
+	Ticket       string            `json:"ticket,omitempty"`
+	Choice       string            `json:"choice,omitempty"`
+	After        Cursor            `json:"after,omitempty"`
 }
 
 func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +147,10 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "installation_stale")
 		case errors.Is(err, install.ErrFetch):
 			fail(503, "installation_fetch")
+		case errors.Is(err, ErrAssignment):
+			fail(409, "assignment_busy")
+		case errors.Is(err, ErrWorkspaceConflict):
+			fail(403, "assignment_workspace")
 		case errors.Is(err, ErrMCP):
 			fail(409, "mcp_changed")
 		case errors.Is(err, ErrTerminal):
@@ -234,6 +239,18 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 		return s.installer.Do(ctx, op, *q.Installation, q.Trust)
 	case "profile_options_review", "profile_options", "profile_history_review", "profile_history", "profile_preflight", "profile_secret", "profile_review", "profile_test", "profile_invalidate", "profile_chat_review", "profile_start":
 		return s.profileAction(ctx, op, q)
+	case "assignment_review", "assignment_start", "assignment_get", "assignment_wait", "assignment_list", "assignment_detail", "assignment_claim", "assignment_ack", "assignment_interrupt", "assignment_partial":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.assignmentOperation(ctx, op, q, localActor, "app")
+	case "children", "child_cancel":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.branchOperation(q, localActor, op == "child_cancel")
 	case "mcp_list", "mcp_review", "mcp_apply", "mcp_status", "mcp_revoke":
 		m, e := s.open()
 		if e != nil {

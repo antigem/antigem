@@ -367,6 +367,14 @@ func (c *Conn) setupControls(stage *replayStage) error {
 		return e
 	}
 	c.controls.session = stage.root
+	for _, item := range stage.setup.Updates {
+		if e := c.patchBranch(item.Session, item.Update, item.Replay); e != nil {
+			return e
+		}
+		if !item.Replay {
+			c.trackItem(encode(map[string]any{"sessionId": item.Session, "update": item.Update}))
+		}
+	}
 	c.controls.view.Commands = cmds
 	c.controls.replace(opts, true)
 	stage.setup.Controls = c.controls.view

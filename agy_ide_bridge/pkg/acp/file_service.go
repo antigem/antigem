@@ -55,7 +55,7 @@ func (c *Conn) trackChild(raw jsontext.Value) error {
 	c.childPaths[u.ID] = state
 	if u.Cwd != nil || u.Extra != nil {
 		for k, cb := range c.incoming {
-			if d := cb.decision; d != nil && d.Session != c.controls.session && d.Session != "" {
+			if d := cb.decision; d != nil && c.inBranch(d.Session, u.ID) {
 				if e := c.cancelCallback(k); e != nil {
 					return e
 				}

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.*
  * action capabilities never become a reusable authorization or transcript. */
 @Serializable internal data class AcpActivity(
     val tools: Map<String,JsonObject> = emptyMap(),
+    val branches:AcpBranches=AcpBranches(),
     val terminals: Map<String,JsonObject> = emptyMap(),
     val plans: Map<String,JsonObject> = emptyMap(),
     val compactions: Map<String,JsonObject> = emptyMap(),
@@ -28,7 +29,7 @@ import kotlinx.serialization.json.*
     val count get() = tools.size+terminals.size+plans.size+compactions.size+unknown.size+notices.size
 }
 
-private class AcpTerminalBytes {
+internal class AcpTerminalBytes {
     private var bytes=ByteArray(0)
     var truncated=false
         private set
@@ -53,6 +54,8 @@ internal class AcpActivityBook {
     var snapshot=AcpActivity()
         private set
     private val streams=mutableMapOf<String,AcpTerminalBytes>()
+    private val branchBook=AcpBranchBook()
+    fun unknownBranch(){branchBook.missing();snapshot=snapshot.copy(branches=branchBook.value)}
 
     private fun patch(old:JsonObject?,source:JsonObject,names:List<String>):JsonObject {
         var result=old ?: JsonObject(emptyMap())
@@ -75,6 +78,8 @@ internal class AcpActivityBook {
 
     fun observe(session:String,root:String,u:JsonObject,seq:Long,historical:Boolean=false) {
         if(seq>0)snapshot=snapshot.copy(position=seq)
+        branchBook.observe(session,root,u,historical)
+        if(snapshot.branches!==branchBook.value)snapshot=snapshot.copy(branches=branchBook.value)
         if(session!=root)return
         val tag=u.field("sessionUpdate")
         val s=snapshot

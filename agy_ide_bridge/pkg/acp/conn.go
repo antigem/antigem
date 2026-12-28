@@ -61,6 +61,11 @@ type write struct {
 }
 
 type Conn struct {
+	capture         *workCapture
+	branches        map[string]*Branch
+	parentFollowup  string
+	unannounced     bool
+	endedPrompt     bool
 	mcpGrants       []*mcpGrant
 	mcpTools        map[string]*mcpGrant
 	terminals       terminalBook
@@ -327,6 +332,10 @@ func (c *Conn) Do(ctx context.Context, cmd Command) (jsontext.Value, error) {
 // A managed child belongs to its announcing agent. Generic session powers
 // do not authorize mutations of that child. Caller holds c.mu.
 func (c *Conn) permitsTarget(method, id string) bool {
+	if c.managed && id != "" && id != c.controls.session && c.children[id] != "" {
+		child := c.branches[id]
+		return child != nil && method == "session/cancel" && child.Review != ""
+	}
 	if c.activity == nil || id == "" || id == c.activity.root {
 		return true
 	}
@@ -356,7 +365,7 @@ func (c *Conn) begin(method string, params jsontext.Value) (*outbound, error) {
 		return nil, ErrItemGone
 	}
 	c.mu.Lock()
-	if method == "session/prompt" && c.controls.view.Held || (method == "session/set_config_option" || method == "session/set_mode") && c.controls.writeAt != 0 && c.controls.writeAt != c.controls.view.Revision {
+	if method == "session/prompt" && (c.controls.view.Held || c.capture != nil && c.capture.revision != c.controls.view.Revision) || (method == "session/set_config_option" || method == "session/set_mode") && c.controls.writeAt != 0 && c.controls.writeAt != c.controls.view.Revision {
 		c.mu.Unlock()
 		return nil, ErrControls
 	}
@@ -389,6 +398,13 @@ func (c *Conn) queueLocked(method string, params jsontext.Value) (*outbound, err
 	err := c.enqueue(frame{Method: method, ID: encode(id), Params: params}, key)
 	if err == nil {
 		c.wait[key] = pending
+		if method == "session/prompt" {
+			if c.capture != nil {
+				c.capture.started = true
+			}
+			c.endedPrompt = false
+			c.parentFollowup = ""
+		}
 		if method == "session/prompt" && c.activity != nil {
 			pending.work = newInsertion()
 			c.activity.prompt = pending.work

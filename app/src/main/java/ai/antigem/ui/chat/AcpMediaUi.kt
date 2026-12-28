@@ -189,7 +189,12 @@ internal fun acpText(text:String)=buildAnnotatedString {
                 else if(requests!=null&&!requests.jobs.preview)JobTailButton(requests,handle)
                 else ProfileLabel(L.acp.displayTerminal,AcpContent.visible(handle))
             }
-            "session"->ProfileLabel(L.acp.sessionId,AcpContent.visible(block.field("sessionId")))
+            "session"->{
+                val child=block.field("sessionId")
+                if(requests!=null&&child in state.branches.nodes)
+                    TextButton(onClick={requests.children.open.value=true}){Text(L.acp.branchLink+" · "+AcpContent.visible(child))}
+                else ProfileLabel(L.acp.sessionId,AcpContent.visible(child))
+            }
             else->Text(L.acp.unsupportedBlock)
         }
     }

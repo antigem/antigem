@@ -42,6 +42,30 @@ class AcpLoginTest {
         }
     }
 
+    @Test fun lateBrowserInspectionCannotRestoreBusyAfterLogin()=runBlocking {
+        val started=CompletableDeferred<Unit>()
+        val resume=CompletableDeferred<Unit>()
+        val api=object:AcpBridge{
+            override val connection="synthetic"
+            override suspend fun post(action:String,body:JsonObject):JsonElement{
+                val inspect=action=="account_inspect"
+                if(inspect){started.complete(Unit);resume.await()}
+                return buildJsonObject{
+                    put("epoch",4);put("snapshot",if(inspect)10 else 11)
+                    put("state","authenticated");put("busy",inspect)
+                }
+            }
+        }
+        val dialog=AcpLogin(api,JsonObject(emptyMap()),"fixture")
+        val delayed=async{dialog.refresh()}
+        started.await()
+        dialog.refresh("login","browser")
+        resume.complete(Unit)
+        delayed.await()
+        assertEquals("false",dialog.view.value.field("busy"))
+        assertEquals("11",dialog.view.value.field("snapshot"))
+    }
+
     @Test fun v1SignsInAndLogsOut() = run(1) { backend,dialog,home ->
         assertTrue(runCatching { dialog.openSession() }.isFailure)
         assertTrue(runCatching { dialog.refresh("login","terminal") }.isFailure)

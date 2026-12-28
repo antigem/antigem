@@ -310,6 +310,92 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun nestedChildUsesItsOwnStopControl() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember{DesktopAcp(scope,home){api}}
+                    DisposableEffect(owner){onDispose{owner.close()}}
+                    LaunchedEffect(owner){
+                        val profiles=owner.chat.profiles
+                        val item=profiles.storage.save(ai.antigem.data.agent.acp.workDraft(requireNotNull(peer),project,2,"primary"))
+                        owner.chat.startProfile(profiles.reviewTest(profiles.preflight(item),chat=true),owner::select)
+                        check(owner.chat.submit("branches"))
+                    }
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(690.dp,650.dp)){AcpChatPane(owner)}
+                }
+            }
+            try{
+                val button=L.acp.branches+" · 2"
+                waitFor(button)
+                compose.onNodeWithText(button).performScrollTo().performClick()
+                waitFor("Check")
+                compose.onNodeWithTag("branch-nested").performScrollTo().performClick()
+                waitFor(L.acp.branchStop)
+                compose.onNodeWithText(L.acp.branchStop).performScrollTo().performClick()
+                waitFor(L.acp.confirmAction)
+                compose.onNodeWithText(L.acp.confirmAction).performClick()
+                waitFor("cancelled")
+                compose.onNodeWithTag("branch-research").assert(hasText("Research") and hasText(L.acp.branchRunning,substring=true))
+            }finally{
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
+    @Test fun assignmentReviewReturnsOnlyAfterConfirmation() {
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()) { api ->
+            var mounted by mutableStateOf(true)
+            compose.setContent {
+                if(mounted) DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember{DesktopAcp(scope,home){api}}
+                    DisposableEffect(owner){onDispose{owner.close()}}
+                    LaunchedEffect(owner){
+                        val profiles=owner.chat.profiles
+                        val item=profiles.storage.save(ai.antigem.data.agent.acp.workDraft(requireNotNull(peer),project,2,"primary"))
+                        owner.chat.startProfile(profiles.reviewTest(profiles.preflight(item),chat=true),owner::select)
+                        val hub=requireNotNull(owner.chat.assignments.value)
+                        val worker=hub.newWorker()
+                        ai.antigem.data.agent.acp.openWork(worker,ai.antigem.data.agent.acp.workDraft(peer,project,1,"worker"))
+                        hub.open.value=true
+                    }
+                    if(owner.visible.collectAsState().value) Box(Modifier.size(690.dp,650.dp)){AcpChatPane(owner)}
+                }
+            }
+            fun click(label:String){
+                waitFor(label)
+                compose.onNodeWithText(label).performScrollTo().performClick()
+            }
+            try{
+                waitFor(L.acp.assignTask)
+                compose.onNodeWithTag("assignTask").performScrollTo().performTextInput("inspect")
+                click(L.acp.assignReview)
+                click(L.acp.assignConfirm)
+                waitFor(L.acp.assignReady)
+                click(L.acp.assignShare)
+                waitFor(L.acp.assignManual)
+                compose.onNodeWithText(L.common.cancel).performClick()
+                waitFor(L.acp.assignReady)
+                compose.onNodeWithText(L.acp.assignDelivered).assertDoesNotExist()
+            } finally {
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun chooseOneServiceAndRevokeWithoutLaunchingAnother() {
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

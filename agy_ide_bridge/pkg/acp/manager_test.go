@@ -21,6 +21,8 @@ import (
 func TestMain(m *testing.M) {
 	if len(os.Args) == 2 {
 		switch os.Args[1] {
+		case "--acp-work-peer":
+			os.Exit(runWorkPeer())
 		case "--acp-mcp-peer":
 			os.Exit(runMCPPeer())
 		case "--acp-mcp-stdio":

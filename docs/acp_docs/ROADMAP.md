@@ -267,11 +267,11 @@ After ACP09, 13–15 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.md) �
 
 After ACP10, 12–16 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp17)
 
-- [ ] **ACP17.1** Implement announcement, patch, nesting, child work state, cross-session message references, per-child progress, tool display, approvals and allowed cancellation. Preserve provider ownership.
-- [ ] **ACP17.2** Implement a distinct app-owned assignment and report contract for external callers. Track partial results, unknown effects, permissions, delivery receipts, grouped reports and continuation policy.
-- [ ] **ACP17.3** Keep one consumer per assignment. Include evidence provenance and optional transcript detail. Never turn replay, a background update or an agent-generated follow-up into a duplicate parent request.
-- [ ] **ACP17.T** T17 · Nested and opaque children, out-of-order updates, sender mirrors, one background job, interrupted parent, cancelled branch and five simultaneous completions. Verify the correct person sees one legitimate decision and the right parent receives only permitted results.
-- [ ] **ACP17.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP17.1** Implement announcement, patch, nesting, child work state, cross-session message references, per-child progress, tool display, approvals and allowed cancellation. Preserve provider ownership.
+- [x] **ACP17.2** Implement a distinct app-owned assignment and report contract for external callers. Track partial results, unknown effects, permissions, delivery receipts, grouped reports and continuation policy.
+- [x] **ACP17.3** Keep one consumer per assignment. Include evidence provenance and optional transcript detail. Never turn replay, a background update or an agent-generated follow-up into a duplicate parent request.
+- [x] **ACP17.T** T17 · Nested and opaque children, out-of-order updates, sender mirrors, one background job, interrupted parent, cancelled branch and five simultaneous completions. Verify the correct person sees one legitimate decision and the right parent receives only permitted results.
+- [x] **ACP17.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable new delegation while keeping the original owner, progress, cancellation and undecided work visible.
 

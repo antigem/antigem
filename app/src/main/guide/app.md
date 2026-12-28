@@ -197,6 +197,20 @@ Choose a server, limit its tool names if needed and set the access time from 1 t
 
 Open **MCP services** → **Refresh services** in the chat to check declarations, connections, tool names and successful calls. **Revoke service** removes the selected grant. Changing an enabled server or account can stop its connection. For an expired or changed service, check the original host settings and review a new session. The agent may have its own separate tools.
 
+## Follow an agent’s child sessions
+
+In a v1 profile, enable **children** under **Advanced** before starting the chat. v2 Preview handles child announcements directly. Open **Child sessions** to see the hierarchy and the progress, tools, messages and usage the agent reports. Some agents keep their workers private. **Messages between sessions** links mirrored entries when the agent supplies matching references. AntiGem never forwards these messages again.
+
+Open a child’s pending decision to review its request under the correct parent and project. **Stop child work** appears when the agent offers it. Wait for the observed state change. A sibling can keep working after you stop a child. A finished parent reply can also leave child work running. Check **Running work** for separately cancellable v2 items. Reopen a lost child through the original parent’s session.
+
+## Assign work to another ACP agent
+
+Enable **delegate** under the parent profile’s **Advanced** access limits. In its new chat, open **Assignments** → **Assign a task**. Choose and review a new worker session. Use an isolated project when the worker can write files, run commands or call external tools. Each program can use its own account and operating system permissions.
+
+Enter the task and any acceptance criteria. Add only the context the worker needs. Choose **Wait for the report**, **Keep the report for later** or **Notify only**. Use the same **Report group** name to review several results together. Evidence and extra public detail are optional. Review the recipient, project and complete task before **Start assignment**. Open the worker’s own pending request for approvals. **Stop waiting** leaves it running. **Interrupt assignment** asks it to stop.
+
+Return to **Assignments** for progress and results. Background work or a pending approval can delay the report. Check remaining work before accepting a partial result. A host-observed change is separate from a worker’s claim. **Send to parent** shows exactly what the original parent will receive. Confirming sends one new message and can use model quota. Receiving a report alone makes no model request. If delivery is uncertain, check the original conversation before retrying.
+
 ## Try ACP without an account
 
 In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.

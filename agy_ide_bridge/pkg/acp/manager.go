@@ -42,7 +42,7 @@ type ManagerOptions struct {
 }
 
 func LocalOptions(dir, version string) ManagerOptions {
-	return ManagerOptions{State: dir, Version: version, Full: true, Limits: DefaultLimits(), Maximum: 4, Heartbeat: 90 * time.Second, Idle: 30 * time.Minute, Grace: time.Second, Now: time.Now}
+	return ManagerOptions{State: dir, Version: version, Full: true, Limits: DefaultLimits(), Maximum: 6, Heartbeat: 90 * time.Second, Idle: 30 * time.Minute, Grace: time.Second, Now: time.Now}
 }
 
 type proposal struct {
@@ -52,6 +52,7 @@ type proposal struct {
 }
 
 type Manager struct {
+	reports   *reportStore
 	mu        sync.Mutex
 	cfg       ManagerOptions
 	journal   *Journal
@@ -62,6 +63,8 @@ type Manager struct {
 }
 
 type run struct {
+	assignmentPlan             *assignmentPlan
+	assignment                 *assignmentRun
 	mcp                        mcpBook
 	undo                       map[string]*fileProposal
 	changedFiles               map[string]string
@@ -180,6 +183,22 @@ func (m *Manager) admit(a Authority, review string, trust bool) (*run, plan, err
 	}
 	if m.jobs[pending.chat] != nil {
 		return nil, empty, ErrConflict
+	}
+	for _, active := range m.jobs {
+		if active.assignment == nil || !active.assignmentWrites() {
+			continue
+		}
+		roots := []string{s.Workspace}
+		if s.Settings != nil {
+			roots = append(roots, s.Settings.Roots...)
+		}
+		for _, current := range append([]string{active.grant.Workspace}, active.roots()...) {
+			for _, path := range roots {
+				if within(current, path) || within(path, current) {
+					return nil, empty, ErrWorkspaceConflict
+				}
+			}
+		}
 	}
 	if len(m.jobs) >= m.cfg.Maximum {
 		return nil, empty, ErrCapacity
@@ -312,7 +331,7 @@ func (m *Manager) watch(r *run) {
 				continue
 			}
 			snap := r.process.conn.Snapshot()
-			if snap.Dialect == 2 || snap.Metrics.Pending > 0 || snap.Metrics.Callbacks > 0 || r.process.conn.hasTerminals() {
+			if snap.Dialect == 2 || snap.Metrics.Pending > 0 || snap.Metrics.Callbacks > 0 || r.process.conn.hasTerminals() || r.process.conn.branchWork() {
 				continue
 			}
 		}
@@ -451,6 +470,12 @@ func (m *Manager) Close() error {
 	}
 	m.mu.Unlock()
 	m.all.Wait()
+	m.mu.Lock()
+	if m.reports != nil {
+		m.reports.close()
+		m.reports = nil
+	}
+	m.mu.Unlock()
 	return m.journal.db.Close()
 }
 

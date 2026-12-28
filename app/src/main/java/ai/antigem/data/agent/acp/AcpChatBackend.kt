@@ -24,6 +24,7 @@ internal class AcpChatBackend(
     private val directory: File,
     private val endpoint: () -> AcpBridge,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val parentBackend:AcpChatBackend?=null,
 ) : AgentChatBackend {
     override val kind = AgentKind.ACP
     override val conversations = MutableStateFlow<List<Conversation>>(emptyList())
@@ -34,7 +35,8 @@ internal class AcpChatBackend(
     override val isLoadingConversation = MutableStateFlow(false)
     override val conversationError = MutableStateFlow<String?>(null)
     val drafts = AcpDraftCache(directory, scope, io) { launchError.value = L.acp.storage }
-    val localIndex = AcpLocalIndex(directory)
+    val localIndex:AcpLocalIndex = parentBackend?.localIndex ?: AcpLocalIndex(directory)
+    val assignments=MutableStateFlow<AcpAssignments?>(null)
     val localItems = MutableStateFlow<List<AcpLocalItem>>(emptyList())
     val agentSessions = MutableStateFlow<AcpAgentSessions?>(null)
     val canCloseSession = MutableStateFlow(false)
@@ -73,6 +75,10 @@ internal class AcpChatBackend(
         var savedRevision = binding.revision
         var seq = 0L
         var mcp = false
+        var assigned = false
+        var delegate = false
+        var children = false
+        var knownChildren=0
         var pendingStop = false
         var submitted = false
     }
@@ -84,9 +90,17 @@ internal class AcpChatBackend(
     private val history = AcpHistory(directory)
     private var index: AcpIdentityStore? = null
     private var disposed = false
+    private val parked=mutableMapOf<String,AcpChatBackend>()
+    internal fun park(id:String,worker:AcpChatBackend){parked[id]=worker}
+    internal fun recoverWorker(report:AcpReport):AcpChatBackend?{
+        val worker=parked[report.id]?:return null
+        if(worker.currentConversation.value?.id!=report.worker)return null
+        return parked.remove(report.id)
+    }
 
     @Synchronized private fun db(): AcpIdentityStore {
         check(!disposed)
+        parentBackend?.let{return it.db()}
         return index ?: AcpIdentityStore.open(directory).also { index = it }
     }
 
@@ -263,6 +277,8 @@ internal class AcpChatBackend(
         val initial = withContext(io) {
             val rows = session.projection.restore(setup)
             val compact=history.save(binding.chat, rows)
+            db().children(binding,session.projection.activity.snapshot.branches)
+            session.knownChildren=session.projection.activity.snapshot.branches.nodes.size
             history.media.activity(binding.chat,session.projection.activity.snapshot)
             compact
         }
@@ -277,10 +293,19 @@ internal class AcpChatBackend(
         canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
+        session.children=state.dialect==2||state.check.report.obj("policies")["children"]==JsonPrimitive(true)
+        session.delegate=parentBackend==null && state.check.report.obj("policies")["delegate"]==JsonPrimitive(true)
         session.mcp=state.check.report.obj("policies")["mcp"]==JsonPrimitive(true)
         live = session
         if (!warning) {
             bindDecisions(session)
+            if(session.delegate){
+                assignments.value=AcpAssignments(scope,session.api,{
+                    if(live!==session||disposed)throw AcpFailure("stale")
+                    session.viewer
+                },this){AcpChatBackend(scope,ChatSessionStore(),directory,endpoint,io,this)}
+                assignments.value?.changed()
+            }
             val policies=state.check.report.obj("policies")
             if (state.dialect==2 || session.mcp || listOf("filesRead","filesWrite","terminal").any{ policies[it]==JsonPrimitive(true) }) {
                 val owner=decisions.value
@@ -505,6 +530,7 @@ internal class AcpChatBackend(
     private suspend fun persist(s:Session,rows:List<ChatMessage>) {
         val detail=s.projection.activity.snapshot
         val stored=withContext(io){
+            db().children(s.binding,detail.branches)
             history.media.activity(s.binding.chat,detail)
             history.save(s.binding.chat,rows)
         }
@@ -644,7 +670,40 @@ internal class AcpChatBackend(
         }
     }
 
-    fun key(id: String) = live?.binding?.takeIf { it.chat == id }?.queueKey
+    internal fun workerViewer():JsonObject {
+        val s=live?:throw AcpFailure("stale")
+        if(parentBackend==null||s.assigned||isStreaming.value||messages.value.isNotEmpty()||
+            conversationError.value!=null||controls.value.held||!s.api.isCurrent())throw AcpFailure("assignment_busy")
+        return s.viewer
+    }
+    internal suspend fun startWorker(plan:AcpAssignmentPlan,start:suspend ()->AcpReport):AcpReport{
+        val handle=workerViewer()
+        val s=requireNotNull(live)
+        val chat=s.binding.chat
+        if(handle.text("chat")!=plan.worker)throw AcpFailure("stale")
+        val user=ChatMessage(id=plan.id,conversationId=chat,role=MessageRole.USER,content=plan.prompt)
+        val placeholder=ChatMessage(conversationId=chat,role=MessageRole.ASSISTANT,content="",isStreaming=true)
+        s.assigned=true
+        queueTurn.value=QueueTurn(chat,plan.id)
+        messages.value=listOf(user,placeholder)
+        running(true)
+        try{
+            withContext(io){
+                history.save(chat,messages.value)
+                localIndex.pending(chat,plan.id,plan.prompt)
+            }
+            if(live!==s)throw AcpFailure("stale")
+            val report=start()
+            if(report.id!=plan.id||report.worker!=chat)throw AcpFailure("stale")
+            s.submitted=true
+            return report
+        }catch(e:Exception){
+            if(live===s)fail(s,L.acp.assignUnknown)
+            throw e
+        }
+    }
+
+    fun key(id: String) = live?.takeIf{!it.assigned}?.binding?.takeIf { it.chat == id }?.queueKey
     fun available(id: String) = key(id) != null && conversationError.value == null && !connecting.value &&
         !controls.value.held && !settingsBusy.value
 
@@ -729,6 +788,7 @@ internal class AcpChatBackend(
         }
         decisions.value?.jobs?.preview=s.preview!=null
         decisions.value?.mcp?.enabled=s.mcp
+        decisions.value?.children?.enabled=s.children
     }
 
     fun openDecisions(id: String) {
@@ -832,6 +892,14 @@ internal class AcpChatBackend(
             }
         }
         publish()
+        val branches=s.projection.activity.snapshot.branches
+        if(live===s&&branches.nodes.size>s.knownChildren){
+            withContext(io){db().children(s.binding,branches)}
+            s.knownChildren=branches.nodes.size
+        }
+        if(live===s && branches.visible && !isStreaming.value && events.isNotEmpty()){
+            persist(s,messages.value)
+        }
     }
 
     private suspend fun applyEvent(s: Session, e: JsonObject) {
@@ -852,6 +920,12 @@ internal class AcpChatBackend(
             return
         }
         when (e.text("kind")) {
+            "assignment_ready","assignment_waiting" -> assignments.value?.changed()
+            "branch_changed" -> decisions.value?.children?.fetch()
+            "unavailable_session" -> {
+                s.projection.activity.unknownBranch()
+                activity.value=s.projection.activity.snapshot
+            }
             "inserted" -> {
                 val nonce = queueTurn.value?.id ?: return
                 val preview = s.preview ?: error("Unexpected preview acknowledgment")
@@ -915,6 +989,7 @@ internal class AcpChatBackend(
     }
 
     private fun fail(s: Session, message: String) {
+        if(activity.value.branches.visible)activity.value=activity.value.copy(branches=activity.value.branches.copy(stale=true))
         decisions.value?.clear()
         decisions.value=null
         alerts.value=null
@@ -943,7 +1018,9 @@ internal class AcpChatBackend(
                 check(viewer.text("chat") == s.binding.chat &&
                     viewer.text("generation") == s.viewer.text("generation"))
                 s.viewer = viewer
+                activity.value=s.projection.activity.snapshot
                 bindDecisions(s)
+                assignments.value?.changed()
                 decisions.value?.refresh()
                 settingsSnapshot(s)
                 if (outcome.value != "unconfirmed") conversationError.value = null
@@ -968,6 +1045,7 @@ internal class AcpChatBackend(
     private fun release() {
         watcher?.cancel()
         watcher = null
+        assignments.value?.close(keepRunning=!disposed);assignments.value=null
         live?.let { previous ->
             stopProcess(previous.api, previous.viewer)
             conversations.value = conversations.value.map { if (it.id == previous.binding.chat) it.copy(readOnly = true) else it }
@@ -990,6 +1068,7 @@ internal class AcpChatBackend(
 
     @Synchronized fun close() {
         disposed = true
+        parked.values.forEach{it.close()};parked.clear()
         drafts.close()
         mcpSetup.value?.let(::dismissMcp)
         agentSessions.value?.let(::dismissSessions)

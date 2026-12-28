@@ -16,7 +16,6 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
     private val agentIds = mutableMapOf<String, String>()
     private val echoes = mutableMapOf<String,AcpContent.Display>()
     private val canonical = mutableSetOf<String>()
-    private val directed = mutableMapOf<Pair<String, String>, String>()
     private var active = false
     var state = "idle"
         private set
@@ -43,18 +42,6 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
         return part.copy(text=text,files=media)
     }
 
-    private fun text(u: JsonObject, previous: String): String {
-        val result = when (val block = u["content"]) {
-            null -> previous
-            JsonNull -> ""
-            is JsonObject -> previous + block.string("text").orEmpty()
-            is JsonArray -> block.joinToString("") { it.jsonObject.string("text").orEmpty() }
-            else -> error("Invalid ACP content")
-        }
-        require(result.length <= 256000)
-        return result
-    }
-
     fun apply(session: String, u: JsonObject, rows: List<ChatMessage>, restoring: Boolean = false): List<ChatMessage> {
         require(session == root || session in childMap)
         val tag = u.text("sessionUpdate")
@@ -70,9 +57,8 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
             return rows
         }
         if (tag == "session_message" || tag == "session_message_chunk") {
-            val key = session to u.text("messageId")
-            require(directed.size < 128 || key in directed)
-            directed[key] = text(u, directed[key].orEmpty())
+            // The branch projection links the transcript views. No user
+            // message or implicit prompt enters the root timeline.
             return rows
         }
         if (session != root) return rows

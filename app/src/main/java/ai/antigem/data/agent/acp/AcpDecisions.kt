@@ -100,6 +100,7 @@ internal class AcpDecisions(
     val open=MutableStateFlow(false)
     val answers=MutableStateFlow<Map<String,JsonObject>>(emptyMap())
     val selected=MutableStateFlow<String?>(null)
+    val children=AcpChildControls(api,::scope)
     val mcp=AcpMcpServices(api,::scope)
     val jobs=AcpJobs(api,::scope,{inbox.value?.pending.orEmpty()},{refresh()})
     val files=AcpFiles(api,::scope,{inbox.value},{refresh()})

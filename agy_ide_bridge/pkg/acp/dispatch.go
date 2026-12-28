@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -114,25 +115,26 @@ func (c *Conn) receive(raw []byte) error {
 				}
 				return nil
 			}
-			if c.peer.Version == 1 && c.features.Children && params.Update.Tag == "subagent_update" {
-				var relation struct {
-					Update struct {
-						Child string `json:"sessionId"`
-					} `json:"update"`
+			if c.managed && c.controls.session != "" {
+				if !c.knownSession(params.Session) {
+					c.unannounced = true
+					c.emit(Event{Kind: "unavailable_session"})
+					return nil
 				}
-				if json.Unmarshal(f.Params, &relation) != nil || !c.knownSession(params.Session) || !validID(relation.Update.Child) ||
-					relation.Update.Child == params.Session || relation.Update.Child == c.controls.session {
-					return ErrProtocol
+				if params.Update.Tag == "subagent_update" || params.Update.Tag == "state_update" {
+					var update struct {
+						Update jsontext.Value `json:"update"`
+					}
+					if json.Unmarshal(f.Params, &update) != nil {
+						return ErrProtocol
+					}
+					if err := c.patchBranch(params.Session, update.Update, false); err != nil {
+						return err
+					}
 				}
-				if c.children == nil {
-					c.children = map[string]string{}
-				}
-				if prior, ok := c.children[relation.Update.Child]; ok && prior != params.Session || !ok && len(c.children) >= 127 {
-					return ErrProtocol
-				}
-				c.children[relation.Update.Child] = params.Session
-				if e := c.trackChild(f.Params); e != nil {
-					return e
+				if c.peer.Version == 1 && c.endedPrompt && params.Session == c.controls.session && len(c.branches) > 0 &&
+					(params.Update.Tag == "agent_message_chunk" || params.Update.Tag == "tool_call") && c.parentFollowup == "" {
+					c.parentFollowup = rand.Text()
 				}
 			}
 			switch params.Update.Tag {
@@ -151,6 +153,11 @@ func (c *Conn) receive(raw []byte) error {
 			if c.activity != nil {
 				if err := c.activity.update(f.Params); err != nil {
 					return err
+				}
+				if c.capture != nil && params.Update.Tag == "state_update" && params.Session == c.controls.session {
+					if node := c.activity.nodes[params.Session]; node != nil && node.State == "idle" && node.Epoch > 0 {
+						c.capture.ended = true
+					}
 				}
 			}
 			if c.peer.Version == 1 && !c.features.Children {
@@ -182,13 +189,14 @@ func (c *Conn) receive(raw []byte) error {
 			return c.reject(f.ID, -32800)
 		}
 	}
-	if c.stoppingTurn && (f.Method == "terminal/create" || f.Method == "fs/read_text_file" || f.Method == "fs/write_text_file") {
+	stopping := c.afterCancel(f.Method, f.Params)
+	if stopping && (f.Method == "terminal/create" || f.Method == "fs/read_text_file" || f.Method == "fs/write_text_file") {
 		return c.reject(f.ID, -32800)
 	}
-	if c.stoppingTurn && f.Method == "elicitation/create" {
+	if stopping && f.Method == "elicitation/create" {
 		return c.enqueue(frame{ID: f.ID, Result: encode(map[string]string{"action": "cancel"})}, "")
 	}
-	if c.stoppingTurn && f.Method == "session/request_permission" {
+	if stopping && f.Method == "session/request_permission" {
 		return c.enqueue(frame{ID: f.ID, Result: jsontext.Value(`{"outcome":{"outcome":"cancelled"}}`)}, "")
 	}
 	if !c.features.allows(f.Method, f.Params) {
@@ -330,8 +338,19 @@ func (c *Conn) complete(key string, f frame) error {
 	}
 	if p.method == "session/prompt" && c.peer.Version == 1 {
 		c.stoppingTurn = false
-		clear(c.toolDetails)
+		c.endedPrompt = true
+		if c.capture != nil {
+			c.capture.ended = true
+		}
+		for key := range c.toolDetails {
+			if key[0] == c.controls.session {
+				delete(c.toolDetails, key)
+			}
+		}
 		for incoming, request := range c.incoming {
+			if !c.rootRequest(request) {
+				continue
+			}
 			if request.decision != nil || request.event.Method == "session/request_permission" || request.event.Method == "elicitation/create" {
 				if e := c.cancelCallback(incoming); e != nil {
 					return e

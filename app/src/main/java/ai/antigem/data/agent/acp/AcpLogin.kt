@@ -3,6 +3,7 @@ package ai.antigem.data.agent.acp
 import java.net.URI
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.*
 
 internal class AcpOpening(
@@ -48,7 +49,13 @@ internal class AcpLogin(
             if (action == "login") put("methodId",id)
         }
         val revision = next.getValue("epoch").jsonPrimitive.long
-        if (revision >= (view.value.field("epoch").toLongOrNull() ?: 0)) view.value = next
+        val sequence=next.field("snapshot").toLongOrNull()?:0
+        view.update { before ->
+            val prior=before.field("epoch").toLongOrNull()?:0
+            val shown=before.field("snapshot").toLongOrNull()?:0
+            if(!closed&&(revision>prior||revision==prior&&sequence>=shown))next else before
+        }
+        if(view.value!==next)return
         if (opening!=null && (next.field("busy")=="true" || decisions.inbox.value?.pending?.isNotEmpty()==true)) decisions.refresh()
     }
 

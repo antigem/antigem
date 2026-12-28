@@ -95,6 +95,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val current by backend.currentConversation.collectAsState()
     val q = request
     AcpActivityPanel(backend)
+    if(!example)ProfileRow{AcpBranchesButton(backend);AssignmentsButton(backend)}
     val settings by backend.settingsOpen.collectAsState()
     val controls by backend.controls.collectAsState()
     if (!example && current?.readOnly == false) {

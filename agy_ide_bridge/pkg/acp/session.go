@@ -37,9 +37,16 @@ func (m *Manager) submitContent(v Viewer, actor, nonce, text string, parts []jso
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.submitLocked(v, actor, nonce, text, media, nil)
+}
+
+func (m *Manager) submitLocked(v Viewer, actor, nonce, text string, media []any, owner *assignmentRun) error {
 	r, err := m.viewer(v, actor)
 	if err != nil {
 		return err
+	}
+	if r.assignment != owner {
+		return ErrAssignment
 	}
 	if v.Lease != r.writer || r.management || r.closedSession || !r.grant.Write || !r.workspaceCurrent() || r.session == "" {
 		return ErrDenied
@@ -66,7 +73,7 @@ func (m *Manager) submitContent(v Viewer, actor, nonce, text string, parts []jso
 		blocks = append(blocks, map[string]string{"type": "text", "text": text})
 	}
 	blocks = append(blocks, media...)
-	if prefs := r.profile.spec.Settings; prefs != nil && !r.contextSent {
+	if prefs := r.profile.spec.Settings; prefs != nil && !r.contextSent && owner == nil {
 		for _, block := range prefs.Context {
 			blocks = append(blocks, map[string]string{"type": "text", "text": block.Text})
 		}
@@ -153,9 +160,15 @@ func (m *Manager) finish(r *run, nonce, outcome string) {
 	}
 	r.blocked = outcome == "unconfirmed"
 	r.turn = ""
+	if r.assignment != nil {
+		r.assignment.outcome = outcome
+	}
 	c := r.process.conn
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.capture != nil {
+		c.capture.ended = true
+	}
 	if c.activity != nil {
 		c.activity.prompt = nil
 	}
@@ -197,6 +210,9 @@ func (m *Manager) cancelTurn(v Viewer, actor, nonce string) error {
 	}
 	c.stoppingTurn = true
 	for key, p := range c.incoming {
+		if !c.rootRequest(p) {
+			continue
+		}
 		if p.event.Method != "session/request_permission" && p.event.Method != "elicitation/create" && p.decision == nil {
 			continue
 		}
