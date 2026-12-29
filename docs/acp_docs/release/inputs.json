@@ -1,0 +1,348 @@
+{
+  "app": "3.0.0-beta.9",
+  "channel": "beta",
+  "code": 180,
+  "dependenciesAndNotices": {
+    ".github/workflows/release.yml": "f7ea41185045b84b1868219867569b28cc6758ca6c8b8c754e2444782f370247",
+    ".gitmodules": "c2bc91dd0cfefe29dfa3abb6956cb7af3ab712fe6e24ed356cea8e5ae3e2a30c",
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "SECURITY.md": "1e1f360c6290db3440a6864cb98ff11e7cf35e216587b6ff3ced55ec36d109e3",
+    "agy_ide_bridge/go.mod": "d4615216418096368a77513d2c153d0b1262ce4fd5d3d5c8742240d396f0ead1",
+    "agy_ide_bridge/go.sum": "c0c26fe464b47f04f7c3d23c234d6a8b1127136f1767206ead8792369c7e0684",
+    "analytics-core/build.gradle.kts": "2486e72566d11f5f8c8a7506f269f3a2c82e9c523a379505fa3f1bfd9c8d423d",
+    "app/build.gradle.kts": "402896ad173402f8a862204f9a2ad8ac5b453993ef6ea1b56a5496c610c7397d",
+    "app/src/main/AndroidManifest.xml": "e2140ddbd93bd8374349b82b6b47984866ab63323dfdb6c5cf9cd6c7a9bc7ff5",
+    "app/src/main/assets/i18n/en.json": "9499d7f1670fcd24065edc7f6c539211c2dd7d1d97b45ae8dba09e428344e1b7",
+    "app/src/main/assets/licenses/eta-GPL-3.0.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "app/src/main/assets/licenses/eta-ui.txt": "b0542becceb30c02c8f9f35caadece6bcf5bf45f977893e3e823d15a99f5cf29",
+    "app/src/main/assets/licenses/jetbrains-mono-OFL.txt": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad",
+    "app/src/main/assets/licenses/miuix-Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "app/src/main/guide/app.md": "bf1eae05111ac4d588afdcc7363efab7777262b31ddc491e315860e8b8e4d620",
+    "app/src/main/resources/ai/antigem/acp/LICENSE-ACP-Registry": "7f0f022815d9ffe57a2b9a717d49893f77bfed052f16af179dcb99dbbb6f6ab8",
+    "app/src/main/resources/ai/antigem/acp/ORIGIN.txt": "a8d09d2e898a60b54ad4e8bcf905ee1a04936c30d84ac946103f9dd1c2fe4be5",
+    "app/src/main/resources/ai/antigem/acp/directory.tsv": "5bcd070bbe205a1a75f961731a9d1d0b9ae330531466445c2a87552d61549e58",
+    "app/src/main/resources/ai/antigem/acp/registry.json": "c90e924e265a25f65bfe0ca8585973fee223d91ffc8cea5598e6a6d00a3a7563",
+    "build.gradle.kts": "bbda7199cd8d701b1798eee88a05cfbbcccb7b980650d5e279cab7997a02c8ff",
+    "buildSrc/build.gradle.kts": "28bea01e9b249544f4f3c146a9c657a6fce311e6ac8f4d917cb51c499512c88c",
+    "chat-engine/build.gradle.kts": "f1cd23f14383fd3ba696bd351d08a0d60eb568043d9d2398474773b2b494fb1a",
+    "chat-models/build.gradle.kts": "583ba5e8f92fc70c56299f9beaf1c32d823bbc2918ab5c74ea3568a72ac665c6",
+    "desktop/build.gradle.kts": "3b0a25fb3658e650eca96f84b1fe9b0736a4434d2b9dea99b54b9bccb360facd",
+    "desktop/buildSrc/build.gradle.kts": "2cf402c26f3c47f3b57d715c225c7ed7cbe0e82d641110a9532fe2dd1baf4751",
+    "desktop/chat-engine/build.gradle.kts": "2b17cc6606fab317bbc66f8a1ea76387c6ff8fbbeac5c8a7976d97453847ee47",
+    "desktop/chat-models/build.gradle.kts": "dc276ab72a7c6c2a618e53f813418ca5a1e6dcd6d00c2a78d82c4c7da8ed3922",
+    "desktop/desktopApp/build.gradle.kts": "cfb9dcea2570ce629d56df63c62605909ca7dc4e88311f2226d4892bf8b251f6",
+    "desktop/gradle.properties": "5c9d85c2832fa72c235a1208e35fb4d373bff2d56803c4bf9b94d2db0a131133",
+    "desktop/i18n-core/build.gradle.kts": "33245740edcbcf9d8f08d984b4e082a68c216114cff45e10ca3f359eae4d7ff5",
+    "desktop/settings.gradle.kts": "a66e3a2fa8d774a0d2824def1e31fd6fd473ff3fbb2a1ea19ff1435b889f32b3",
+    "desktop/wire-proto/build.gradle.kts": "0ec9f1d164b1868ca8b77354907ff1f01590409991c7b2dd30a79807b43c289d",
+    "docs/acp_docs/qualification/methods.tsv": "68569ec9ace35dd32cee3ddd8dc32b01b37d8c90fc2a0f9046a0893592ac86b4",
+    "docs/acp_docs/qualification/sources.tsv": "1db9cc2eaf28650ddd380b6dbb7d02c7de68b0abecb59cc6ac87ba462161adf3",
+    "docs/acp_docs/release/OPERATIONS.md": "9b6c3f965fe9e6a82a570f65ea2bda55d911d59df347cc817597bee06cb25b61",
+    "docs/acp_docs/release/PRIVACY.md": "49b2ab3e7925629294ab29fc23b23c58233439fc6ae1cc75d3316f24534dda61",
+    "docs/acp_docs/release/go-notices.tsv": "ed5f4b6c5f5fa424c76bbe54b4e681305cb8f0e4cf244d9e1e5934fda0f6a33b",
+    "gradle.properties": "dc03eed39cb86ef65b21205d234810a143bead7b9e4b1305c4e9081fcc4b952b",
+    "gradle/libs.versions.toml": "04068995bf371c74d7c707bca09fc00b1abfcb0291bbf1443557b6b257a34972",
+    "gradle/wrapper/gradle-wrapper.jar": "381dff8aa434499aa93bc25572b049c8c586a67faff2c02f375e4f23e17e49de",
+    "gradle/wrapper/gradle-wrapper.properties": "ef9f8775fd21a165a249ded98afc533818d3f6ac050f0f2f437d5285576b2257",
+    "i18n-core/build.gradle.kts": "3d8f94ae21b47c7a3728dd7851b99441706c836e7693305b52a51c247bf4086b",
+    "pet-engine/build.gradle.kts": "0d4b10b059bbc8ef9b951afc66adf3cdb8e081acf88576872935a20d129d2909",
+    "scripts/acp/lock.json": "48d131b1d462bcde3eb50c446ddf9ac75f880c14b4bec67b286e11d482857b78",
+    "scripts/acp/notice_inventory.py": "27d1360a2586f5cc537b9d4589737cb4a156b29d8a7919d0bcceff9c56885527",
+    "scripts/acp/probe/go.mod": "2eea23e905cd99875d8bb1ae60e29f76df0022270d0cc574aecba2bc88b4e979",
+    "scripts/acp/probe/go.sum": "1b1becf3ba271ec74acea0610297d5cbc414c30a729c6e05194716b54ddfe0d6",
+    "scripts/acp/release_review.py": "0ac43fa08c0c12df8cfd461fae0994ffcc56480f5bc0b460293374ece9078a31",
+    "scripts/acp/rollback.py": "11303eddcfaea8ab46318cc38b49a1d41e4d0f9ba352b3c3b1b26f6ce5369f42",
+    "scripts/acp/smoke.py": "979ed8b2ae62dd86ddb0eda30d44939bfe078c3eb0c56315fea924a38fab7906",
+    "scripts/acp/spec/LICENSE": "f250d08cee4549b22b3b4aaaf3a743473336fd280316df5d0340717e5127a221",
+    "scripts/acp/spec/README.md": "d3702c5efb400f3e35933a00c4d0b651e7437bfea02e55b7be6dac0689ab80f6",
+    "scripts/publish_app_guide.py": "3f01096b2fa62f09a774ec1768206bab8016fd3cfaf32b8fac2aaa116060c09c",
+    "scripts/publish_updates.py": "b1bd81798dc2012088ccdddd21905bb4b1998278c92c02284b0761d62748c531",
+    "scripts/release_version.py": "e6dc390014c80ad7a363d848f640e86b87a0f835516d14d81b4aa9720c594d08",
+    "settings.gradle.kts": "3e9f7d074065724db50ec2ee2ced45d202f805c42a1dd19758c1281c5f727ff2",
+    "termux-am-build/build.gradle.kts": "397fd7065c4c914f80e7b129801a30ceda9c72e719f40f1ffa6cc9264b8fca90",
+    "termux-terminal-emulator-build/build.gradle.kts": "a058d08011e62d52945d132d125df50c51b75c2c7fef99efe568cb7956c871fb",
+    "version.json": "d56ddd129bf11f6aedcb016a4cbcbd6a65129ec4bce59d28a7230ce013e09789",
+    "wire-proto/build.gradle.kts": "94d14a5361861f9d47c6c03b47d3e83f7344aa1f9cfc92fe897f0830f670013b"
+  },
+  "format": 1,
+  "go": "1.27.5",
+  "gradle": "9.6.1",
+  "jdk": 21,
+  "protocol": {
+    "count": 11393,
+    "ledger": "97c9528647ac6ad29a8fe410463cfc579cae2e4d5a5453b2ee0ed4447c41d1cc",
+    "sha256": {
+      "v1/meta.json": "b3e1d9bd2338503472ffb964cba2e26f7d553bbccf0034590c50601c6655374f",
+      "v1/meta.unstable.json": "21740b30eee42e5d02f385f2ecbc38fe9c11219c12e5551248ab75a6af6b5b51",
+      "v1/schema.json": "4bf14eeff3828526f8024a0eb6f008bda50133858bea238450102286d6a61c94",
+      "v1/schema.unstable.json": "0dfdb9b988de922804d4c45e69ef73898d8fb8916002345dfe4941e9c5679144",
+      "v2/meta.json": "d8ac4c508773477aac6a406449ebda941e23bdc6f741196da8f907587226e948",
+      "v2/meta.unstable.json": "bea0665ab6163f053eeee1d33fdb20b967a5d090297840a3ecb852f395ef5378",
+      "v2/schema.json": "3a38d92bc788cf07a8882e2880b5a720ebc836c17c2cb48eea001a6448a7b750",
+      "v2/schema.unstable.json": "4cf2b84e40378c82cbf2dc495c15eb5fdff82a7d12d3010a8553452b9c755344"
+    },
+    "tags": {
+      "v1": "schema-v1.39.1",
+      "v2": "schema-v2.0.0-beta.9"
+    }
+  },
+  "purpose": "local review only",
+  "runtimePolicy": {
+    "caller": "explicit per session and per assignment",
+    "experimental": "disabled",
+    "operatorHolds": "ANTIGEM_ACP_HOLD",
+    "previewHold": "ANTIGEM_ACP_DISABLE_PREVIEW",
+    "v1": "default for a new reviewed profile",
+    "v2": "opt-in preview",
+    "vendor": "reviewed display only"
+  },
+  "schemas": {
+    "bridge": 1,
+    "catalog": 1,
+    "identity": 1,
+    "managed": 1,
+    "profile": 1,
+    "profileEnvelope": 1,
+    "receipts": 1,
+    "reports": 1,
+    "thread": 1
+  },
+  "sourceGroups": {
+    "android": {
+      "count": 1093,
+      "sha256": "c10a34eb3c8a8d077ea3dc5e103c8521b4a6aecdce2c2cd7a3d90bb8295daff1"
+    },
+    "build": {
+      "count": 4,
+      "sha256": "8bb9921d105a54b0ba62a4eada20de1f4e9c293d17a2a37c7e4f1d1c9c122b63"
+    },
+    "desktop": {
+      "count": 50,
+      "sha256": "21bdafb1906ff57fdf763ca73587f00bc34b2a3548fed0c0d1c73742ee2d598f"
+    },
+    "go-host": {
+      "count": 250,
+      "sha256": "bd6d3c1cdeaae2859630ff303ea2371a1719643c44ca8f4e69b6206c4ed2bac5"
+    },
+    "shared": {
+      "count": 33,
+      "sha256": "52ea412c66ac577b0b0c33eb77ece8937fed7b1b1ac9d50d2e54138ce4f73ca3"
+    }
+  },
+  "submodules": {
+    "termux-am": "fdc83ef1f3c70b04a19c04e5acd159609a7e5a1d",
+    "termux-terminal-emulator": "43317b78c920a48254f8846f5e14b5f873faa271"
+  },
+  "targets": {
+    "android-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "device and installed update",
+      "reviewer": null,
+      "signature": null
+    },
+    "android-arm64-chroot": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "chroot runtime, companion and installed update",
+      "reviewer": null,
+      "signature": null
+    },
+    "android-arm64-termux": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "Termux runtime and installed update",
+      "reviewer": null,
+      "signature": null
+    },
+    "android-armv7-remote-only": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "remote-only eligibility and paired device",
+      "reviewer": null,
+      "signature": null
+    },
+    "android-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "device, native bundle and installed update",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-glibc-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "native package, upgrade and live trials",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-glibc-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "native package, upgrade and live trials",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-headless-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "operator recovery, signed artifact and linked clients",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-headless-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "operator recovery, signed artifact and linked clients",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-musl-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "runtime eligibility and package policy",
+      "reviewer": null,
+      "signature": null
+    },
+    "linux-musl-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "runtime eligibility and package policy",
+      "reviewer": null,
+      "signature": null
+    },
+    "macos-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "native device, signing and live trials",
+      "reviewer": null,
+      "signature": null
+    },
+    "macos-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "signed package, keychain, accessibility and live trials",
+      "reviewer": null,
+      "signature": null
+    },
+    "windows-arm64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "target decision, installer and live trials",
+      "reviewer": null,
+      "signature": null
+    },
+    "windows-x86_64": {
+      "decision": {
+        "app-callers": "withhold",
+        "device-link": "withhold",
+        "distribution": "withhold",
+        "experimental": "withhold",
+        "managed": "withhold",
+        "v1": "withhold",
+        "v2-preview": "withhold"
+      },
+      "pending": "native installer, service and live trials",
+      "reviewer": null,
+      "signature": null
+    }
+  }
+}

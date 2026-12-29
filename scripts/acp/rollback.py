@@ -77,6 +77,18 @@ def run(before, after):
             restarted.post("prompt", viewer=replacement, nonce=nonce, text="synthetic interrupted turn", expect=409)
             restarted.post("stop", viewer=replacement)
             smoke.check(restarted, 1)
+        with smoke.isolated(after, fixture_home=live, held=True) as paused:
+            paused.post("inspect")
+            for version in (1, 2):
+                refused = paused.post("review", chat="acp-"+str(uuid.uuid4()), dialect=version, expect=409)
+                if refused.get("error") != "release_held":
+                    raise RuntimeError("wrong hold")
+        with smoke.isolated(after, fixture_home=live) as resumed:
+            current = start(resumed, chat, 1)
+            if resumed.post("receipt", viewer=current, nonce=nonce)["state"] != "unconfirmed":
+                raise RuntimeError("hold cleared a receipt")
+            resumed.post("stop", viewer=current)
+            smoke.check(resumed, 2)
         candidate = manifest(live)
         shutil.copytree(old_copy, rollback)
         with smoke.isolated(before, fixture_home=rollback) as reverted:

@@ -357,9 +357,11 @@ After ACP00–21 · [Matrix](ACCEPTANCE.md) · [Registry](INVENTORY.md) · [Reco
 
 After ACP22 · [Release gates](ACCEPTANCE.md) · [Rollback](RECOVERY.md) · [Record](PROGRESS.md#acp23)
 
-- [ ] **ACP23.1** Freeze the host, profile schema, protocol revisions, build dependencies, privacy notice, licenses and rollout flags. Separate v1 and v2 decisions and package targets.
+[Unsigned source snapshot and target holds](release/README.md) · [Rollback and owner responsibilities](release/OPERATIONS.md)
+
+- [x] **ACP23.1** Freeze the host, profile schema, protocol revisions, build dependencies, privacy notice, licenses and rollout flags. Separate v1 and v2 decisions and package targets.
 - [ ] **ACP23.2** Rehearse upgrades from a pre-ACP install, preview changes, agent upgrade, server restart, app downgrade with separate backups and removal. Keep users informed of affected active sessions and accounts.
-- [ ] **ACP23.3** Define the owner of each regression, upstream review cadence, advisory handling, staged release decision and recovery notice. Repeat after each relevant change. Distribution requires separate authorization.
+- [x] **ACP23.3** Define the owner of each regression, upstream review cadence, advisory handling, staged release decision and recovery notice. Repeat after each relevant change. Distribution requires separate authorization.
 - [ ] **ACP23.T** T23 · Signed-off release record per target, tested recovery from an interrupted rollout, no unresolved data-loss or permission failures, no unsubstantiated version or compatibility claim.
 - [ ] **ACP23.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ACP qualification · AntiGem</title>
+<style>
+:root{color-scheme:light dark;--ink:CanvasText;--sub:color-mix(in srgb,CanvasText 72%,Canvas);--line:color-mix(in srgb,CanvasText 16%,Canvas);--fill:color-mix(in srgb,CanvasText 5%,Canvas);--accent:light-dark(#225b57,#97ded1);--hold:light-dark(#87420c,#ffc085)}
+*{box-sizing:border-box}
+body{font:14px/1.5 system-ui,sans-serif;margin:0;background:Canvas;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1050px;margin:auto;padding:clamp(10px,3vw,32px)}
+header,.filters,.title,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-weight:650;font-size:clamp(20px,3vw,26px);letter-spacing:-.7px;line-height:1.2;margin:4px 0}
+h2{font-size:16px;margin:0;font-weight:600}
+small,footer,.muted{color:var(--sub);font-size:12px}
+strong{font-weight:620}
+header strong{color:var(--hold);padding:5px 11px;background:color-mix(in srgb,var(--hold) 10%,Canvas);border-radius:15px;font-size:12px}
+nav{justify-content:start;border-bottom:1px solid var(--line);margin:16px 0;gap:4px}
+button,input,select{font:inherit;color:inherit;background:Canvas;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;max-width:100%}
+button,select,summary{cursor:pointer}
+button{border:0;border-radius:0;border-bottom:3px solid transparent}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:650}
+button:hover,summary:hover{background:var(--fill)}
+.filters{margin:12px 0;align-items:end}
+label{display:grid;gap:4px;min-width:0;flex:1 1 165px}
+label:first-child{flex-grow:2}
+input,select{width:100%}
+.summary{margin:6px 0;color:var(--sub)}
+.table{overflow:auto;max-height:420px;border-block:1px solid var(--line);overscroll-behavior:contain}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:13px;table-layout:fixed}
+th{position:sticky;top:0;z-index:1;color:var(--sub);background:var(--fill);background-color:color-mix(in srgb,CanvasText 7%,Canvas);font-size:12px;font-weight:550}
+th,td{padding:9px 8px;vertical-align:top;overflow-wrap:anywhere}
+tr+tr td{border-top:1px solid var(--line)}
+summary{color:var(--accent);font-weight:600}
+details div{padding-top:5px;color:var(--sub);white-space:pre-line}
+td:first-child,th:first-child{width:45%}
+.title span{font-size:12px;color:var(--accent)}
+footer{padding-top:12px}
+@media(max-width:540px){
+  nav{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  button{font-size:13px;padding-inline:3px}
+  td,th{font-size:12px;padding:8px 5px}
+  td:first-child,th:first-child{width:43%}
+  .table{max-height:340px}
+  input,select{font-size:16px}
+}
+@media print{nav,.filters{display:none}.table{max-height:none;overflow:visible}th{position:static}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main id="acp-review">
+<header>
+ <div><small id="build"></small><h1>ACP qualification</h1></div>
+ <strong>Distribution withheld</strong>
+</header>
+<nav aria-label="Evidence">
+ <button type="button" aria-pressed="true" data-view="methods">Methods</button>
+ <button type="button" aria-pressed="false" data-view="sources">Agents</button>
+ <button type="button" aria-pressed="false" data-view="targets">Targets</button>
+ <button type="button" aria-pressed="false" data-view="runs">Timed runs</button>
+</nav>
+<section aria-labelledby="section-title">
+ <div class="title"><h2 id="section-title"></h2><span id="count" aria-live="polite"></span></div>
+ <p class="summary" id="summary"></p>
+ <div class="filters">
+  <label><small>Find in this view</small><input id="query" type="search" autocomplete="off" maxlength="120"></label>
+  <label><small id="filter-label">Scope</small><select id="scope"></select></label>
+ </div>
+ <div class="table"><table aria-labelledby="section-title"><thead id="headers"></thead><tbody id="results"></tbody></table></div>
+</section>
+<footer><span>Local review · 29 Dec 2026</span><span>No signed targets or participant results</span></footer>
+</main>
+<script id="data" type="application/json">__REVIEW_DATA__</script>
+<script>
+(()=>{
+"use strict";
+const root=document.getElementById("acp-review");
+const byId=id=>root.querySelector("#"+id);
+const data=JSON.parse(document.getElementById("data").textContent);
+const views={
+ methods:["Method direction and session checks","Full conformance remains unverified. Expand a method for the host check and its related test.",["Method","Receiver","Check"],"Dialect"],
+ sources:["Catalog and directory","No listed provider was run. Expand an entry for its pinned version and package coverage.",["Agent","Source","Change"],"Source or change"],
+ targets:["Deployment review","Every feature remains on hold. Expand a target for its outstanding evidence.",["Target","Reviewer","Decision"],"Platform"],
+ runs:["Local bridge lifecycle","Each row covers 50 sessions on Intel macOS. Times include launch review. Expand a run for separate bridge and worker memory peaks.",["Build and dialect","Median ready","95th percentile"],"Dialect"]
+};
+let active="methods";
+const query=byId("query"),scope=byId("scope"),results=byId("results");
+const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node};
+byId("build").textContent="AntiGem "+data.app+" · code "+data.code;
+function draw(){
+ const term=query.value.trim().toLowerCase();
+ const rows=data[active].filter(row=>(!scope.value||row.filters.includes(scope.value))&&
+     [row.name,row.middle,row.end,row.details].join(" ").toLowerCase().includes(term));
+ byId("count").textContent=rows.length+" of "+data[active].length;
+ results.replaceChildren();
+ for(const row of rows){
+   const tr=document.createElement("tr"),cell=document.createElement("td"),details=document.createElement("details");
+   details.append(el("summary",row.name),el("div",row.details));
+   cell.append(details);
+   tr.append(cell,el("td",row.middle),el("td",row.end));
+   results.append(tr);
+ }
+ if(!rows.length){
+   const tr=document.createElement("tr"),cell=el("td","No matching entries");
+   cell.colSpan=3;tr.append(cell);results.append(tr);
+ }
+ results.closest(".table").scrollTop=0;
+}
+function change(view){
+ active=view;
+ for(const button of root.querySelectorAll("button[data-view]"))button.setAttribute("aria-pressed",String(button.dataset.view===active));
+ const [title,summary,labels,label]=views[active];
+ byId("section-title").textContent=title;
+ byId("summary").textContent=summary;
+ byId("filter-label").textContent=label;
+ const header=document.createElement("tr");
+ for(const name of labels){const th=el("th",name);th.scope="col";header.append(th)}
+ byId("headers").replaceChildren(header);
+ query.value="";
+ scope.replaceChildren(new Option("All",""));
+ for(const tag of new Set(data[active].flatMap(row=>row.filters)))scope.add(new Option(tag,tag));
+ draw();
+}
+for(const button of root.querySelectorAll("button[data-view]"))button.addEventListener("click",()=>change(button.dataset.view));
+query.addEventListener("input",draw);scope.addEventListener("change",draw);
+change(active);
+})();
+</script>
+</body>
+</html>

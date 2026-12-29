@@ -30,7 +30,7 @@ class Host:
 
 
 @contextlib.contextmanager
-def isolated(binary, *, fixture_home=None, preview_off=False):
+def isolated(binary, *, fixture_home=None, preview_off=False, held=False):
     # Rehearsal can reuse its own closed disposable home. No operator
     # profile path is accepted by the command-line interfaces.
     location = tempfile.TemporaryDirectory() if fixture_home is None else contextlib.nullcontext(fixture_home)
@@ -45,6 +45,8 @@ def isolated(binary, *, fixture_home=None, preview_off=False):
         environment = {"HOME": home, "PATH": os.defpath}
         if preview_off:
             environment["ANTIGEM_ACP_DISABLE_PREVIEW"] = "1"
+        if held:
+            environment["ANTIGEM_ACP_HOLD"] = '[{"operation":"all"}]'
         proc = subprocess.Popen(argv, cwd=home, env=environment,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:

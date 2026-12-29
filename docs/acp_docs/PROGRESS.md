@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP21–22 live evidence pending.** 21/24 phases accepted, 65/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp22)
+**29 December 2026 · ACP21–23 evidence pending. Distribution withheld.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp23)
 
-**Next step** — [ACP21 guided trials](REPAIR_TESTS.md) and [ACP22 qualification](qualification/README.md).
+**Next step** — Resolve the [ACP21 guided trials](REPAIR_TESTS.md#guided-sessions-still-required), then the [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). The last accepted phase is ACP20 (`047ad4bd`). ACP19 is `c12af8c8`. The remaining local work is separate from acceptance. No external release is authorized.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -35,7 +35,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp20"></a>[ACP20](ROADMAP.md#acp20) | Handle extensions and future releases | Accepted | 3/3 | [T20 passed](EVIDENCE.md#acp20) | Reviewed |
 | <a id="acp21"></a>[ACP21](ROADMAP.md#acp21) | Finish daily use and self-service recovery | Evidence pending | 2/3 | [T21 partial](EVIDENCE.md#acp21) | Pending |
 | <a id="acp22"></a>[ACP22](ROADMAP.md#acp22) | Prove interoperability and performance | Evidence pending | 0/3 | [T22 partial](EVIDENCE.md#acp22) | Pending |
-| <a id="acp23"></a>[ACP23](ROADMAP.md#acp23) | Release, maintain and roll back | Planned | 0/3 | T23 pending | Pending |
+| <a id="acp23"></a>[ACP23](ROADMAP.md#acp23) | Release, maintain and roll back | Evidence pending | 2/3 | [T23 partial](EVIDENCE.md#acp23) | Pending |
 
 Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Planned, Active, Source complete, Evidence pending, Blocked, Accepted or Reopened. Mark source complete only when all three numbered items are done. Record evidence per target. Keep failed, unrun, blocked and unavailable cases visible. A missing live run cannot be replaced by a fixture. Reopen affected rows if later work invalidates the claim.
 
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP23 · Local release rehearsal
+
+The [unsigned source freeze](release/inputs.json) covers fifteen target configurations with separate decisions per feature. All are withheld. The host can pause admissions independently of cleanup, and profile recovery cannot replace a newer data format. The [rehearsal](EVIDENCE.md#acp23) exercises closed backups and an interrupted turn. Installed upgrades, signed packages, reviewer approval and all missing ACP21–22 evidence remain prerequisites to any release.
 
 ### 29 December 2026 · ACP22 · Local qualification
 
@@ -171,3 +175,7 @@ The [original proposal](DISCUSSION.md) is preserved. The [architecture](ARCHITEC
 - Actual checks and results per version and host. Include exact gaps and recovery evidence.
 - Open issues, owner, rollback or safe restart point and next useful step.
 - Link the corresponding compatibility record, release review and any overlapping app phase.
+
+### 29 December 2026 · Local handoff after ACP23 review
+
+Keep ACP19 and ACP20 as separate accepted commits. Local changes for ACP21, ACP22 and ACP23 are in the working tree. Pending acceptance still needs the real participants, systems, release reviewers and operator scope in the linked records. There was no push, packaging, installation, device deployment or release. The current source freeze is unsigned. Preserve existing agent settings, drafts and permissions when collecting the remaining evidence.

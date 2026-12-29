@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gemini-server/pkg/acp/internal/rollout"
 )
 
 func setup(t *testing.T) (*Store, Request) {
@@ -346,4 +348,67 @@ func TestPythonMetadataSelection(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(o)) != "synthetic console" {
 		t.Fatal("isolated Python launcher", err)
 	}
+}
+
+func TestStoredReleaseHoldPreservesRollbackAndRemoval(t *testing.T) {
+	s, q := setup(t)
+	ctx := t.Context()
+	first := stage(t, s, q)
+	q.Build = first.Build
+	if e := s.MarkTested(ctx, q.Profile, first.Build, hexSum([]byte("ok"))); e != nil {
+		t.Fatal(e)
+	}
+	do(t, s, "activate", q)
+	_, lease, e := s.Lease(ctx, q.Profile, first.Build, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer lease.Close()
+	q.Source.Version = "1.2.0"
+	second := stage(t, s, q)
+	q.Build = second.Build
+	if e := s.MarkTested(ctx, q.Profile, second.Build, hexSum([]byte("ok"))); e != nil {
+		t.Fatal(e)
+	}
+	do(t, s, "activate", q)
+	q.Source.Version = "1.3.0"
+	staged := do(t, s, "preview", q).Versions[2]
+	t.Setenv("ANTIGEM_ACP_HOLD", `[{"operation":"all","origin":"local/test","id":"test","version":"1.2.0"},{"operation":"install","origin":"local/test","id":"test","version":"1.3.0"}]`)
+	if _, _, e := s.Lease(ctx, q.Profile, second.Build, true); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("held active launch", e)
+	}
+	if _, _, e := s.Lease(ctx, q.Profile, second.Build, false); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("held test", e)
+	}
+	if _, e := s.Do(ctx, "install_preview", q, false); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("held preview", e)
+	}
+	q.Source.Version = "unrelated"
+	q.Build = staged.Build
+	if _, e := s.Do(ctx, "install_acquire", q, true); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("supplied metadata replaced the reviewed source", e)
+	}
+	if state := do(t, s, "state", q); state.Active != second.Build || state.Versions[2].State != "review" {
+		t.Fatal("hold mutated the manifest")
+	}
+	q.Build = first.Build
+	if state := do(t, s, "rollback", q); state.Active != first.Build {
+		t.Fatal("good rollback blocked")
+	}
+	q.Build = second.Build
+	if _, e := s.Do(ctx, "install_activate", q, true); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("held activation", e)
+	}
+	if _, e := s.Do(ctx, "install_rollback", q, true); !errors.Is(e, rollout.ErrHeld) {
+		t.Fatal("held rollback target", e)
+	}
+	do(t, s, "remove", q)
+	q.Build = first.Build
+	t.Setenv("ANTIGEM_ACP_HOLD", `[{"operation":"all"}]`)
+	do(t, s, "disable", q)
+	if _, e := s.Do(ctx, "install_remove", q, true); !errors.Is(e, ErrBusy) {
+		t.Fatal("live lease lost", e)
+	}
+	lease.Close()
+	do(t, s, "remove", q)
 }

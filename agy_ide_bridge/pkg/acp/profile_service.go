@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/acp/internal/rollout"
 )
 
 // This vault is deliberately ephemeral and private to one bridge. A persistent
@@ -108,6 +110,10 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	if err != nil {
 		return nil, err
 	}
+	if len(out.Issues) == 0 && rollout.Check(rollout.Launch, spec.Profile, spec.source) != nil {
+		out.Issues = append(out.Issues, profileIssue{Code: "release_held", Field: "program"})
+		out.Fingerprint = ""
+	}
 	if out.Protocol.Preferred == 2 && previewDisabled() {
 		out.Issues = append(out.Issues, profileIssue{Code: "preview_disabled", Field: "protocol"})
 		out.Fingerprint = ""
@@ -126,6 +132,7 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 			return nil, err
 		}
 		lease = l
+		spec.source = rollout.Release{Origin: v.Source.Origin, ID: v.Source.ID, Version: v.Source.Version}
 		if v.Program != out.Program || v.Source.Kind != out.Runtime {
 			return nil, ErrStale
 		}

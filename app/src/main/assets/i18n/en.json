@@ -6,6 +6,8 @@
   "native_name": "English",
   "rtl": false,
   "strings": {
+    "acp.releaseHeld": "The host has paused this release or operation. Keep the current profile and check with the operator before starting new work.",
+    "acp.releaseNewer": "This profile uses a different format. Open it with a compatible app. Restore an older backup separately.",
     "acp.settingsTitle": "ACP",
     "acp.settingsHint": "External agents, profiles, privacy, local storage and troubleshooting",
     "acp.settingsStart": "Set up an ACP agent",

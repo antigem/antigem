@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"gemini-server/pkg/acp/internal/rollout"
 )
 
 // The app retains the complete versioned document, including inert future
@@ -81,6 +83,7 @@ type layer struct {
 }
 
 type profileDocument struct {
+	Source jsontext.Value `json:"source,omitzero"`
 	layer
 	Managed  string           `json:"managed,omitempty"`
 	Format   int              `json:"formatVersion"`
@@ -141,6 +144,7 @@ type ProfileReport struct {
 
 type reference struct{ text, origin, mode string }
 type resolver struct {
+	source                            rollout.Release
 	host                              profileHost
 	input                             ProfileInput
 	report                            ProfileReport
@@ -772,6 +776,14 @@ func (r *resolver) resolve() error {
 	if !aliasPattern.MatchString(doc.Account) || secretPattern.MatchString(doc.Account) {
 		return ErrDenied
 	}
+	// Source metadata can only restrict a launch. The managed store
+	// independently checks the actual leased release.
+	if doc.Source.Kind() == '{' {
+		var source rollout.Release
+		if json.Unmarshal(doc.Source, &source) == nil {
+			r.source = source
+		}
+	}
 	r.project = q.Project
 	r.separator = "/"
 	r.pathSeparator = ":"
@@ -847,7 +859,7 @@ func resolveProfile(host profileHost, input ProfileInput) (ProfileReport, Launch
 		}
 	}
 	return rep, Launch{
-		Program: rep.Program, Workspace: rep.Cwd, Args: slices.Clone(rep.Args), Env: r.values,
+		source: r.source, Program: rep.Program, Workspace: rep.Cwd, Args: slices.Clone(rep.Args), Env: r.values,
 		Account: rep.Account, Profile: input.ID, Revision: input.Revision, Preference: pref,
 		Settings: &rep,
 	}, nil

@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"gemini-server/pkg/acp/internal/install"
 	"io"
 	"net"
 	"net/http"
@@ -14,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/acp/internal/install"
+	"gemini-server/pkg/acp/internal/rollout"
 )
 
 // Local is mounted behind the bridge's existing authenticated local channel.
@@ -137,6 +139,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	result, err := s.operate(r.Context(), op, input)
 	if err != nil {
 		switch {
+		case errors.Is(err, rollout.ErrHeld):
+			fail(409, "release_held")
 		case errors.Is(err, install.ErrUnsafe), errors.Is(err, install.ErrPolicy):
 			fail(403, "installation_policy")
 		case errors.Is(err, install.ErrBusy):

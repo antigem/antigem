@@ -127,3 +127,23 @@ Use the same compiler and flags for the previous trusted bridge and the candidat
 ### Closed-copy recovery
 
 Run `python3 -B scripts/acp/rollback.py "$before" "$ANTIGEM_ACP_TEST_BRIDGE"` with a trusted compatible previous bridge and the local candidate. The script creates a disposable home, keeps the original and rollback copies separate, stops the server while the inert example needs a decision and checks the unconfirmed receipt, stale lease and v1-only restart. No existing operator profile is accepted. This does not exercise an installed APK or change the selected release channel.
+
+## ACP23 unsigned review
+
+See the [candidate decision record](../../docs/acp_docs/release/README.md) and [host holds](../../docs/acp_docs/release/OPERATIONS.md). The local scripts have no signing keys, credentials or publication client. They read the existing version selector, source groups, Git submodule pins, dependency and notice files. The inputs describe the source tree and declared dependencies. Resolve each actual artifact separately before authorizing a distribution.
+
+```sh
+python3 -B scripts/acp/notice_inventory.py "$HOME/go/pkg/mod" "$out/go-notices.tsv"
+python3 -B scripts/acp/release_review.py --record "$out/inputs.json"
+python3 -B scripts/acp/release_review.py --compare docs/acp_docs/release/inputs.json
+python3 -B -W error -m unittest discover -s scripts/acp -p 'test_*.py'
+python3 -B -m unittest discover -s scripts -p 'test_publish_updates.py'
+```
+
+Use an empty output directory and the actual, prepared Go module cache for the notice inventory. The inventory reads locally available module license and notice files. A changed source, input, hold policy or target decision invalidates the matching record. Review the difference and preserve the previous evidence separately. Identity of the inputs is independent of release authorization. A successful comparison always retains a distribution hold.
+
+The restart rehearsal now also starts a new isolated bridge with `ANTIGEM_ACP_HOLD` set for every new admission. Both v1 and preview reviews must fail while inspection works. The final unheld restart must keep the old receipt unconfirmed. The script only handles the homes it creates. The operator is responsible for actual host restarts.
+
+### Local evidence browser
+
+`python3 -B scripts/acp/render_review.py "$out/qualification.html"` produces a self-contained report from the reviewed TSVs, unsigned target decisions and completed lifecycle files in the repository. Use a new output path. It embeds no user logs or external resources. Select a dialect, filter the changed catalog entries or expand a target to see the hold. The renderer accepts only withheld, unsigned targets. Run `node --test scripts/acp/test_review.mjs` for the local view transitions and `python3 -B scripts/acp/test_review.py` for source counts, text escaping and external-resource exclusions. These tests require no JavaScript package install.

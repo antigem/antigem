@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"gemini-server/pkg/acp/internal/rollout"
 	"gemini-server/pkg/term"
 )
 
@@ -203,6 +204,9 @@ func (m *Manager) reviewTerminal(v Viewer, actor, id string, epoch uint64) (Logi
 	if e != nil {
 		return LoginReview{}, e
 	}
+	if e := rollout.Check(rollout.Launch, spec.Profile, spec.source); e != nil {
+		return LoginReview{}, e
+	}
 	p, e := prepare(spec)
 	if e != nil || p.review.SHA256 != r.profile.review.SHA256 {
 		return LoginReview{}, ErrStale
@@ -232,6 +236,9 @@ func (m *Manager) startTerminal(v Viewer, actor, id string) error {
 	defer c.mu.Unlock()
 	if c.auth.pinned || c.auth.blocked || c.auth.epoch != d.epoch || c.auth.busy || r.ctx.Err() != nil {
 		return ErrStale
+	}
+	if e := rollout.Check(rollout.Launch, d.plan.spec.Profile, d.plan.spec.source); e != nil {
+		return e
 	}
 	if d.plan.recheck() != nil {
 		return ErrStale

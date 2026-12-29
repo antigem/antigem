@@ -8,7 +8,7 @@ import ai.antigem.domain.model.Conversation
 import ai.antigem.domain.model.MessageRole
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -117,6 +117,73 @@ class AcpIdentityTest {
             assertThrows(IllegalArgumentException::class.java) { AcpAccount(false) }
             assertThrows(IllegalArgumentException::class.java) { AcpAccount(true, "account-a") }
         }
+    }
+
+    @Test fun closedCopiesKeepNativeDraftsAndUnsettledWorkThroughPreviewRemoval()=runTest {
+        val native=tmp.newFolder("before")
+        val current=tmp.newFolder("current")
+        val frozen=tmp.newFolder("backup")
+        val restored=tmp.newFolder("restored")
+        val original="""{"id":"legacy","sessionId":"native"}"""
+        native.resolve("chat.json").writeText(original)
+        native.resolve("draft").writeText("unsent native text")
+        fun queues(folder:java.io.File)=object:QueueFiles(folder.resolve("queue")){
+            override fun settings()=QueueSettings()
+            override fun configure(settings:QueueSettings)=Unit
+        }
+        fun snapshot(folder:java.io.File)=folder.walkTopDown().filter{it.isFile}
+            .associate{it.relativeTo(folder).path to it.readBytes().acpHash()}
+        val nativeKey=QueueKey(AgentKind.CODEX,"native","local")
+        val legacy=ChatQueue(nativeKey,listOf(PendingMessage("native queue",emptyList())))
+        queues(native).save(listOf(legacy),true)
+        val originalBytes=snapshot(native)
+        assertFalse(native.resolve("acp").exists())
+        assertTrue(native.copyRecursively(current))
+        val profiles=AcpProfileStore(current)
+        val v1=profiles.save(AcpDraft(document=AcpDocuments.template().putText("account","account-a"),project="workspace"))
+        val bound=AcpIdentityStore.open(current).use { store ->
+            val reserved=store.reserveProfile(v1,target,access,"acp-"+java.util.UUID.randomUUID())
+            store.bind(reserved,"owner")
+        }
+        val message=ChatMessage(conversationId=bound.chat,role=MessageRole.USER,content="v1 question",checkpointKey="checkpoint")
+        AcpHistory(current).save(bound.chat,listOf(message))
+        val pending=PendingMessage("unsettled",emptyList())
+        val queue=ChatQueue(bound.queueKey,listOf(pending),paused=QueuePause.UNCONFIRMED)
+        queues(current).save(listOf(legacy,queue),true)
+        AcpLocalIndex(current).pending(bound.chat,pending.id,"unsettled")
+        assertTrue(current.copyRecursively(frozen))
+        val backup=snapshot(frozen)
+        val preview=profiles.save(v1.copyAsNew().copy(document=v1.document.putValue("protocol",buildJsonObject{
+            put("preferred",2);putJsonArray("allowed"){add(2)}
+        })))
+        val previewTarget=target.copy(protocol=2)
+        val previewAccess=access.copy(versions=setOf(1,2))
+        val second=AcpIdentityStore.open(current).use { store ->
+            val next=store.bind(store.reserveProfile(preview,previewTarget,previewAccess,
+                "acp-"+java.util.UUID.randomUUID()),"owner")
+            assertEquals(AcpAvailability.UNSUPPORTED_VERSION,store.availability(next.chat,access))
+            assertEquals(bound,store.resolve(bound.queueKey,access))
+            assertNotEquals(bound.queueKey,next.queueKey)
+            store.remove(store.profiles().single{it.id==preview.id})
+            assertEquals(AcpAvailability.MISSING_PROFILE,store.availability(next.chat,previewAccess))
+            next
+        }
+        val newer=snapshot(current)
+        assertTrue(frozen.copyRecursively(restored))
+        AcpIdentityStore.open(restored).use{store->
+            assertEquals(bound,store.resolve(bound.queueKey,access))
+            assertNull(store.binding(second.chat))
+            assertNull(store.resolve(nativeKey,access))
+        }
+        assertEquals(listOf(legacy,queue),queues(restored).load())
+        assertEquals(pending.id,AcpLocalIndex(restored).nonce(bound.chat))
+        assertEquals("checkpoint",AcpHistory(restored).load(bound.chat).single().checkpointKey)
+        assertEquals(v1,AcpProfileStore(restored).current(v1.id))
+        assertEquals(original,restored.resolve("chat.json").readText())
+        assertEquals("unsent native text",restored.resolve("draft").readText())
+        assertEquals(originalBytes,snapshot(native))
+        assertEquals(backup,snapshot(frozen))
+        assertEquals(newer,snapshot(current))
     }
 
     @Test fun generationAndRollback() {

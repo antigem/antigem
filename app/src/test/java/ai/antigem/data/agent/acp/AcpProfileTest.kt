@@ -173,6 +173,35 @@ class AcpProfileTest {
         assertEquals(initial.document, two.save(initial.copy(revision = saved.revision)).document)
     }
 
+    @Test fun rollbackCannotRepairOverAnIncompatibleProfile(){
+        for(mode in listOf("envelope","document","futureField")){
+            val root=temp.newFolder()
+            val store=AcpProfileStore(root)
+            val old=store.save(AcpDraft(document=AcpDocuments.parse(example)))
+            val latest=store.save(old.copy(document=old.document.putText("label","New")))
+            val path=root.resolve("acp/profiles/"+old.id+".json")
+            val original=Json.parseToJsonElement(path.readText()).jsonObject
+            val incompatible=when(mode){
+                "envelope"->original.putValue("version",JsonPrimitive(2))
+                "futureField"->original.putText("newEnvelope","unknown")
+                else->original.putValue("revisions",JsonArray(original.list("revisions").map{
+                    it.jsonObject.putValue("document",it.jsonObject.obj("document").putValue("formatVersion",JsonPrimitive(2)))
+                }))
+            }
+            path.writeText(incompatible.toString())
+            val saved=path.readBytes()
+            assertEquals(listOf(old.id),store.list().incompatible)
+            assertTrue(store.list().corrupt.isEmpty())
+            assertTrue(runCatching{store.recover(old.id)}.isFailure)
+            assertTrue(runCatching{store.save(latest)}.isFailure)
+            assertArrayEquals(saved,path.readBytes())
+            val rollback=temp.newFolder()
+            root.resolve("acp/profiles/"+old.id+".previous").copyTo(rollback.resolve("acp/profiles/"+old.id+".json"))
+            assertEquals(old,AcpProfileStore(rollback).current(old.id))
+            assertArrayEquals(saved,path.readBytes())
+        }
+    }
+
     @Test fun damagedProfileIsIsolatedAndRecoversPriorRevision() {
         val dir = temp.newFolder()
         val store = AcpProfileStore(dir)

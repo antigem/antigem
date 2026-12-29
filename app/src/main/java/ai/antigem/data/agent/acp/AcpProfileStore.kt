@@ -31,7 +31,10 @@ internal data class AcpDraft(
 }
 
 internal class AcpConflict(val latest: AcpDraft) : Exception()
-internal data class AcpDraftList(val entries: List<AcpDraft>, val corrupt: List<String>)
+internal data class AcpDraftList(
+    val entries: List<AcpDraft>, val corrupt: List<String>,
+    val incompatible: List<String> = emptyList(),
+)
 
 internal class AcpProfileStore(private val base: File) {
     @Serializable private data class FileData(val revisions: List<AcpDraft>, val version: Int = 1)
@@ -46,7 +49,18 @@ internal class AcpProfileStore(private val base: File) {
         val file = path(id, backup)
         if (!file.exists()) return emptyList()
         val text = file.inputStream().acpBounded(LIMIT).decodeToString(throwOnInvalidSequence = true)
-        val data = Json.decodeFromString<FileData>(text)
+        // Decode the envelope before attempting any repair. A newer file is
+        // not corruption, even if there is a readable .previous revision.
+        val envelope=Json.parseToJsonElement(text).jsonObject
+        if (envelope["version"]?.let{it!=JsonPrimitive(1)}==true ||
+            envelope.keys.any{it!="version" && it!="revisions"})throw AcpFailure("release_changed")
+        for(entry in envelope.list("revisions")){
+            val doc=entry.jsonObject.obj("document")
+            if(doc["formatVersion"]?.let{it!=JsonPrimitive(1)}==true ||
+                entry.jsonObject.keys.any{it !in setOf("id","revision","project","document")})
+                throw AcpFailure("release_changed")
+        }
+        val data = Json.decodeFromJsonElement<FileData>(envelope)
         require(data.version == 1 && data.revisions.size in 1..HISTORY)
         var last = 0L
         return data.revisions.onEach { d ->
@@ -70,18 +84,24 @@ internal class AcpProfileStore(private val base: File) {
         val files = requireNotNull(dir.listFiles()).filter { it.extension == "json" }
         require(files.size <= 512)
         val errors = mutableListOf<String>()
+        val incompatible = mutableListOf<String>()
         val drafts = files.mapNotNull { file ->
             val id = file.nameWithoutExtension
-            try { read(id).last() } catch (_: Exception) { errors += id; null }
+            try { read(id).last() } catch (e: Exception) {
+                if ((e as? AcpFailure)?.reason=="release_changed")incompatible+=id else errors+=id
+                null
+            }
         }
-        return AcpDraftList(drafts.sortedWith(compareBy({ it.label.lowercase() }, { it.id })), errors)
+        return AcpDraftList(drafts.sortedWith(compareBy({ it.label.lowercase() }, { it.id })), errors, incompatible)
     }
 
     fun revisions(id: String) = read(id)
     fun current(id: String): AcpDraft? = read(id).lastOrNull()
     fun recover(id: String) = write {
         val old = read(id, true)
-        require(old.isNotEmpty() && runCatching { read(id) }.isFailure)
+        val failure=runCatching { read(id) }.exceptionOrNull()
+        if(failure is AcpFailure && failure.reason=="release_changed")throw failure
+        require(old.isNotEmpty() && failure!=null)
         val file = path(id)
         root.resolve(id + ".damaged").acpReplace(file.inputStream().acpBounded(LIMIT))
         file.acpReplace(path(id, true).readBytes())

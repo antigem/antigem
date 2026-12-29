@@ -69,6 +69,8 @@ internal class AcpEditor(
             catch (e: AcpFailure) {
                 repair=AcpRepair.forCode(e.reason)
                 error = when (e.reason) {
+                    "release_held" -> L.acp.releaseHeld
+                    "release_changed" -> L.acp.releaseNewer
                     "stale","conflict","review_required" -> L.acp.reviewChanged
                     "settings" -> L.acp.unsupportedOptions
                     "instructions" -> L.acp.unsupportedSystem
@@ -254,8 +256,11 @@ internal class AcpEditor(
         FilledTonalButton(enabled = !e.busy, onClick = { e.open(AcpDraft()) }) { Text(L.acp.profileNew) }
         TextButton(enabled = !e.busy, onClick = { e.importing = true }) { Text(L.acp.importProfile) }
     }
-    if (e.entries.entries.isEmpty()) Text(L.acp.profilesEmpty)
+    if (e.entries.entries.isEmpty() && e.entries.incompatible.isEmpty() && e.entries.corrupt.isEmpty()) Text(L.acp.profilesEmpty)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(e.entries.incompatible) { id ->
+            Text(L.acp.releaseNewer+" · "+AcpContent.visible(id.takeLast(6)),color=MaterialTheme.colorScheme.error)
+        }
         items(e.entries.corrupt) { id ->
             Text(L.acp.profileCorrupt, color = MaterialTheme.colorScheme.error)
             TextButton(enabled = !e.busy, onClick = { e.run(scope) {
@@ -464,6 +469,7 @@ private fun AcpSection.title() = when (this) {
             "extension_required" -> L.acp.compatRequired
             "transport_unsupported" -> L.acp.compatTransport
             "preview_disabled" -> L.acp.compatPreview
+            "release_held" -> L.acp.releaseHeld
             else -> issue.field("code").replace('_',' ')
         }
         Text(issue.field("field") + " · " + reason +

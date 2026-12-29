@@ -15,12 +15,14 @@ import (
 	"strings"
 	"time"
 
+	"gemini-server/pkg/acp/internal/rollout"
 	"gemini-server/pkg/procgroup"
 )
 
 // Launch is resolved on the host. It is not the shape of an HTTP request.
 // Args are literal argv entries. Env is the complete, explicitly reviewed set.
 type Launch struct {
+	source             rollout.Release
 	Program, Workspace string
 	Args               []string
 	Env                map[string]string

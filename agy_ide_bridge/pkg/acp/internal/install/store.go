@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/acp/internal/rollout"
 )
 
 type Source struct {
@@ -38,6 +40,10 @@ type Source struct {
 	License   string `json:"license,omitempty"`
 	Status    string `json:"status,omitempty"`
 	Publisher string `json:"publisher,omitempty"`
+}
+
+func (s Source) releaseIdentity() rollout.Release {
+	return rollout.Release{Origin: s.Origin, ID: s.ID, Version: s.Version}
 }
 
 type Request struct {
@@ -403,6 +409,11 @@ func (s *Store) Do(ctx context.Context, op string, q Request, trust bool) (any, 
 	}
 	return s.handle(ctx, q.Profile, func(ctx context.Context, dir string, state *State) error {
 		if op == "install_preview" {
+			if q.Source != nil {
+				if e := rollout.Check(rollout.Install, q.Profile, q.Source.releaseIdentity()); e != nil {
+					return e
+				}
+			}
 			p, err := s.proposal(ctx, dir, q)
 			if err != nil {
 				return err
@@ -446,6 +457,12 @@ func (s *Store) Do(ctx context.Context, op string, q Request, trust bool) (any, 
 			state.Previous = state.Active
 			state.Active = ""
 			return nil
+		}
+		// Never trust a replacement source in a follow-up request.
+		if op != "install_verify" {
+			if e := rollout.Check(rollout.Install, v.Profile, v.Source.releaseIdentity()); e != nil {
+				return e
+			}
 		}
 		if v.Target != s.target || s.target == "" {
 			return ErrPolicy
@@ -599,6 +616,9 @@ func (s *Store) Lease(ctx context.Context, profile, build string, active bool) (
 		}
 		if s.target == "" || v.Target != s.target {
 			return Version{}, nil, ErrPolicy
+		}
+		if e := rollout.Check(rollout.Launch, v.Profile, v.Source.releaseIdentity()); e != nil {
+			return Version{}, nil, e
 		}
 		f, e := takeLock(dir, build, true)
 		if e != nil {

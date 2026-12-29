@@ -116,7 +116,7 @@ internal enum class AcpRepair(val problem:()->String,val fix:()->String) {
             "assignment_ready","assignment_waiting" -> R44
             "refusal" -> R45
             "storage" -> R46
-            "release_changed" -> R47
+            "release_changed","release_held" -> R47
             "sensitive","untrusted_source" -> R48
             "stale_link" -> R49
             else -> when(field.substringBefore('.')){

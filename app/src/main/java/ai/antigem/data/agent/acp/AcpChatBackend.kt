@@ -173,6 +173,7 @@ internal class AcpChatBackend(
         return when (reason) {
         "stale", "conflict", "review_required", "snapshot_required" -> L.acp.unconfirmed
         "account_changed" -> L.acp.authChanged
+        "release_held" -> L.acp.releaseHeld
         "storage", "limit" -> L.acp.storage
         else -> L.acp.unavailable
         }

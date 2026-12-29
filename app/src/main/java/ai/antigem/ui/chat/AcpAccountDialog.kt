@@ -43,6 +43,7 @@ import kotlinx.serialization.json.*
                 failure = when (e.reason) {
                     "stale","account_changed" -> L.acp.authRefreshNeeded
                     "browser" -> L.acp.authBrowserFailed
+                    "release_held" -> L.acp.releaseHeld
                     else -> L.acp.authError
                 }
             } catch (_: Exception) { failure = L.acp.authError }

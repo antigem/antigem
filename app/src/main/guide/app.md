@@ -107,6 +107,14 @@ In a chat or the agent browser, choose **Help and recovery**. Review the last st
 
 Choose **Support summary** to preview what you can copy. Version details, event counts and recorded stages are optional. **Copy safe summary** puts the preview on the clipboard. Nothing is posted or uploaded automatically.
 
+## ACP privacy and paused releases
+
+Browsing the bundled catalog works offline. Refreshing a source or loading a remote icon can contact its publisher. Testing a profile starts a program on the selected host. That program can have its own network access, files, sign-in and billing. Review the launch, project and permissions before proceeding. Share only the excerpts, attachments and worker context you intend the recipient to see.
+
+If the host has paused a release, keep the original profile and check for active work before switching. **Disable** prevents new managed use. **Roll back** selects a previously verified version where available. Neither action moves an existing conversation or its account. Finish or stop the affected sessions before choosing **Remove managed files**. Check uncertain deliveries in the original account first.
+
+If a profile uses a different format, open it with a compatible app. Keep a separate copy of the newer data. **Restore previous** is for damaged profiles with an older readable revision. Do not replace a newer data folder with an older one.
+
 ## Browse ACP agents
 
 From a new chat, open the agent picker and choose **ACP**. Search names, IDs, authors and packages locally. **All** includes incompatible agents. **Directory** lists manual setup guides. Open an entry to see its source, terms, target, arguments and integrity information. Choose **Save agent** for a private favorite or **Compare** on up to four entries. Use **Filters** to narrow results. An unknown runtime or test result needs separate verification on the execution host.

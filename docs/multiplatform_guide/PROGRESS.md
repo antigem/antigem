@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP23 · Release holds
+
+The [local decision record](../acp_docs/release/README.md) withholds all targets. New bridge admissions and managed changes honor independent operator holds. Incompatible profiles stay read-only and recovery uses separate closed copies. Final automated checks passed 395 selected Android JVM and 501 desktop cases. Go passed 540 with three skips, and 283 with one skip under the race detector. Installed updates, actual target qualification and release approval remain open. No change to Device Link or migration acceptance.
+
 ### 29 December 2026 · ACP22 · Shared session admission
 
 Final scripted checks passed 393 Android JVM, 499 desktop and 535 tagged Go cases. Three Go cases skipped. The draft reader now handles concurrent removal without suppressing damaged data. The bridge refuses a shared worker before assignment and invalidates any previous worker review on publication. Fixed a reproduced denied-start side effect and rechecked stale leases, worker reuse after a fresh review, isolated chat ownership and both SDK examples. [Client, stress and transport evidence](../acp_docs/qualification/README.md) remains separate from hardware and migration gates.

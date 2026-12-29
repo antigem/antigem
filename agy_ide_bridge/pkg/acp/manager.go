@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"gemini-server/pkg/acp/internal/rollout"
 	"github.com/google/uuid"
 )
 
@@ -128,6 +129,9 @@ func (m *Manager) Review(a Authority, chat string, s Launch) (Review, error) {
 	if !a.Launch || !a.permits(s) || chat == "" || len(chat) > 256 || within(s.Workspace, m.cfg.State) || within(m.cfg.State, s.Workspace) {
 		return Review{}, ErrDenied
 	}
+	if err := rollout.Check(rollout.Launch, s.Profile, s.source); err != nil {
+		return Review{}, err
+	}
 	p, e := prepare(s)
 	if e != nil {
 		return Review{}, e
@@ -180,6 +184,9 @@ func (m *Manager) admit(a Authority, review string, trust bool) (*run, plan, err
 	}
 	delete(m.proposals, review)
 	s := pending.plan.spec
+	if err := rollout.Check(rollout.Launch, s.Profile, s.source); err != nil {
+		return nil, empty, err
+	}
 	now := m.cfg.Now()
 	if pending.plan.review.Expires <= now.UnixMilli() {
 		return nil, empty, ErrStale
