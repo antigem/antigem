@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -527,6 +529,7 @@ fun ChatScreen(
     // a chat's actions (rename, archive, export…): the sidebar's long-press sheet and the header's ⋮ menu share them
     val chatDrawerActions = remember(viewModel) {
         ai.antigem.ui.drawer.ClaudeDrawerActions(
+            exportPages = viewModel::exportPages,
             loadMessages = { id ->
                 if (viewModel.openCodeBackend.conversations.value.any { it.id == id }) viewModel.loadOpenCodeMessages(id)
                 else if (viewModel.codexBackend.conversations.value.any { it.id == id }) viewModel.loadCodexMessages(id)
@@ -1401,10 +1404,10 @@ fun ChatScreen(
     acpDestination?.let { (original,revision) ->
         AcpDestinationDialog(original, { acpDestination=null }) { reviewed ->
             acpDestination=null
-            if (currentConv?.agent != AgentKind.ACP || inputState.text.toString() != original ||
-                viewModel.acp.controls.value.revision != revision) {
+            if (currentConv?.agent != AgentKind.ACP || viewModel.currentConversation.value?.id != currentConv?.id ||
+                inputState.text.toString() != original || viewModel.acp.controls.value.revision != revision) {
                 ai.antigem.ui.components.AppToastHelper.showToast(L.acp.commandChanged)
-            } else if (viewModel.sendMessage(reviewed)) {
+            } else if (viewModel.sendAcpMessage(reviewed)) {
                 userSentMessageTrigger++
                 viewModel.clearDraft(activeDraftKey)
                 inputState.clearText()
@@ -2010,6 +2013,9 @@ fun ChatScreen(
             val slashIndex = slash?.index ?: -1
             val isSlashActive = slash != null
             val slashQuery = slash?.query ?: ""
+            // A first OpenCode prompt appears before the server creates its session.
+            // Resolve against the live session when the menu is opened, not the optimistic row.
+            val sideCommand = if (slash?.nothingBefore == true) sideQuestionCommand(viewModel) else null
 
             // opening the "/" menu reads the agent's skills again (at most every 10 s), so ones added meanwhile show
             var lastSlashRefresh by remember(scopeKey) { mutableStateOf(0L) }
@@ -2030,7 +2036,7 @@ fun ChatScreen(
             // `/plu:` browses custom AntiGem plugins and their skills; custom commands join the normal list
             val customCommands = ai.antigem.data.remote.CustomSlashCommands.commands.toList()
             val installedPlugins = ai.antigem.ui.browser.BrowserExtensionManager.instance.extensions.toList()
-            val slashSuggestions = remember(scopeKey, slashQuery, effectiveSlashCommands, isSlashActive, slash?.nothingBefore, customCommands, installedPlugins) {
+            val slashSuggestions = remember(scopeKey, slashQuery, effectiveSlashCommands, sideCommand, isSlashActive, slash?.nothingBefore, customCommands, installedPlugins) {
                 if (!isSlashActive) return@remember emptyList()
                 val candidates = if (currentConv?.agent == AgentKind.ACP) {
                     // Peer commands take the first text block. Never borrow another agent's slash routing.
@@ -2038,7 +2044,8 @@ fun ChatScreen(
                 } else if (slashQuery.startsWith("plu:", ignoreCase = true)) {
                     ai.antigem.data.remote.PromptExpansion.pluginSuggestions(slashQuery.substring(4))
                 } else {
-                    ai.antigem.data.remote.PromptExpansion.baseSlashItems(slash?.nothingBefore == true) + effectiveSlashCommands
+                    val normal = ai.antigem.data.remote.PromptExpansion.baseSlashItems(slash.nothingBefore) + effectiveSlashCommands
+                    listOfNotNull(sideCommand) + normal.filterNot { it.command.equals("/btw", true) }
                 }
                 slashMatches(candidates, slashQuery)
             }
@@ -2077,6 +2084,12 @@ fun ChatScreen(
                         val codexCmd = if (isCodexChat && item.type == "app") viewModel.codexBackend.appCommand(item.command) else null
                         val agyContext = isAgyChat && item.type == "app" && item.name == ai.antigem.data.remote.SlashCommandsCache.APP_CONTEXT
                         when {
+                            item.type == "app" && item.command == "/btw" -> {
+                                if (!viewModel.openSideQuestion("")) return@pick
+                                viewModel.clearDraft(activeDraftKey)
+                                inputState.clearText()
+                                inputExpanded = false
+                            }
                             appCmd == ai.antigem.data.agent.claude.ClaudeAppCommand.ModelPicker ||
                                 codexCmd == ai.antigem.data.agent.codex.CodexChatBackend.AppCommand.MODEL_PICKER ||
                                 (item.type == "app" && ai.antigem.ui.dsh.dshChatOnScreenNow() &&
@@ -2237,6 +2250,15 @@ fun ChatScreen(
         }
     }
 
+    val queueRequest = remember(convKey) { BringIntoViewRequester() }
+    val asyncQuestion = if (isCodexChat && !isReadOnlyChat) {
+        viewModel.codexBackend.asyncQuestion.collectAsState().value?.takeIf { it.threadId == currentConv?.id }
+    } else null
+    val pendingQuestion = remember(messages, currentConv?.agent, asyncQuestion) {
+        ai.antigem.ui.agents.findPendingQuestion(currentConv?.agent ?: AgentKind.AGY, messages)
+            ?: asyncQuestion?.let { ai.antigem.ui.agents.PendingQuestion(AgentKind.CODEX, it.call, it.turnId) }
+    }
+
     val chatAccessories: @Composable ColumnScope.() -> Unit = {
         // Active Read Aloud Mini-Bar (Pause / Stop / Speed for both full replies and selected text)
         ai.antigem.ui.components.ChatReadAloudBar(visible = !inputExpanded)
@@ -2375,7 +2397,9 @@ fun ChatScreen(
             }
         }
 
-        if (currentConv?.agent == AgentKind.ACP) AcpTurnControls(viewModel.acp)
+        if (currentConv?.agent == AgentKind.ACP) {
+            Column(Modifier.bringIntoViewRequester(queueRequest)) { AcpTurnControls(viewModel.acp) }
+        }
 
         // Agent prompts docked above the input (both agents): permission requests, then questions
         val dshPendingNow = viewModel.dshBackend.pendingApprovals.collectAsState().value
@@ -2406,6 +2430,7 @@ fun ChatScreen(
             exit = shrinkVertically() + fadeOut()
         ) {
             ai.antigem.ui.agents.AgentApprovalPanel(
+                modifier = if (approvalItems.isNotEmpty()) Modifier.bringIntoViewRequester(queueRequest) else Modifier,
                 items = approvalItems.ifEmpty { lastApprovalItems[0] },
                 active = approvalItems.isNotEmpty(),
                 onAllowAll = if (dshOnScreen) {
@@ -2433,13 +2458,6 @@ fun ChatScreen(
             )
         }
 
-        val asyncQuestion = if (isCodexChat && !isReadOnlyChat) {
-            viewModel.codexBackend.asyncQuestion.collectAsState().value?.takeIf { it.threadId == currentConv?.id }
-        } else null
-        val pendingQuestion = remember(messages, currentConv?.agent, asyncQuestion) {
-            ai.antigem.ui.agents.findPendingQuestion(currentConv?.agent ?: AgentKind.AGY, messages)
-                ?: asyncQuestion?.let { ai.antigem.ui.agents.PendingQuestion(AgentKind.CODEX, it.call, it.turnId) }
-        }
         if (talkBackOn) {
             ChatTalkBackAnnouncer(
                 chatKey = currentConv?.id,
@@ -2457,6 +2475,7 @@ fun ChatScreen(
         ) {
             pendingQuestion?.let { q ->
                 ai.antigem.ui.agents.AgentQuestionPanel(
+                    modifier = if (approvalItems.isEmpty()) Modifier.bringIntoViewRequester(queueRequest) else Modifier,
                     question = q,
                     active = approvalItems.isEmpty(),
                     onSubmit = { responses, summary -> viewModel.submitUserChoices(q.toolCall, q.messageId, responses, summary) },
@@ -2641,10 +2660,19 @@ fun ChatScreen(
             onSendMessage = { text ->
                 if (currentConv?.agent == AgentKind.ACP && text.startsWith('/')) {
                     val local = ai.antigem.data.remote.PromptExpansion.baseSlashItems(true).map { it.name }
-                    if (acpControls.collides(text,local)) {
-                        acpDestination=text to acpControls.revision
+                    // An advertised /btw needs explicit confirmation before it can go to the peer.
+                    if (acpControls.collides(text, local + "btw")) {
+                        acpDestination = text to acpControls.revision
                         return@ChatInputBar
                     }
+                }
+                sideQuestionText(text)?.let { question ->
+                    if (viewModel.openSideQuestion(question)) {
+                        viewModel.clearDraft(activeDraftKey)
+                        inputState.clearText()
+                        inputExpanded = false
+                    }
+                    return@ChatInputBar
                 }
                 // dsh's "/model", "/settings"…: the app's screens
                 if (currentConv?.agent != AgentKind.ACP && attachments.isEmpty() && ai.antigem.ui.dsh.runDshAppCommand(text, openChatModelSelector, navigation::dsh)) {
@@ -2715,6 +2743,18 @@ fun ChatScreen(
             cascadeId = activeConversationKey,
             focusRequester = chatInputFocusRequester,
             messageQueue = viewModel.messageQueue,
+            queueQuestion = pendingQuestion != null,
+            queueAgentStatus = if (isLocalChat) ai.antigem.ui.local.localStateOnScreen().label
+                else agentEntries.firstOrNull { it.agent == currentConv?.agent && !it.isReady }?.label,
+            onRetryQueueRead = viewModel::retryQueueRead,
+            onReviewQueueRequest = { scope.launch { queueRequest.bringIntoView() } },
+            onQueueAgentStatus = {
+                when {
+                    currentConv?.agent == AgentKind.ACP -> scope.launch { queueRequest.bringIntoView() }
+                    isLocalChat -> navigation.settings(SettingsSection.LOCAL)
+                    else -> showAccountsDialog = true
+                }
+            },
             queuedMessages = queuedMessages,
             onSendQueuedNow = { viewModel.sendQueuedNow(it) },
             onDeleteQueued = { viewModel.deleteQueued(it) },
@@ -3723,6 +3763,8 @@ fun ChatScreen(
     } else if (isClaudeChat) {
         ai.antigem.ui.claude.ClaudeContextDropdown(showClaudeContext, viewModel.claudeBackend) { showClaudeContext = false }
     }
+
+    SideQuestionSheet(viewModel.sideQuestions, currentConv, windowVisible)
 
     if (windowVisible && showAccountsDialog) {
         ai.antigem.ui.agents.AccountsDialog(

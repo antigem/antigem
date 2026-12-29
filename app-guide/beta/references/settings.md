@@ -1,4 +1,4 @@
-# AntiGem 3.0.0-beta.8 (beta, build 179) · Settings
+# AntiGem 3.0.0-beta.9 (beta, build 180) · Settings
 English labels follow Settings search. Some controls depend on the device, provider, enabled agents or connection.
 Choose a language or pet before opening its editor. With Ubuntu chroot active, X11 Desktop is directly under Linux integrations.
 
@@ -271,6 +271,8 @@ Sign in with ChatGPT, install, update and restart Codex
 Tools Codex can call: presets and your own servers
 - Android
 - Custom server
+- Retry MCP reload
+- Startup timeout (seconds) — Optional. Leave blank to use the Codex default. This only affects startup. (search terms: startup_timeout_sec connection slow)
 - Browser
 - Custom Plugin MCP
 - Jarvis
@@ -574,14 +576,14 @@ App, chat, terminal and code editor
 Blur strength and menu animations
 - Menu expansion — Expand menus from the button. Turn off for a lighter fade and zoom. (search terms: menu animations dropdown popup transitions miuix)
 - Preview (search terms: glass compare)
-- Blur strength (search terms: glass blur radius percent)
+- Blur strength — 100% is the default. Lower the blur to see sharper mountain ridges. (search terms: glass blur radius percent)
 - Try menu
 - Glass effects — Blur content behind headers, chat controls and menus. Turn off for smoother scrolling. (search terms: glass blur liquid frosted solid)
 - Liquid glass — Bends the background around glass edges. May cause severe lag. (search terms: pure liquid glass lens refraction)
-- Edge refraction (search terms: glass bend lens distortion)
+- Edge refraction — Refraction bends the sun’s rings at the edge of the glass. (search terms: glass bend lens distortion)
 - Reset glass adjustments (search terms: blur liquid glass defaults)
-- Color saturation (search terms: glass color intensity)
-- Surface tint (search terms: glass surface opacity)
+- Color saturation — Saturation changes the intensity of the sunset colors. (search terms: glass color intensity)
+- Surface tint — Tint adds more of your theme’s surface color behind the text. (search terms: glass surface opacity)
 
 ## Settings → Appearance → Pets
 Your floating buddy: pick one, its look, how it behaves and how much battery it may use
@@ -636,7 +638,7 @@ Try its moves, pick its colors and name
 ## Settings → Appearance → Pets → Outside the app
 Stays on the home screen and over other apps after you leave AntiGem. Only the pet itself takes touches.
 - Allow (search terms: pet overlay permission)
-- Double-tap (search terms: pet outside action gesture)
+- Double-tap (search terms: pet outside action gesture jarvis voice talk)
 - Show over other apps — Stays on the home screen and over other apps after you leave AntiGem. Only the pet itself takes touches. (search terms: pet overlay home screen)
 - When (search terms: pet overlay agent)
 
@@ -761,6 +763,7 @@ Chemistry, graphs, geometry, simulations, circuits and offline Mermaid in chats
 - Offline Mermaid
 - Physics simulations
 - TikZ, circuits & figures
+- Preview format (search terms: example source preview syntax diagram)
 - What to use (search terms: STEM chemistry graphs geometry physics mermaid)
 
 ## Settings → Chat & navigation → Math & diagrams → Agent instructions
@@ -827,7 +830,7 @@ Show, hide and reorder pages
 Placement, lock controls and reset
 - Reset main pill to right center (search terms: switcher pill move back)
 - Pill to preview (search terms: preview move main overview second position)
-- Keep above the input box — While typing in a chat, the pills move up above the input box. Off: they only stay above the keyboard and can sit over the input box. (search terms: keyboard typing pills floating)
+- Keep above the input box — While typing, keep the pills above the chat input instead of just above the keyboard. (search terms: keyboard typing pills floating)
 - Lock the pills in place — Dragging the floating pills moves nothing. The lock button in the open switcher turns this on and off too. (search terms: drag move fixed pin floating)
 - Long-press pill to lock — Hold the collapsed pill to lock or unlock its position (search terms: hold lock unlock collapsed pill)
 - Lock hold duration — How long to press and hold before locking or unlocking, so dragging does not trigger it (search terms: hold delay seconds time lock)

@@ -208,6 +208,7 @@ abstract class TrajectoryProcessor(
     private var pendingFrom: Int? = null
     private var waitingForPrompt = false
     private var latestEcho: ChatTurn.User? = null
+    private var cloudPrompt = false
 
     /** Last frame's `fully_idle`: nothing (model, subagents, background work) is running in the conversation. */
     var fullyIdle: Boolean = true
@@ -369,13 +370,16 @@ abstract class TrajectoryProcessor(
         if (m.id.isBlank() || m.hide_from_user) return@mapNotNull null
         val step = runCatching { Step.ADAPTER.decode(m.step_payload) }.getOrNull()
         val input = step?.user_input ?: return@mapNotNull null
-        val text = input.items.mapNotNull { it.text.takeIf { t -> t.isNotBlank() } }.joinToString("\n").ifBlank { input.query }
+        val text = input.items.mapNotNull { it.text.takeIf { t -> t.isNotBlank() } }.joinToString("\n").ifBlank { input.query.ifBlank { input.user_response } }
         val commands = input.items.filter { it.item?.slash_command != null }
         // a queued voice-call request: what was said, not the call's prompt
         val shown = VoiceTurn.displayText(text, input.tags)
+        // Some hub versions echo only client_message_id on a pending item.
+        val clientTag = CLIENT_MSG_TAG_PREFIX + input.client_message_id
+        val tags = if (input.client_message_id.isBlank() || clientTag in input.tags) input.tags else input.tags + clientTag
         QueuedEntry(
             m.id, if (commands.isEmpty()) shown else itemsText(input.items),
-            if (shown != text) input.media.filterNot { it.mime_type.startsWith("audio/") } else input.media, m.delivery_strategy, input.tags,
+            if (shown != text) input.media.filterNot { it.mime_type.startsWith("audio/") } else input.media, m.delivery_strategy, tags,
             commandItems = commands, plainText = text
         )
     }
@@ -437,6 +441,7 @@ abstract class TrajectoryProcessor(
         pendingFrom = null
         waitingForPrompt = false
         latestEcho = null
+        cloudPrompt = false
         messageCache = java.util.IdentityHashMap()
         firstSeenAt.clear()
         hiddenBelow = 0
@@ -454,13 +459,15 @@ abstract class TrajectoryProcessor(
         attachments: List<ChatAttachment> = emptyList(),
         convId: String = "",
         clientMessageId: String = java.util.UUID.randomUUID().toString(),
-        firstPossibleStep: Int? = totalStepsLength.takeIf { it > 0 }
+        firstPossibleStep: Int? = totalStepsLength.takeIf { it > 0 },
+        cloud: Boolean = false
     ) {
         if (convId.isNotBlank()) {
             conversationId = convId
         }
         if (hasSeenClientTag(CLIENT_MSG_TAG_PREFIX + clientMessageId)) return
         finalizeActiveTurn()
+        cloudPrompt = cloud
         pendingFrom = firstPossibleStep
         waitingForPrompt = true
         pendingUserTurn = ChatTurn.User(
@@ -502,6 +509,7 @@ abstract class TrajectoryProcessor(
     /** The next page after a successful explicit rewind can legitimately predate the echo. */
     fun allowRewind() {
         latestEcho = null
+        cloudPrompt = false
         pendingUserTurn = null
         pendingFrom = null
         waitingForPrompt = false
@@ -552,9 +560,22 @@ abstract class TrajectoryProcessor(
             effectiveIndices.size == totalLength && effectiveIndices.indices.all { effectiveIndices[it] == it }
         // Rehydrating an old cloud chat can replay its pre-send snapshot after the
         // tagged echo. Discard the old status and counts along with that page.
-        if (trajId != null && trajectoryId.isNotEmpty() && trajectoryId != trajId) latestEcho = null
+        if (!cloudPrompt && trajId != null && trajectoryId.isNotEmpty() && trajectoryId != trajId) latestEcho = null
         latestEcho?.let { echo ->
-            if ((initialPage || fullReplay) && stepsUpdate != null && totalLength <= echo.stepIndex) return
+            if ((initialPage || fullReplay || cloudPrompt) && stepsUpdate != null && totalLength <= echo.stepIndex) return
+            if (cloudPrompt) {
+                // The restoring VM can replay a different turn at the very same
+                // index. A confirmed prompt is replaced only by an explicit rewind.
+                val at = effectiveIndices.indexOf(echo.stepIndex)
+                if (at >= 0) {
+                    val input = effectiveSteps.getOrNull(at)?.user_input ?: return
+                    val same = input.client_message_id == echo.clientMessageId ||
+                        CLIENT_MSG_TAG_PREFIX + echo.clientMessageId in input.tags
+                    if (!same && (input.client_message_id.isNotBlank() ||
+                            input.tags.any { it.startsWith(CLIENT_MSG_TAG_PREFIX) } ||
+                            visiblePrompt(extractUserText(input)) != visiblePrompt(echo.text))) return
+                }
+            }
         }
 
         if (!convId.isNullOrBlank()) conversationId = convId
@@ -740,7 +761,7 @@ abstract class TrajectoryProcessor(
         // A partial echo can carry the tag before it carries the text or media.
         val confirmed = echoed.copy(
             clientMessageId = id,
-            text = echoed.text.ifBlank { pending.text },
+            text = if (cloudPrompt) pending.text else echoed.text.ifBlank { pending.text },
             attachments = echoed.attachments.ifEmpty { pending.attachments }
         )
         completedTurns[index] = confirmed
@@ -857,7 +878,13 @@ abstract class TrajectoryProcessor(
             unanchoredTail = null
             return false
         }
-        if (total > 0 && total <= end) tail.keys.removeAll { it >= total }
+        if (total > 0 && total <= end) {
+            tail.keys.removeAll { it >= total }
+            if (tail.isEmpty()) {
+                unanchoredTail = null
+                return false
+            }
+        }
         indices.forEachIndexed { i, index -> tail[index] = steps[i] }
         if (prompt == null) return false
         ingestInitialFullSync(tail.keys.toList(), tail.values.toList(), running)
@@ -2374,11 +2401,12 @@ abstract class TrajectoryProcessor(
         if (voice == null) {
             val echoed = latestEcho?.takeIf { old ->
                 old.stepIndex == stepIndex && (old.clientMessageId == clientMessageId ||
-                    (clientMessageId == null && userText == old.text))
+                    (clientMessageId == null && (userText == old.text ||
+                        cloudPrompt && visiblePrompt(userText) == visiblePrompt(old.text))))
             }
             return ChatTurn.User(
                 stepIndex = stepIndex,
-                text = userText.ifBlank { echoed?.text.orEmpty() },
+                text = if (cloudPrompt && echoed != null) echoed.text else userText.ifBlank { echoed?.text.orEmpty() },
                 attachments = attachments.ifEmpty { echoed?.attachments.orEmpty() },
                 createdAt = createdAt ?: echoed?.createdAt,
                 clientMessageId = clientMessageId ?: echoed?.clientMessageId

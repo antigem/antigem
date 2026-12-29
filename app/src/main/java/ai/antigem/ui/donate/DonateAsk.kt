@@ -32,8 +32,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -136,6 +144,7 @@ private fun DonateAskSheet(prefs: AuthPreferences, onClosed: () -> Unit) {
     val scope = rememberCoroutineScope()
     val pet = rememberPetPreviewController()
     var step by rememberSaveable { mutableStateOf(Step.ASK) }
+    var showUpi by rememberSaveable { mutableStateOf(false) }
     var hearts by remember { mutableIntStateOf(0) }
     var rain by remember { mutableIntStateOf(0) }
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -145,7 +154,7 @@ private fun DonateAskSheet(prefs: AuthPreferences, onClosed: () -> Unit) {
     LaunchedEffect(shown.isIdle, shown.targetState) {
         if (shown.isIdle && !shown.targetState) onClosed()
     }
-    // donated: the momos rain once the user is back from the donate page
+    // The momos rain once the user is back from the Momo site.
     LaunchedEffect(step) {
         if (step != Step.THANKS) return@LaunchedEffect
         withTimeoutOrNull(1_500) { lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) } }
@@ -200,7 +209,9 @@ private fun DonateAskSheet(prefs: AuthPreferences, onClosed: () -> Unit) {
                         Column(
                             Modifier
                                 .navigationBarsPadding()
-                                .padding(start = 22.dp, end = 22.dp, top = 54.dp, bottom = 20.dp),
+                                .padding(top = 54.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedContent(
@@ -224,6 +235,7 @@ private fun DonateAskSheet(prefs: AuthPreferences, onClosed: () -> Unit) {
                                         Donate.open(context, Donate.links.first().url)
                                         step = Step.THANKS
                                     },
+                                    onUpi = { showUpi = true },
                                     onLater = { pet.wave(); step = Step.LATER },
                                     onBroke = { answered(); pet.dance(); step = Step.BROKE },
                                     onShare = { Donate.shareApp(context); close() },
@@ -238,6 +250,17 @@ private fun DonateAskSheet(prefs: AuthPreferences, onClosed: () -> Unit) {
             }
             EmojiRain(rain, Modifier.fillMaxSize())
         }
+    }
+    if (showUpi && step == Step.LOVE) {
+        UpiDonationDialog(
+            onDismiss = { showUpi = false },
+            onDone = {
+                // Only an explicit Done ends the ask. A handoff says nothing about payment.
+                showUpi = false
+                answered()
+                close()
+            }
+        )
     }
 }
 
@@ -270,6 +293,7 @@ private fun StepContent(
     onLove: () -> Unit,
     onMeh: () -> Unit,
     onDonate: () -> Unit,
+    onUpi: () -> Unit,
     onLater: () -> Unit,
     onBroke: () -> Unit,
     onShare: () -> Unit,
@@ -290,7 +314,14 @@ private fun StepContent(
             Step.LOVE -> {
                 Title(T.madeOurDay)
                 Body(T.pitch)
+                Text(L.donate.page.momoRegions, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 GradientButton(T.buyMomo, onClick = onDonate)
+                FilledTonalButton(onClick = onUpi, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.QrCode, null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(L.donate.upi.title, textAlign = TextAlign.Center)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(T.maybeLater, Modifier.weight(1f), onLater)
                     SoftButton(T.brokeToo, Modifier.weight(1f), onBroke)

@@ -864,20 +864,42 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         isDshActive -> dshBackend.selectModel(modelId)
         else -> agyBackend.selectModel(modelId)
     }
-    /**
-     * `/plu:` plugin skills and custom slash commands are expanded here, for every agent. Attached files go along as a
-     * hidden list of their paths at the end (the agent opens them in place). Sends once copies still running are done.
-     */
-    fun sendMessage(content: String): Boolean {
-        if (currentConversation.value?.agent == AgentKind.ACP && acp.controls.value.held) {
+    internal val sideQuestions = SideQuestionController(viewModelScope, ::sideTarget,
+        ai.antigem.data.agent.side.CodexSideChat(viewModelScope, codexBackend))
+
+    internal fun openSideQuestion(question: String): Boolean {
+        val target = sideTarget()
+        val chat = currentConversation.value
+        val error = when {
+            target == null && chat != null && supportsSideQuestions(chat, claudeBackend.sideSession.value,
+                openCodeBackend.status.value, ai.antigem.data.remote.BridgeInfo.agyCli.value, codexBackend.status.value) &&
+                messages.value.none { it.conversationId == chat.id } -> L.chat.btw.firstMessage
+            target == null -> L.chat.btw.unavailable
+            _attachments.value.isNotEmpty() -> L.chat.btw.textOnly
+            sideQuestions.open(target, question) -> return true
+            else -> L.chat.btw.busy
+        }
+        AppToastHelper.showToast(error, ChatToastType.INFO)
+        return false
+    }
+
+    /** ACP commands confirmed in the destination dialog go straight to the selected peer. */
+    internal fun sendAcpMessage(content: String): Boolean {
+        if (currentConversation.value?.agent != AgentKind.ACP) return false
+        if (acp.controls.value.held) {
             acp.showControls()
             return false
         }
-        if (currentConversation.value?.agent == AgentKind.ACP) {
-            if (acp.linkedWriter.value || acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
-            if (acp.redirectDraft(content)) return false
-            return sendNow(content)
-        }
+        if (acp.linkedWriter.value || acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
+        if (acp.redirectDraft(content)) return false
+        return sendNow(content)
+    }
+
+    /** Expand plugin skills and custom commands for non-ACP agents once attachment copies finish. */
+    fun sendMessage(content: String): Boolean {
+        // Also guard shortcuts that bypass ChatInputBar. Never enqueue a side question.
+        sideQuestionText(content)?.let { return openSideQuestion(it) }
+        if (currentConversation.value?.agent == AgentKind.ACP) return sendAcpMessage(content)
         if (content.isBlank() && _attachments.value.isEmpty()) return false
         // The empty draft isn't a normal chat while its DM is being created. Leave a second
         // message in the composer instead of accidentally sending it without the member.
@@ -1428,6 +1450,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         else claudeBackend.editMessage(targetMsg.id, restoreCode, restored)
     }
 
+    /** Export the selected chat, even if another agent is open or the drawer refreshes during the read. */
+    internal suspend fun exportPages(chat: Conversation, emit: (List<ChatMessage>) -> Unit) {
+        when (chat.agent) {
+            AgentKind.OPENCODE -> openCodeBackend.exportPages(chat.id, emit)
+            AgentKind.CLAUDE -> claudeBackend.exportPages(chat.id, emit)
+            AgentKind.CODEX -> codexBackend.exportPages(chat.id, emit)
+            AgentKind.DSH -> dshBackend.exportPages(chat.id, emit)
+            AgentKind.LOCAL, AgentKind.AGY, AgentKind.ACP -> emit(loadHistoryMessages(chat))
+        }
+    }
+
     internal suspend fun memoryPages(c: Conversation, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
         when (c.agent) {
             AgentKind.CLAUDE -> claudeBackend.memoryPages(c.id, tailOnly, consume)
@@ -1745,7 +1778,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     val screenFeed: StateFlow<ScreenFeed> =
         combine(store.currentConversation, agentMessages, agentLoading, ChatTails.version) { conv, msgs, loading, _ ->
-            val out = ChatTails.pick(conv?.id, conv?.agent, messagesForChat(conv, msgs), loading)
+            val out = ChatTails.pick(
+                conv?.id, conv?.agent, messagesForChat(conv, msgs), loading,
+                cloud = conv?.isCloud == true, keepForRetry = conv != null && agyBackend.keepCloudTailForRetry == conv.id
+            )
             val shownLoading = loading || ChatTails.awaitingAgent(conv?.id)
             ScreenFeed(conv?.id, out, shownLoading)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ScreenFeed(store.currentConversation.value?.id, agentMessages.value, agentLoading.value))
@@ -2643,7 +2679,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val backend = backendOf(c.agent)
         val turn = backend.queueTurn.value?.takeIf { it.chat == c.id }
         val available = when (c.agent) {
-            AgentKind.AGY -> systemConnectionState.value.canSend && !agyBackend.isReconnecting.value && !agyBackend.readFailed.value
+            AgentKind.AGY -> systemConnectionState.value.canSend
             AgentKind.CLAUDE -> claudeAccount.state.value.withCustomModels(
                 ai.antigem.data.agent.claude.ClaudeChatBackend.providerOf(claudeBackend.selectedModelId.value).isNotBlank()
             ) == ai.antigem.data.agent.claude.ClaudeStatus.READY
@@ -2653,39 +2689,83 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             AgentKind.OPENCODE -> openCodeBackend.state.value == ai.antigem.data.agent.opencode.OpenCodeState.READY
             AgentKind.DSH -> dshBackend.state.value == ai.antigem.data.agent.dsh.DshState.READY
             AgentKind.ACP -> acp.available(c.id)
-            AgentKind.LOCAL -> localBackend.state.value == ai.antigem.data.agent.local.LocalState.READY &&
-                (!localBackend.engineBusy.value || turn != null)
+            AgentKind.LOCAL -> localBackend.state.value == ai.antigem.data.agent.local.LocalState.READY
         }
-        val waiting = when (c.agent) {
-            AgentKind.AGY -> agyBackend.hasPendingSend(c.id) || agyBackend.isCurrentChatActivelyRunning.value || agyBackend.isCurrentChatBackgroundActive.value ||
-                trajectoryEngine.isWaitingInteraction || pendingApprovals.value.isNotEmpty() || agyBackend.queuedMessages.value.isNotEmpty()
-            AgentKind.CLAUDE -> claudeBackend.isCurrentChatActivelyRunning.value || claudeBackend.pendingPermissions.value.isNotEmpty() ||
-                claudeBackend.queuedMessages.value.isNotEmpty() || claudeBackend.isCompacting.value
-            AgentKind.CODEX -> codexBackend.pendingApprovals.value.isNotEmpty() || codexBackend.queuedMessages.value.isNotEmpty()
-            AgentKind.OPENCODE -> openCodeBackend.pendingPermissions.value.isNotEmpty()
-            AgentKind.DSH -> dshBackend.pendingApprovals.value.isNotEmpty() || dshBackend.queuedMessages.value.isNotEmpty()
-            AgentKind.ACP -> acp.question.value != null
-            AgentKind.LOCAL -> false
+        // A running reply can be interrupted only once the agent identifies the turn.
+        // Keep the reason alongside the gate that blocked it so the arrow explains the same snapshot.
+        val decision = when (c.agent) {
+            AgentKind.AGY -> when {
+                pendingApprovals.value.isNotEmpty() -> QueueBlock.APPROVAL
+                trajectoryEngine.isWaitingInteraction -> QueueBlock.QUESTION
+                agyBackend.hasPendingSend(c.id) -> QueueBlock.PROMPT_PENDING
+                agyBackend.queuedMessages.value.isNotEmpty() -> QueueBlock.AGENT_QUEUE
+                else -> null
+            }
+            AgentKind.CLAUDE -> when {
+                claudeBackend.pendingPermissions.value.isNotEmpty() -> QueueBlock.APPROVAL
+                claudeBackend.isCompacting.value -> QueueBlock.COMPACTING
+                claudeBackend.queuedMessages.value.isNotEmpty() -> QueueBlock.AGENT_QUEUE
+                else -> null
+            }
+            AgentKind.CODEX -> when {
+                codexBackend.pendingApprovals.value.isNotEmpty() -> QueueBlock.APPROVAL
+                codexBackend.queuedMessages.value.isNotEmpty() -> QueueBlock.AGENT_QUEUE
+                else -> null
+            }
+            AgentKind.OPENCODE -> QueueBlock.APPROVAL.takeIf { openCodeBackend.pendingPermissions.value.isNotEmpty() }
+            AgentKind.DSH -> when {
+                dshBackend.pendingApprovals.value.isNotEmpty() -> QueueBlock.APPROVAL
+                dshBackend.queuedMessages.value.isNotEmpty() -> QueueBlock.AGENT_QUEUE
+                else -> null
+            }
+            AgentKind.ACP -> QueueBlock.QUESTION.takeIf { acp.question.value != null }
+            AgentKind.LOCAL -> null
+        }
+        val running = when (c.agent) {
+            AgentKind.AGY -> agyBackend.isCurrentChatActivelyRunning.value || agyBackend.isCurrentChatBackgroundActive.value
+            AgentKind.CLAUDE -> claudeBackend.isCurrentChatActivelyRunning.value
+            else -> false
         }
         val preparing = _contextSend.value?.key == queueKey(c.agent, c.id)
-        val busy = waiting || backend.isStreaming.value || memoryWait != null || preparing || turn != null
-        val ready = available && (!forQueue || (!backend.isLoadingConversation.value &&
-            (c.agent != AgentKind.AGY || !agyBackend.refreshingRead.value)))
-        val canInterrupt = c.agent != AgentKind.ACP && ready && turn != null && memoryWait == null && !preparing && when (c.agent) {
-            AgentKind.AGY -> !agyBackend.hasPendingSend(c.id) && !trajectoryEngine.isWaitingInteraction &&
-                pendingApprovals.value.isEmpty() && agyBackend.queuedMessages.value.isEmpty()
-            AgentKind.CLAUDE -> !claudeBackend.isCompacting.value && claudeBackend.pendingPermissions.value.isEmpty() &&
-                claudeBackend.queuedMessages.value.isEmpty()
-            else -> !waiting
+        val busy = decision != null || running || backend.isStreaming.value || memoryWait != null || preparing || turn != null
+        val unavailable = when {
+            c.agent == AgentKind.AGY && agyBackend.readFailed.value -> QueueBlock.READ_FAILED
+            c.agent == AgentKind.AGY && agyBackend.isReconnecting.value -> QueueBlock.RECONNECTING
+            c.agent == AgentKind.LOCAL && localBackend.engineBusy.value && turn == null -> QueueBlock.ENGINE_BUSY
+            !available -> QueueBlock.AGENT_UNAVAILABLE
+            forQueue && backend.isLoadingConversation.value -> QueueBlock.LOADING
+            forQueue && c.agent == AgentKind.AGY && agyBackend.refreshingRead.value -> QueueBlock.REFRESHING
+            else -> null
         }
+        val ready = unavailable == null
+        val block = unavailable ?: decision ?: when {
+            memoryWait != null -> QueueBlock.MEMORY
+            preparing -> QueueBlock.CONTEXT
+            busy && c.agent == AgentKind.ACP -> QueueBlock.WAITING_FOR_REPLY
+            busy && turn == null && c.agent == AgentKind.OPENCODE && openCodeBackend.compactingChat.value == c.id ->
+                QueueBlock.COMPACTING
+            busy && turn == null -> QueueBlock.NO_TURN
+            else -> null
+        }
+        val canInterrupt = c.agent != AgentKind.ACP && turn != null && block == null
         val last = backend.messages.value.lastOrNull()
         val finished = !busy && last?.conversationId == c.id && last.role == MessageRole.ASSISTANT && !last.isStreaming
         return QueueTarget(
             queueKey(c.agent, c.id), busy, ready,
             failed = backend.conversationError.value != null || (finished && last.content.contains("<!-- error")),
             completedHistory = finished && c.agent != AgentKind.ACP, canSendNow = canInterrupt, turn = turn,
-            canSteer = c.agent == AgentKind.CODEX && canInterrupt
+            canSteer = (c.agent == AgentKind.CODEX || c.agent == AgentKind.AGY) && canInterrupt, blockedBy = block
         )
+    }
+
+    /** The retry belongs to the original chat and connection. It never resends a prompt. */
+    fun retryQueueRead(key: QueueKey) {
+        val target = queueTarget() ?: return
+        if (target.key != key) return
+        if (target.blockedBy == QueueBlock.READ_FAILED || target.blockedBy == QueueBlock.NO_TURN) {
+            backendOf(key.agent).retryConnections()
+            messageQueue.refresh()
+        }
     }
 
     val messageQueue = MessageQueueManager(
@@ -2730,12 +2810,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 isStreaming, agentLoading, conversationError, queuedMessages, selectedModelId, enabledAgents,
                 systemConnectionState, agyBackend.isReconnecting, agyBackend.refreshingRead, agyBackend.readFailed, agyBackend.pendingSendChat, pendingApprovals,
                 claudeAccount.state, claudeBackend.pendingPermissions, claudeBackend.isCompacting,
-                openCodeBackend.state, openCodeBackend.pendingPermissions, codexBackend.state,
+                openCodeBackend.state, openCodeBackend.pendingPermissions, openCodeBackend.compactingChat, codexBackend.state,
                 codexBackend.pendingApprovals, dshBackend.state, dshBackend.pendingApprovals,
                 localBackend.state, localBackend.engineBusy,
                 agyBackend.queueTurn, claudeBackend.queueTurn, codexBackend.queueTurn,
                 openCodeBackend.queueTurn, dshBackend.queueTurn, localBackend.queueTurn,
-                acp.linkedWriter, acp.queueTurn, acp.controls, acp.settingsBusy
+                acp.linkedWriter, acp.queueTurn, acp.controls, acp.settingsBusy, acp.question
             ).conflate().collect { messageQueue.refresh() }
         }
     }
@@ -3139,6 +3219,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        sideQuestions.reset()
         _sharedConversationPreview.value?.discard()
         super.onCleared()
         try {

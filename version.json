@@ -45,20 +45,17 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 180,
-    "version_name": "3.0.0-beta.9",
+    "version_code": 181,
+    "version_name": "3.0.0-beta.10",
     "changelog": [
-      "Long-press your floating pet over another app and tap Talk to start Jarvis. For a shortcut, set Double-tap to “Talk to Jarvis” in Settings → Appearance → Pets → Outside the app",
-      "Scroll wide chat tables sideways in Grid. For tables with three or more columns that don’t fit the screen, switch to Cards to expand one row or all rows at once",
-      "Zoomed images look sharper in chat and Mini Apps. Tap a full-screen chat image to hide or show the controls, or tap Reset Zoom to fit it to the screen",
-      "Set a separate startup timeout for each Codex MCP server. After saving, check the connection, view error details or retry a failed reload without re-entering your settings",
-      "Jarvis no longer marks Antigravity cloud tasks as finished too early. It keeps watching after a “no progress” alert so it can report the result when it arrives",
-      "Improved Antigravity cloud chat recovery after a connection drops. Fixed out-of-order messages and missing approval alerts",
-      "Jarvis quick settings now let you choose how long to wait for a follow-up, from 2 to 30 seconds. Starting Jarvis from the pet won’t interrupt an active voice call",
-      "Try the bottom bar in Settings without switching away from floating pills. Preview math and diagram formats without changing which ones are enabled",
-      "Improved Settings layouts in narrow windows and with large text. You can now use TalkBack actions or arrow keys to position a Jarvis picture or shortcut icon while cropping",
-      "Fixed the Connect to PC switch ignoring taps. You can now tap anywhere on the row to turn it on or off",
-      "REA now detects older JADX installations and checks that each component is installed before reporting success"
+      "Type /btw followed by a question to ask about the current chat while the agent keeps working. Answers appear in a separate panel in supported Antigravity hub, Claude Code, OpenCode and Codex chats",
+      "In Codex, /btw follow-ups stay in the same temporary side chat. Codex can use tools and change files with your current permissions. Review approval requests in the side panel",
+      "Tap ↑ beside a queued message to see what’s holding it up and how to proceed. In local and cloud Antigravity chats, you can now send one follow-up at the agent’s next step",
+      "Fixed a bug that could send a queued Codex message twice if you tapped ↑ quickly",
+      "Antigravity cloud chats keep saved messages and pending follow-ups visible while history loads. You can retry loading a chat without resending your message",
+      "Jarvis now tracks long Antigravity cloud tasks more reliably across restarts and recognizes final answers followed by tool or status updates",
+      "Markdown and standalone HTML exports use less memory for long chats. If an export fails, AntiGem won’t leave a partial file in Downloads",
+      "The built-in guide now explains how to recover from a missing JADX installation or a “possible zip bomb” warning in REA"
     ]
   },
   "alpha": {

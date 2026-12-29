@@ -1,12 +1,14 @@
 package ai.antigem.ui.donate
 
 import ai.antigem.i18n.L
+import ai.antigem.ui.settings.LocalSettingsReady
 import ai.antigem.ui.settings.SettingsRow
 import ai.antigem.ui.settings.SettingsRowItem
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.components.*
 import ai.antigem.ui.settings.connections.ConnectionColumn
 import ai.antigem.ui.settings.home.homeAccents
+import ai.antigem.ui.settings.search.LocalSettingsSearchNav
 import ai.antigem.ui.settings.search.SearchableSetting
 import ai.antigem.ui.settings.search.searchableSetting
 import ai.antigem.ui.settings.setupForeground
@@ -17,9 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -46,8 +50,22 @@ internal fun DonatePage() {
     val p = L.donate.page
     val accents = homeAccents()
     val fill = settingsCardColor()
+    var showUpi by rememberSaveable { mutableStateOf(false) }
+    val target = LocalSettingsSearchNav.current?.target
+    LaunchedEffect(target?.token) {
+        if (target?.section == SettingsSection.DONATE &&
+            (target.row == "donate.upi.openApp" || target.row == "donate.upi.saveQr")
+        ) showUpi = true
+    }
+    if (showUpi && LocalSettingsReady.current) UpiDonationDialog(onDismiss = { showUpi = false })
     ConnectionColumn {
         SettingsCardRow { DonationHero() }
+        SearchableSetting(SettingsSection.DONATE, L.donate.upi.title,
+            hint = L.donate.upi.instructions, keywords = "donate india upi qr code scan payment") {
+            SettingsRow(SettingsRowItem(Icons.Outlined.QrCode, accents[1], L.donate.upi.title) {
+                showUpi = true
+            }, 0, 1, fill)
+        }
         Column {
             SearchableSetting(SettingsSection.DONATE, L.donate.page.freeWays) {
                 SettingsGroupLabel(p.freeWays)
@@ -129,7 +147,8 @@ private fun DonationHero() {
             val interaction = remember { MutableInteractionSource() }
             var burst by remember(motion) { mutableIntStateOf(0) }
             Box(contentAlignment = Alignment.Center) {
-                val target = if (index == 0) Modifier.searchableSetting(SettingsSection.DONATE, L.donate.page.buyMeAMomo)
+                val target = if (index == 0) Modifier.searchableSetting(SettingsSection.DONATE, L.donate.page.buyMeAMomo,
+                    hint = L.donate.page.momoRegions, keywords = "nepal international")
                     else Modifier
                 Button(
                     onClick = {
@@ -146,7 +165,11 @@ private fun DonationHero() {
                 }
                 if (burst > 0) EmojiBurst(burst, link.emoji, Modifier.clearAndSetSemantics {})
             }
-            Text(link.note, Modifier.padding(top = 6.dp), fontSize = 12.sp, lineHeight = 16.sp,
+            if (index == 0) {
+                Text(L.donate.page.momoRegions, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(link.note, Modifier.padding(top = 2.dp), fontSize = 12.sp, lineHeight = 16.sp,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -1,5 +1,13 @@
 # Eta UI progress
 
+### 2026-12-29 · Android side questions
+
+Phase 5 adaptation. Compared the pinned [Eta input](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt), AgentChatBody and GlassBackdrop. Keep AntiGem’s taller main composer, project and agent controls, footer and separate main Stop. A leading `/btw` uses the ordinary send glyph even while busy. The independent sheet uses AntiGem’s existing IME handling, agent header and a rounded editor. Plain selectable answers avoid executing embedded content. Codex uses the current permission mode and its own approval and question cards. The other three integrations use their native text answers.
+
+**Evidence, 29 December.** Built and installed arm64 `ai.antidev` on CPH2487. Four SideQuestionSheetTest cases passed, including live and missing Claude capability fixtures, OpenCode before and after its first message, the Codex permission hint and sheet controls. The real slash picker showed the first-message hint in both OpenCode and Codex new chats. Antigravity returned the parent’s test marker twice without adding side turns. OpenCode 2.5.1 and Codex 0.179.0 on the phone, and Claude 2.1.322 on Linux, answered using loopback test providers. Two Codex side turns completed during an active parent. Paid Claude service, remote hosts and live tool approvals were not exercised.
+
+Go agent tests and targeted race checks passed. Android unit regression had 797 passes and 2 skips after excluding CodexTranscriptTest (missing recordings). The test APK build temporarily excluded AccountsUiTest and HistoryOverlayTest because they reference removed APIs. No test exclusions were added to the project.
+
 [Implementation plan](README.md) · [AI workflow and phone testing](README.md#ai-workflow-and-phone-testing)
 
 **Current implementation · [8.11 · Data, app and support](08-settings/system.md) · source changes awaiting compilation and phone review.** See the [8.11 handoff](#2026-12-17--811--data-app-and-support). The user requested 8.11 while the [8.10 review](#2026-12-17--810--jarvis-and-teams), [Jarvis compile follow-up](#2026-12-17--810--jarvis-context-compile-failure), [8.9 review](#2026-12-17--89--extensions-and-agent-tools) and [provider and repository compile follow-up](#2026-12-17--8889--provider-and-repository-compile-failure) remain open. Keep the [8.8 review](#2026-12-17--88--agents-and-shared-context), [8.7 checks](#2026-12-17--87--terminal) and [compile follow-up](#2026-12-17--87--terminal-compile-failure), [8.6 checklist](#2026-12-17--86--connections), [Ubuntu compile follow-up](#2026-12-17--86--ubuntu-compile-failure), [8.5 checks](#2026-12-17--85--installation-and-device-tools) and earlier outstanding checks. Hold 8.12.
@@ -380,6 +388,10 @@ For [#415](https://github.com/antigem/antigem/issues/415), compared the work gro
 
 Android debug compilation succeeded on December 21. All three `StepGroupsTest` cases passed with no skips. Phone review remains pending. With Fold after set to 2, check that alternating thoughts and screenshots collapse into one pill and that opening the pill and tool card reveals the screenshot.
 
+### 2026-12-29 · Cloud history and pending prompts
+
+For [#500](https://github.com/antigem/antigem/issues/500), compared [Eta’s AgentChatBody.kt](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt#L210-L228) (GPLv3) with AntiGem’s [Phase 4](04-messages.md) feed. AntiGem keeps its cached history under the pending cloud prompt until the indexed messages arrive. The composer, row keys and agent controls are unchanged. A phone trace exposed a brief drop from four rows to two when the loading flag arrived ahead of the message list. After the fix, sending during a reopen after ten minutes idle took the visible feed from two to four to twelve rows. The prompt stayed visible once with the original text. Debug checks also covered local AGY, cloud follow-ups through Jarvis and restoring a task after process exit.
+
 ### 2026-12-21 · Live chat recovery
 
 Automated follow-up on December 21. The Android debug unit test run passed 154 cases, including all eight AGY recovery cases. Two OpenCode tests skipped missing recordings. Three self-contained Codex transcript tests passed and nine requiring absent recordings were excluded. Go tests for the hub, Claude, Codex, DeepSeek Harness and OpenCode passed 117 cases with the live Codex voice test skipped. The phone scenarios and memory measurements below remain open.
@@ -505,6 +517,14 @@ The Android chat copy action keeps the reply’s Markdown and code and omits emb
 Like Read Aloud, Copy prepares the reply on a background dispatcher. Copy counts only retained text against the existing 250,000-character clipboard limit and skips metadata payloads by reading their delimiters. Added source coverage for large hidden payloads and oversized visible replies.
 
 Source changes await a build and phone retest. Copy a reply with thinking, tool calls and fenced code, then paste it into an editor and compare the text and indentation.
+
+### 2026-12-29 · Phase 5 follow-up · Queue actions
+
+Compared [AgentChatQueueStrip.kt](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatQueueStrip.kt#L265-L300), AgentChatBody.kt and AgentChatInputBar.kt from Mangi-11’s pinned Eta source (GPLv3). AntiGem retains its per-row arrow, separate Stop button and taller editor. A blocked arrow explains the wait and offers a relevant action. The app queue holds automatic delivery during the explanation. Antigravity can take a selected follow-up at its next invocation, including one already waiting on the hub. The Codex composer preference remains specific to Codex.
+
+The Android debug build passed 124 targeted JVM tests and both QueueArrowTest cases on a CPH2487. Live phone checks covered manual and automatic sends, agent-owned queues, early taps, Codex composer steering, AGY Cloud and switching between running AGY and Codex chats. The mixed-queue test opened **Show agent queue**, promoted one native message and sent the remaining app row after the reply.
+
+Rapid calls to Codex's native send handler previously inserted the same message twice. Send and delete now reserve the row through the RPCs. AGY briefly showed two rows and a cleanup warning when the replacement arrived before removal completed. The feed now matches the replacement tag and transfers the pending row on Main. Both cases passed on retest. AGY still uses separate requests for early delivery and removal. Live removal failures and interrupted attachment uploads remain unverified.
 
 ### 2026-12-20 · Phase 5 follow-up · Codex queue steering
 
@@ -1989,3 +2009,9 @@ Added per-environment opt-in checks in Updates and separated checking from insta
 Moved Always get beta updates below Get beta updates in the existing Updates card. Kept AntiGem’s grouped switch rows and confirmation dialogs. Active permanent choices migrate independently of Developer options. Both opt-ins check for updates after confirmation. Outside taps leave the confirmation and offer open. Compilation and device review remain pending.
 
 Both beta opt-in dialogs now explain the mandatory update rule for installed betas. The update dialog explains the requirement separately from the critical release label. Stable installs keep optional updates unless the published critical or minimum version policy applies. Added policy tests. Compilation, tests and device review of this follow-up remain pending.
+
+### 2026-12-29 · UPI donations (8.11)
+
+Compared the grouped About actions in Mangi-11’s [Eta SettingsScreen.kt at 0fbbd4b](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt#L693-L721) (GPLv3). AntiGem keeps its animated Momo card for Nepal and international donations. A title-only UPI (India) row and the feedback prompt open the same Android dialog. Search can reveal the app and save buttons without launching either action.
+
+Source changes only. Compilation and device review remain pending, including large text, picker cancellation, missing UPI handlers and returning from a payment app.

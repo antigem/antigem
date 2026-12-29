@@ -60,36 +60,34 @@
     }
   },
   "beta": {
-    "version_code": 179,
-    "version_name": "3.0.0-beta.8",
+    "version_code": 180,
+    "version_name": "3.0.0-beta.9",
     "changelog": [
-      "Expand a Codex chat in the sidebar to see its subagents. Open a subagent’s chat directly from the tool that started it",
-      "Check Context and Prompt cache above the message box or beside the model. See how much context is in use, cache reads and writes, and estimated time remaining when available",
-      "Outgoing messages and Stop now appear while AntiGem prepares a request. Cancelling before submission restores your draft and attachments",
-      "Codex shows when it’s compacting a conversation. Expand a file tool to see images Codex inspected",
-      "Choose a Termux package mirror during setup, before retrying a failed download or in Settings → Terminal → Change package mirror. Test speeds, pick a server or let Termux rotate mirrors within a region",
-      "Chat alerts now play a short chime by default. Turn off Notification sound in Settings → Notifications & alerts without changing vibration",
-      "Added optional daily usage statistics. Activity sharing starts off. Choosing No thanks sends one empty request for a monthly decline count. Open Settings → Privacy & analytics to change your choice, delete your device record or view public statistics",
-      "Improved Antigravity chat recovery after connection problems. Open Browser in the chat controls to get a single-use sign-in link valid for two minutes",
-      "Antigravity Turbo now lets you keep existing permissions or explicitly allow all current and future MCP tools across projects on the selected host",
-      "Fixed disabled Antigravity MCP commands starting unexpectedly and reopening sign-in prompts",
-      "Fixed repeated dictation retries and background microphone use. With Hands-free mode and Headset button enabled, double-tap your earbuds to wake an idle Jarvis",
-      "TalkBack now announces Linux update status. Choose Read terminal output to review the latest output as selectable text",
-      "Fixed virtual screen startup and wake lock handling on devices where Android restricts separate display groups"
+      "Long-press your floating pet over another app and tap Talk to start Jarvis. For a shortcut, set Double-tap to “Talk to Jarvis” in Settings → Appearance → Pets → Outside the app",
+      "Scroll wide chat tables sideways in Grid. For tables with three or more columns that don’t fit the screen, switch to Cards to expand one row or all rows at once",
+      "Zoomed images look sharper in chat and Mini Apps. Tap a full-screen chat image to hide or show the controls, or tap Reset Zoom to fit it to the screen",
+      "Set a separate startup timeout for each Codex MCP server. After saving, check the connection, view error details or retry a failed reload without re-entering your settings",
+      "Jarvis no longer marks Antigravity cloud tasks as finished too early. It keeps watching after a “no progress” alert so it can report the result when it arrives",
+      "Improved Antigravity cloud chat recovery after a connection drops. Fixed out-of-order messages and missing approval alerts",
+      "Jarvis quick settings now let you choose how long to wait for a follow-up, from 2 to 30 seconds. Starting Jarvis from the pet won’t interrupt an active voice call",
+      "Try the bottom bar in Settings without switching away from floating pills. Preview math and diagram formats without changing which ones are enabled",
+      "Improved Settings layouts in narrow windows and with large text. You can now use TalkBack actions or arrow keys to position a Jarvis picture or shortcut icon while cropping",
+      "Fixed the Connect to PC switch ignoring taps. You can now tap anywhere on the row to turn it on or off",
+      "REA now detects older JADX installations and checks that each component is installed before reporting success"
     ],
-    "published_at": "2026-12-27T15:44:33Z",
+    "published_at": "2026-12-28T13:59:29Z",
     "assets": {
-      "AntiGem-v3.0.0-beta.8.apk": {
-        "size": 26477947,
-        "sha256": "85c67bd31ab804a2f9708dcff8af6245731e1ece623d2d5a3b900e7b4f75ea13"
+      "AntiGem-v3.0.0-beta.9.apk": {
+        "size": 26589907,
+        "sha256": "0a6be24059f4957ad3c7313344be31af528b1b8e5de73840e4f5511cec0b09f9"
       },
-      "AntiGem-v3.0.0-beta.8-chroot.apk": {
-        "size": 32688067,
-        "sha256": "3bc00af224e75ec63bafa40e4fcbd18b0d0af2eb697931bbfdf1cb4e28338b38"
+      "AntiGem-v3.0.0-beta.9-chroot.apk": {
+        "size": 32802715,
+        "sha256": "69d7817630f2288fb586ca2e1ebd161a3af5928cfca32efc4ff0f8b64ae8620b"
       },
-      "AntiGem-v3.0.0-beta.8-x86_64.apk": {
-        "size": 34690575,
-        "sha256": "ec0091aad60b550d1c0f2ecd522894913fbf54d9584f0535702b55fd5bf26e47"
+      "AntiGem-v3.0.0-beta.9-x86_64.apk": {
+        "size": 34812235,
+        "sha256": "120583a40c527f781069f0b7ae766ca4ea0b9aaf9c83c21ecf95f1d7110d82a0"
       }
     }
   },

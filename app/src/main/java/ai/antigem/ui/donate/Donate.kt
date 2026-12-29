@@ -26,7 +26,7 @@ object Donate {
 
     class Link(val emoji: String, val name: () -> String, val note: String, val url: String)
 
-    /** Every way to donate, in the order the Donate page shows them; the first is also the ask's button. */
+    /** Web donation links. UPI uses the bundled QR on this Android device. */
     val links: List<Link> = listOf(
         Link("🥟", { L.donate.page.buyMeAMomo }, "buymemomo.com/antigem", "https://buymemomo.com/antigem"),
     )

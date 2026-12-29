@@ -1,7 +1,8 @@
 # Using AntiGem for Android
 
 ## Optional usage statistics
-In official Android stable and beta releases, choose **I agree** to share daily activity or **No thanks** to keep sharing off. No thanks attempts one empty request for the public monthly decline count. Dismissing the update prompt sends nothing.
+In official Android stable and beta releases, choose **I agree** to share daily activity or **No thanks** to keep sharing off. No thanks attempts one empty request for the public monthly decline count. Both choices give you full access.
+After an update, **Help AntiGem grow** stays open until you choose. Back leaves the prompt open. If you close the app first, it asks again next time.
 In a debug preview the choices stay on the device. No device ID, check-in, decline or deletion request is sent. The public dashboard is unavailable in preview.
 Open **Settings → Privacy & analytics** on this device. Turn **Share usage statistics** off to stop future check-ins. Turn it on and confirm to resume. To remove the device record and recent history, choose **Delete my analytics data** before uninstalling. If deletion is unconfirmed, reconnect and repeat the action. Public totals and statistical summaries remain.
 
@@ -15,7 +16,8 @@ With Page icons only or Two pills selected under Tap action & overview, tap Try 
 
 ## Bottom navigation
 Open Settings → Chat & navigation → Bottom navigation. Set Navigation style to Bottom bar or Both. Choose Floating pills to turn the bar off and return to your saved pills. This setting controls the main Android window.
-Under Pinned pages and chats, choose at least three pages. You can pin every available page. Drag the handles to change their order. Try the bottom bar is a local preview.
+Under Pinned pages and chats, choose at least three pages. You can pin every available page. Drag the handles to change their order.
+With Floating pills selected, tap **Try the bottom bar** to see the bar without changing your navigation style. Tap or drag across the sample to try a tab. The preview stays in Settings.
 Tap an icon to open a page. Swipe sideways to see more icons. To select by dragging, hold an icon first, slide across the row and release on the page you want.
 In chat, the icons share the message box. The sidebar slides over them. Tap outside the three-dot menu to dismiss it before switching pages.
 In Browser, use the upper row for browser controls and the lower row to switch app pages. Tap the tab count to see open web pages. The app icons stay below the tab overview controls.
@@ -50,6 +52,15 @@ Tap the tool count in chat to show the steps. Tap a command to inspect its outpu
 
 Check **Failed** for tool errors and commands left unresolved at the end of a reply. For long results, tap **Open full output** to read the complete result.
 
+## Read a wide table in chat
+Tables open in **Grid**. Swipe sideways to scroll all columns together, including the first. On wide tables with three or more columns, tap the stacked cards icon above the table to switch to **Cards**. Tap the grid icon to switch back.
+
+In Cards, tap the chevron beside the number of extra fields to open one row. Tap the double arrow above the cards to **Expand all rows and fields** or **Collapse all cards**. Tables show up to five rows at first. For a seven-row table, tap **Show all 7 rows** to see the rest or **Show fewer rows** to fold them again.
+
+## Zoom in on a chat image
+
+Open the image and pinch or double-tap to zoom. Drag to inspect details. Tap once to hide the controls and again to bring them back. With TalkBack on, the controls stay visible. Use **Reset Zoom** beside **Download** to fit the image back on screen.
+
 ## Chat wallpaper
 Chat starts with no wallpaper. Open Settings → Appearance → Chat wallpaper and scroll below Fade. Tap a scene to apply it immediately. The selected scene has a checkmark. Choose None for a plain chat or Follow light and dark mode for Mountain Mist in light mode and Nebula in dark mode.
 Use Choose picture to pick a photo. AntiGem keeps a local copy that you can select again with My picture. Adjust Fade below the preview to make text easier to read. Photos and built-in scenes have separate fade settings. Soften the picture blurs the whole photo. For blur behind the chat controls, use Settings → Appearance → Glass & motion → Glass effects on a supported device.
@@ -58,9 +69,19 @@ Use Choose picture to pick a photo. AntiGem keeps a local copy that you can sele
 
 Open Settings → Appearance → Glass & motion. Turn off **Menu expansion** for a lighter fade and zoom, then tap **Try menu** to preview it. Devices without full expansion support use the lighter effect automatically. Turning off animations in Android skips both effects.
 
+## Crop a Jarvis picture or shortcut icon
+
+Use the zoom slider to adjust the crop. TalkBack calls it **Picture zoom**. Focus the image and choose **Move left**, **Move right**, **Move up** or **Move down** in its actions. Only directions with room to move are available. A keyboard’s arrow keys also move the picture. Tap **Save** when finished.
+
 ## Preview pet actions
 
 Open Settings → Appearance → Pets → Customize. Under **Try action**, tap any button to preview a reaction. Tap it again to replay it, or tap another button to switch reactions. For imported pets, **What it does while agents work** also lets you preview each animation state.
+
+## Talk to Jarvis from a floating pet
+
+In **Settings → Appearance → Pets**, turn on **Show pet**. Open **Outside the app** and turn on **Show over other apps**. If **Allow** appears, tap it and grant overlay access in Android. Long-press the pet over another app and tap **Talk**. For a shortcut, set **Double-tap** to **Talk to Jarvis** on the same page.
+
+If Jarvis settings open, enable **Turn on Jarvis** and **Floating button & voice**, then try again. Tap **Allow** on the microphone notice and grant access in Android. You can leave the separate Jarvis overlay off. Finish any active voice call before talking to Jarvis.
 
 ## New chat, agent and project
 Start a new chat with the new conversation button or the sidebar. Choose the agent before sending the first message. A conversation keeps its agent. To enable a missing one, open Settings → Agents → Manage agents. Open Settings → Chat & navigation → Agent picker. Choose **Compact** for a menu or **Icon row** to switch agents directly. Swipe the row sideways for more agents. Turn on **Use color in the icon row** for full-color agent badges. The Compact menu always uses color. The examples show both layouts without switching your chat. Status dots keep their colors in either style.
@@ -70,6 +91,9 @@ Choose the project from the header before starting. In an existing chat the proj
 Open Settings → Chat & navigation → Sidebar. Turn on **Show agent filter row** to tap an agent directly. The icons start in monochrome. Turn on **Use color in the agent filter row** to show agent colors. Swipe the row to see more agents. The first icon restores **All chats** and keeps the current project filter. The dropdown still includes workspace grouping and archived chats.
 
 Turn on **Show agent icons on chats** to add an icon beside each title. Turn on **Use color for chat icons** to show agent colors independently of the new-chat picker. Agent names, project names and time since last activity have separate switches. Project names are omitted when the workspace is already selected or chats are grouped by workspace. **Icons in the All chats menu** affects only the dropdown.
+
+## Preview math and diagrams
+Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
 ## Find Codex subagents
 Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats** and **All projects**.
@@ -120,6 +144,11 @@ On-device runs downloaded models locally. Check the runtime and installed model 
 ## Environment variables
 Open Settings → Agents → Environment variables → Add variable. Choose Global for local terminals, runs and agents or select one agent under Scope. Enter the name and value, choose whether to keep Private on and tap Save. Tap an existing name to edit or delete it. An agent’s value overrides a global variable with the same name. These settings stay on this phone.
 Private is on by default. It encrypts the saved value and hides it in Settings. A running program can read its variables and may pass them to child processes. To change a private value, enter a replacement. Leave it blank to keep it private and unchanged.
+
+## Check a Codex MCP server
+Open Settings → Agents → Codex → MCP servers. Choose a preset or tap **Edit** beside a server. For a slow server, enter a positive whole number in **Startup timeout (seconds)**, for example 60. Clear the field to use the Codex default. This affects only that server’s startup, not how long a tool can run.
+
+Tap **Save** and check the server’s status. If the connection check fails, the saved entry stays available. Tap **Details** to read a longer error, **Edit** to correct the settings or **Retry** to check again. If Codex couldn’t reload the saved changes, tap **Retry MCP reload**. A successful check applies to the selected Codex host. Open a new chat if an existing chat still lacks the tools.
 
 ## Use a saved variable in an MCP server
 Open the agent’s MCP servers page on this phone and tap **Use saved variable** in the server editor. Private entries are locked because saving the server creates a plain-text copy. Copying from another agent asks for confirmation.
@@ -238,6 +267,10 @@ For phone storage, reconnect removable drives to access their items. The phone b
 Open Settings → Device tools for ADB Connect, Android Automation, Android Development, Network Interceptor and REA. Availability depends on the build and device. ADB Connect concerns shell access. Android Automation has its own permission and setup steps. Prefer the least access required for the task.
 Android Development concerns building apps. REA handles inspection of app packages. Network Interceptor concerns traffic inspection. Captures can contain private data. Avoid asking for unredacted captures, tokens or logs.
 
+## REA reports a missing JADX installation
+Open Settings → Device tools → REA → Setup files. Tap Check for update and install the offered update, or tap Download again. This refreshes installed launchers and can reuse an existing JADX download. In an Ubuntu chroot, tap Check Ubuntu environment to refresh the list.
+If JADX decompiler still shows Install, install it and make sure MCP launcher is installed. Open Check it works → Run health check. If verification fails, review the installation log before retrying.
+
 ## Virtual screen and phone sleep
 Open **Settings → Device tools → Android Automation → Open virtual screen**. If Android refuses a separate display group, AntiGem uses the phone’s sleep state. The virtual screen can pause when your phone sleeps, and focus or the keyboard may move to your screen.
 
@@ -255,6 +288,9 @@ Notes and to-dos are for everyday material. Private Space has separate protectio
 ## Voice, Jarvis and Teams
 Read aloud plays an answer. Dictation turns speech into a draft. Live calls depend on agent and account support. Jarvis has separate voice, listening, wake and task preferences. When audio is missing check the relevant voice profile, quiet mode, microphone permission and playback route.
 Teams groups AI members with roles, tasks and their own conversations. Member preferences and knowledge can differ from an ordinary chat. Jarvis can coordinate tasks when its tools are configured. Never assume a task finished without a result.
+
+## Follow an Antigravity cloud task with Jarvis
+Ask Jarvis to send a follow-up to the existing cloud chat. While the cloud agent wakes up, the task can stay in **starting**. Open the chat to check for an approval before sending the same request again. A **no progress** alert leaves the watcher active. Jarvis can still report the result when the reply arrives.
 
 ## Wake Jarvis with earbuds
 In **Settings → Jarvis → Wake Jarvis**, enable **Hands-free mode** and **Headset button**. Press once to talk or send. Double-tap to wake an idle Jarvis or stop an active one. Jarvis also recognizes earbuds that send **Next** for a double-tap. Another media app can receive these controls instead.
