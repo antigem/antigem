@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP21–23 committed locally. Remaining testing deferred by the owner.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Checkpoint history](#local-checkpoints) · [Evidence](EVIDENCE.md#acp23)
+**29 December 2026 · ACP21–23 physical Android testing resumed.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Device run](#physical-android) · [Checkpoint history](#local-checkpoints) · [Evidence](EVIDENCE.md#acp23)
 
-**Resume later at [ACP21.3](ROADMAP.md#acp21)** on `acp_support`. The latest implementation checkpoint is `622e8c52`. ACP20 remains the last accepted phase. Preserve the pending [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). Distribution remains withheld.
+**Active work starts at [ACP21.3](ROADMAP.md#acp21)** on `acp_support`. The implementation checkpoint is `622e8c52`. ACP20 remains the last accepted phase. Preserve the pending [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). Distribution remains withheld.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -55,6 +55,17 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+<a id="physical-android"></a>
+
+### 29 December 2026 · Physical Android · ACP21–23
+
+The owner requested ADB installation and physical testing on the connected phone. ADB found one authorized physical OnePlus CPH2487, Android 16 (API 36), ARM64. Use the separate debug package `ai.acptest` with synthetic data. The existing stable and developer installations are outside this run. The reference is pre-ACP `a4a3b1e0` (code 179). The candidate is `380aa814` (code 180). No provider account, paid operation, participant study or distribution authorized.
+
+- **ACP23.2** · [Installed upgrade](qualification/ANDROID.md#installed-upgrade-and-package-size). Updated 179 → 180 in the isolated app. Both installed APK hashes matched. All 41 closed files were intact before first launch. The app retained the On-device selection and notification permission. A native unsent new-chat marker was already lost on a force-stop of 179 before the upgrade.
+- **ACP21.3** · Found ACP under Settings → Agents, toggled and restored all three display controls, checked empty history and opened recovery without a configured local runtime. Checking each repair by code.
+- **ACP22.1–2** · [Five launch pairs per build and three SDK combinations](qualification/ANDROID.md#a1--launch-and-idle-samples). The candidate's first median was slower by 164 ms cold and 22 ms hot. Run a reverse comparison. The Android bridge passed both example dialects and all three independent model-free SDK combinations. A half-hour workload is in progress.
+- **ACP23.2** · [Restart and holds](qualification/ANDROID.md#acp23--interrupted-operation-and-holds) preserved an unconfirmed receipt, denied a duplicate prompt and rejected a stale approval. The preview-only and full holds behaved as intended.
 
 <a id="local-checkpoints"></a>
 
