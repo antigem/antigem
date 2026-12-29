@@ -722,7 +722,7 @@ internal class AcpChatBackend(
                     val rows=index.people.associate{person->person.chat to if(person.chat==id)restored else history.load(person.chat)}
                     index to rows
                 }}
-                if(epoch==token&&saved!=null&&parentBackend==null){
+                if(epoch==token&&saved!=null){
                     thread.value=AcpThread(scope,this@AcpChatBackend,threads,saved.first,::newParticipant,saved.second)
                     thread.value?.publish()
                 }
@@ -730,6 +730,30 @@ internal class AcpChatBackend(
             catch (e: Exception) { if (epoch == token) conversationError.value = L.acp.storage }
             finally { if (epoch == token) isLoadingConversation.value = false }
         }
+    }
+
+    internal suspend fun compatibility(chat:String, prior:AcpCompatibility?=null, rule:AcpDisplayRule?=null):AcpCompatibility {
+        val session=live?:throw AcpFailure("stale")
+        val binding=session.binding
+        val viewer=session.viewer
+        if(binding.chat!=chat || !session.api.isCurrent() || currentConversation.value?.readOnly!=false ||
+            linkedWriter.value)throw AcpFailure("stale")
+        val op=when{
+            rule==null -> "compatibility"
+            rule.enabled -> "display_disable"
+            else -> "display_enable"
+        }
+        val data=session.api.request(op,viewer){
+            if(rule!=null){
+                require(prior!=null && prior.dialect==binding.target.protocol && prior.mappings.any{it===rule})
+                put("trust",true)
+                put("dialect",prior.dialect)
+                put("review",prior.review)
+                put("display",rule.declaration())
+            }
+        }
+        if(live!==session || session.viewer!=viewer || !session.api.isCurrent())throw AcpFailure("stale")
+        return Json.decodeFromJsonElement<AcpCompatibility>(data).also { require(it.dialect==binding.target.protocol) }
     }
 
     internal fun newParticipant()=AcpChatBackend(scope,ChatSessionStore(),directory,endpoint,io,this)

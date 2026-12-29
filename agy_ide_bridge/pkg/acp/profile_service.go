@@ -108,6 +108,10 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	if err != nil {
 		return nil, err
 	}
+	if out.Protocol.Preferred == 2 && previewDisabled() {
+		out.Issues = append(out.Issues, profileIssue{Code: "preview_disabled", Field: "protocol"})
+		out.Fingerprint = ""
+	}
 	var lease *os.File
 	defer func() {
 		if lease != nil {

@@ -1,5 +1,7 @@
 package ai.antigem.data.agent.acp
 
+import ai.antigem.data.agent.ChatSessionStore
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -25,6 +27,69 @@ class AcpProfileTest {
           "future":{"field":42}
         }
     """.trimIndent().replace("RUNTIME","\${runtime.home}").replace("WORKSPACE","\${workspace.path}").replace("STYLE","\${var.style}")
+
+    @Test fun mandatoryRequirementsSurviveCopiesAndBlockLegacyHosts(){
+        val doc=AcpDocuments.parse(example).putValue("requiredExtensions",buildJsonArray { add("_lab/legacy") })
+        val next=AcpDraft(document=doc,project="/work").copyAsNew()
+        assertEquals("extension_required",next.input().compatibilityIssues().single().jsonObject.field("code"))
+        assertEquals(doc["requiredExtensions"],AcpDocuments.portable(doc)["requiredExtensions"])
+        assertTrue(runCatching { next.copy(document=doc.putValue("requiredExtensions",JsonPrimitive(true))).input() }.isFailure)
+        assertTrue(runCatching { AcpDisplayRule("session/prompt","percent",1,false,0) }.isFailure)
+        assertTrue(runCatching { AcpDisplayRule("_vendor/event","shell",1,false,0) }.isFailure)
+        kotlinx.coroutines.runBlocking {
+            val legacy=object:AcpBridge{
+                override val connection="test"
+                override suspend fun post(action:String,body:JsonObject):JsonElement {
+                    require(action=="profile_preflight")
+                    return buildJsonObject { put("revision",1);put("host","test");put("fingerprint","a".repeat(64)) }
+                }
+            }
+            val actions=AcpProfileActions(AcpProfileStore(temp.newFolder())){legacy}
+            val check=actions.preflight(next)
+            assertFalse(check.passed)
+            assertTrue(runCatching{actions.reviewTest(check,true)}.isFailure)
+        }
+    }
+
+    @Test fun reviewedDisplaysAreIndependentAndNeverSend(){
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        withAcpBridge(temp.newFolder()){endpoint->
+            val api=AcpSendCounts(endpoint)
+            val home=temp.newFolder()
+            val backend=AcpChatBackend(this,ChatSessionStore(),home,{api})
+            try{
+                for(v in 1..2){
+                    val draft=workDraft(requireNotNull(peer),temp.newFolder(),v,"compat")
+                    val mandatory=draft.copy(document=draft.document.putValue("requiredExtensions",buildJsonArray{add("session/rewind")}))
+                    assertFalse(backend.profiles.preflight(mandatory).passed)
+                    openWork(backend,draft)
+                    val owner=backend.participant().chat
+                    val before=backend.compatibility(owner)
+                    assertEquals(v,before.dialect)
+                    assertEquals(2,before.mappings.size)
+                    assertTrue(before.mappings.none{it.enabled})
+                    val enabled=backend.compatibility(owner,before,before.mappings.first())
+                    assertTrue(runCatching{backend.compatibility(owner,before,before.mappings.first())}.isFailure)
+                    assertTrue(runCatching{backend.compatibility("wrong",enabled,enabled.mappings.first())}.isFailure)
+                    assertTrue(enabled.mappings.first().enabled)
+                    assertFalse(enabled.mappings.last().enabled)
+                    assertEquals(v-1,api.prompts.size)
+                    assertTrue(backend.submit("public check"))
+                    backend.isStreaming.first{!it}
+                    val observed=backend.compatibility(owner)
+                    assertEquals("42%",observed.mappings.first().last)
+                    assertEquals("",observed.mappings.last().last)
+                    assertTrue(observed.opaque>0)
+                    assertFalse(observed.toString().contains("canary"))
+                    val off=backend.compatibility(owner,observed,observed.mappings.first())
+                    assertTrue(off.mappings.none{it.enabled||it.last.isNotEmpty()})
+                    assertEquals(v,api.prompts.size)
+                    assertEquals(owner,backend.participant().chat)
+                }
+            }finally{backend.close()}
+        }
+    }
 
     @Test fun versionedExamplePreservesExtensionsAndStripsPortableSecrets() {
         val doc = AcpDocuments.parse(example)

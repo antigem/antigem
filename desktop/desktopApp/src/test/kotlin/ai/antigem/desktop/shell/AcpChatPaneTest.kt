@@ -382,6 +382,49 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun compatibilityRequiresExplicitDisplayApproval(){
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()){endpoint->
+            val api=ai.antigem.data.agent.acp.AcpSendCounts(endpoint)
+            var mounted by mutableStateOf(true)
+            compose.setContent{
+                if(mounted)DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    val owner=remember{DesktopAcp(scope,home){api}}
+                    DisposableEffect(owner){onDispose{owner.close()}}
+                    LaunchedEffect(owner){
+                        ai.antigem.data.agent.acp.openWork(owner.chat,ai.antigem.data.agent.acp.workDraft(requireNotNull(peer),project,2,"compat"))
+                        owner.visible.value=true
+                    }
+                    if(owner.visible.collectAsState().value)Box(Modifier.size(780.dp,710.dp)){AcpChatPane(owner)}
+                }
+            }
+            try{
+                compose.waitUntil(10000){compose.onAllNodesWithTag("acp-compatibility").fetchSemanticsNodes().isNotEmpty()}
+                compose.onNodeWithTag("acp-compatibility").performClick()
+                waitFor("_lab/progress")
+                val review=compose.onNodeWithTag("review-_lab/progress")
+                review.performScrollTo().performClick()
+                waitFor(L.acp.compatEnable)
+                compose.onNodeWithText(L.common.cancel).performClick()
+                compose.onNodeWithText(L.acp.compatDisable).assertDoesNotExist()
+                review.performScrollTo().performClick()
+                compose.onNodeWithText(L.acp.compatEnable).performClick()
+                waitFor(L.acp.compatDisable)
+                compose.onNodeWithText(L.acp.compatDisable).performScrollTo().performClick()
+                compose.waitUntil(10000){compose.onAllNodesWithText(L.acp.compatDisable).fetchSemanticsNodes().isEmpty()}
+                review.assertExists()
+                check(api.prompts.isEmpty() && api.starts.isEmpty())
+            }finally{
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun pickerAndTransferReviewSendOnlyToChosenSpecialist(){
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

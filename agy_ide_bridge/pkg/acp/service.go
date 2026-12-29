@@ -76,6 +76,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Display      displayRule       `json:"display,omitzero"`
 	Link         LinkAction        `json:"link,omitzero"`
 	Assignment   AssignmentRequest `json:"assignment,omitzero"`
 	MCP          MCPRequest        `json:"mcp,omitzero"`
@@ -286,6 +287,12 @@ func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, er
 			return nil, ErrDenied
 		}
 		return m.resolveDecision(q.Viewer, localActor, q.Ticket, q.Answer)
+	case "compatibility", "display_enable", "display_disable":
+		m, e := s.open()
+		if e != nil {
+			return nil, e
+		}
+		return m.compatibilityOperation(q, op)
 	case "session_controls", "session_config", "session_accept":
 		if op != "session_controls" && !q.Trust {
 			return nil, ErrDenied

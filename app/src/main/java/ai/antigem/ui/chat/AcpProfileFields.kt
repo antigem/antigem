@@ -39,11 +39,16 @@ import kotlinx.serialization.json.*
         listOf("ACP v1","ACP v2 Preview","v2 → v1").forEachIndexed { i, label ->
             FilterChip(selected == i + 1, {
                 e.edit(d.putValue("protocol", buildJsonObject {
+                    protocol.forEach { (k,v) -> put(k,v) }
                     put("preferred", if (i == 0) 1 else 2)
                     putJsonArray("allowed") { if (i > 0) add(2); if (i != 1) add(1) }
                 }))
             }, label = { Text(label) })
         }
+    }
+    if(d.list("requiredExtensions").isNotEmpty() || protocol.list("requiredExtensions").isNotEmpty()){
+        Text(L.acp.compatRequired,color=MaterialTheme.colorScheme.error)
+        ProfileLabel(L.acp.compatRequiredList,(d.list("requiredExtensions")+protocol.list("requiredExtensions")).joinToString())
     }
     Text(L.acp.extraRoots, style = MaterialTheme.typography.titleSmall)
     StringList(d.list("roots"), L.acp.hostPath, L.acp.addKey) { e.edit(d.putValue("roots", it)) }

@@ -236,6 +236,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     var failure by remember { mutableStateOf<String?>(null) }
     ProfileRow {
         TextButton(onClick=backend::showControls){Text(L.acp.controls)}
+        CompatibilityButton(backend)
         TextButton(onClick=backend::manageAccount){Text(L.acp.authManage)}
         if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
         val requests by backend.decisions.collectAsState()

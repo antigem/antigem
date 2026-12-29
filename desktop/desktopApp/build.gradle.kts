@@ -55,7 +55,7 @@ kotlin {
             "AgentChatBackend.kt", "RunningCommand.kt", "ChatSessionStore.kt", "PromptText.kt",
             "HiddenChats.kt", "PinnedChatsStore.kt", "TeamModels.kt",
             "queue/QueueFiles.kt", "queue/MessageQueueManager.kt", "queue/QueueLimits.kt",
-            "acp/AcpIntegrations.kt", "AcpIntegrationsUi.kt", "acp/AcpThread.kt", "AcpThreadUi.kt", "acp/AcpDeviceLink.kt", "AcpLinkPanel.kt", "acp/AcpBranches.kt", "acp/AcpAssignments.kt", "AcpBranchesUi.kt", "AcpAssignmentUi.kt",
+            "acp/AcpCompatibility.kt", "AcpCompatibilityUi.kt", "acp/AcpIntegrations.kt", "AcpIntegrationsUi.kt", "acp/AcpThread.kt", "AcpThreadUi.kt", "acp/AcpDeviceLink.kt", "AcpLinkPanel.kt", "acp/AcpBranches.kt", "acp/AcpAssignments.kt", "AcpBranchesUi.kt", "AcpAssignmentUi.kt",
             "acp/AcpMcp.kt", "AcpMcpUi.kt", "acp/AcpJobs.kt", "AcpJobUi.kt", "acp/AcpFiles.kt", "AcpFileUi.kt", "acp/AcpDecisions.kt", "AcpInboxDialog.kt", "acp/AcpActivity.kt", "acp/AcpMediaStore.kt", "acp/AcpContent.kt", "AcpMediaUi.kt",
             "acp/AcpControlsState.kt", "AcpSettingsDialog.kt", "acp/AcpDraftCache.kt", "acp/AcpSessions.kt", "AcpHistoryDialogs.kt", "acp/AcpLogin.kt", "AcpAccountDialog.kt", "acp/AcpInstallSession.kt", "AcpInstaller.kt",
             "acp/AcpDocuments.kt", "acp/AcpProfileStore.kt", "acp/AcpProfileActions.kt", "AcpProfileEditor.kt", "AcpProfileFields.kt",

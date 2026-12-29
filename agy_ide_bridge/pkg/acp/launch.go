@@ -117,7 +117,14 @@ func safeName(s string) bool {
 	return true
 }
 
+// Operator rollback applies only to new launches. Never fall through to
+// another protocol or mutate a profile when preview is withdrawn.
+func previewDisabled() bool { return os.Getenv("ANTIGEM_ACP_DISABLE_PREVIEW") == "1" }
+
 func prepare(spec Launch) (plan, error) {
+	if spec.Preference != Stable && previewDisabled() {
+		return plan{}, ErrVersion
+	}
 	var p plan
 	if spec.Profile == "" || spec.Account == "" || len(spec.Profile) > 256 || len(spec.Account) > 256 || spec.Revision == 0 || len(spec.Env) > 256 || len(spec.Args) > 256 || spec.Preference < Stable || spec.Preference > PreferPreview {
 		return p, ErrDenied
@@ -195,6 +202,9 @@ func (p plan) start(ctx context.Context, cmd *exec.Cmd) error {
 }
 
 func (p plan) startChecked(ctx context.Context, cmd *exec.Cmd, authorized func() bool) error {
+	if p.spec.Preference != Stable && previewDisabled() {
+		return ErrVersion
+	}
 	if !p.rootsCurrent() {
 		return ErrStale
 	}

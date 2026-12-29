@@ -453,7 +453,13 @@ private fun AcpSection.title() = when (this) {
     ProfileLabel(L.acp.accountLabel, report.field("account"))
     report.list("issues").forEach { v ->
         val issue = v.jsonObject
-        Text(issue.field("field") + " · " + issue.field("code").replace('_',' ') +
+        val reason=when(issue.field("code")){
+            "extension_required" -> L.acp.compatRequired
+            "transport_unsupported" -> L.acp.compatTransport
+            "preview_disabled" -> L.acp.compatPreview
+            else -> issue.field("code").replace('_',' ')
+        }
+        Text(issue.field("field") + " · " + reason +
             issue.list("chain").joinToString(" → ", prefix = " ") { it.jsonPrimitive.content },
             color = MaterialTheme.colorScheme.error)
     }

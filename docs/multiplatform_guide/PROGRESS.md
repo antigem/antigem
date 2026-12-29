@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP20 · Protocol compatibility
+
+Shared Android and desktop session inspection now distinguishes launch flags from negotiated features. The Go host owns per-session scalar display approval and preview withdrawal. [Automated evidence](../acp_docs/EVIDENCE.md#acp20) covers 382 selected Android JVM tests, 488 desktop tests, 474 Go passes with three skips and 149 race passes with one skip. No new transport, hardware claim or migration acceptance.
+
 ### 29 December 2026 · ACP19 · Scripted app integration
 
 Android JVM and Intel macOS desktop now share reviewed multi-agent transfers and caller-specific receipts. Android adds Teams and Jarvis adapters, signed home entry and generic attention routing. Final selected Android tests passed 380/380, desktop 485/485. The broader Android run lacked the recorded Codex and OpenCode inputs and Linux-only wrapper support. Go and recovery results, exclusions and reproduction details are in the [ACP19 evidence](../acp_docs/EVIDENCE.md#acp19-resumed-on-intel-macos). No hardware or migration milestone changed.

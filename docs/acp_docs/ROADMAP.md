@@ -313,11 +313,11 @@ After ACP17–18 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Rec
 
 After ACP02, 05, 11–19 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp20)
 
-- [ ] **ACP20.1** Provide a bounded compatibility inspector, inert data preservation and explicitly reviewed declarative mappings for vendor additions. Audit implementation-specific launch flags separately from negotiated features.
-- [ ] **ACP20.2** Triage every experimental method, capability, option kind, update and transport. Maintain independent switches and fixtures. Make an unsupported mandatory extension actionable before launch.
-- [ ] **ACP20.3** Build repeatable schema and prose comparisons, regression playback and promotion criteria. Exercise a synthetic future version, retired extension and new standard capability without modifying existing chat bindings.
-- [ ] **ACP20.T** T20 · Unknown enums, method collisions, opaque tool input, untrusted manifests, ignored capability, removed option type, v2-only agent and future major. Demonstrate isolation and rollback with no hidden execution.
-- [ ] **ACP20.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP20.1** Provide a bounded compatibility inspector, inert data preservation and explicitly reviewed declarative mappings for vendor additions. Audit implementation-specific launch flags separately from negotiated features.
+- [x] **ACP20.2** Triage every experimental method, capability, option kind, update and transport. Maintain independent switches and fixtures. Make an unsupported mandatory extension actionable before launch.
+- [x] **ACP20.3** Build repeatable schema and prose comparisons, regression playback and promotion criteria. Exercise a synthetic future version, retired extension and new standard capability without modifying existing chat bindings.
+- [x] **ACP20.T** T20 · Unknown enums, method collisions, opaque tool input, untrusted manifests, ignored capability, removed option type, v2-only agent and future major. Demonstrate isolation and rollback with no hidden execution.
+- [x] **ACP20.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Turn off one extension or preview version. Retain compatible v1 and read-only history.
 

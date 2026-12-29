@@ -60,7 +60,13 @@ internal class AcpProfileActions(
         }
         val data = api.request("profile_preflight") { put("input", input) }.jsonObject
         require(data.text("host").isNotBlank() && data.getValue("revision").jsonPrimitive.long == draft.revision.coerceAtLeast(1))
-        return AcpPreflight(api, draft, input, data).also {
+        val issues=input.compatibilityIssues().filterNot { local ->
+            data.list("issues").any { it.jsonObject.field("code")==local.jsonObject.field("code") &&
+                it.jsonObject.field("field")==local.jsonObject.field("field") }
+        }
+        val safe=if(issues.isEmpty())data else data.putValue("fingerprint",null)
+            .putValue("issues",JsonArray(data.list("issues")+issues))
+        return AcpPreflight(api, draft, input, safe).also {
             synchronized(checked) { checked[draft.id] = it }
         }
     }

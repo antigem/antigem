@@ -55,3 +55,19 @@ The shared `AcpCatalogTest` fixtures include one deliberately damaged source, 10
 ## Account peer
 
 For the shared account tests also set `ANTIGEM_ACP_TEST_PEER` to an absolute temporary file and build it with `go test -c -o "$ANTIGEM_ACP_TEST_PEER" ./pkg/acp` from the bridge module. Keep it outside all working trees. This is the synthetic Go test executable. Its `--acp-auth-peer` branch serves both dialects. A second private PTY invocation exercises the temporary login prompt. The browser test only checks a synthetic URL in an injected callback. It never visits a site, opens a provider account or requests a credential. The app test process must also have `ANTIGEM_ACP_TEST_BRIDGE` as above.
+
+## ACP20 compatibility review
+
+Run these offline in the app checkout. The candidate directory uses the same v1 and v2 layout as `spec`. If normative obligations change, export the current rules, edit the separate candidate copy and keep the original lock unchanged.
+
+```sh
+python3 -B scripts/acp/test_compatibility.py
+python3 -B scripts/acp/compatibility.py
+python3 -B scripts/acp/compatibility.py --probe v2/method/agentMethods/session/rewind
+python3 -B scripts/acp/compatibility.py --obligations > "$candidate/obligations.json"
+python3 -B scripts/acp/compatibility.py --compare "$candidate"
+```
+
+The inventory covers each draft method by recipient, each changed capability and each discriminator or enum difference. Each fixture switch is independent. Repeat `--probe` to emit additional inert inputs. The switch cannot change the bridge. Review descriptions, ordering rules and transport changes even if the type shape stays stable. A different input digest, retired item, addition or changed obligation returns status 1. A malformed candidate fails closed. Specifying the original `spec` as candidate after a trial should yield no changes. Use `ledger.py --compare` for the detailed before and after values.
+
+`TestDraftSurfacesDoNotGrantAuthority` reads the checked-in method maps at test time. Keep the repository layout intact. Run `go test -race ./pkg/acp/...` from the bridge. Promotion requires the [review gates](../../docs/acp_docs/PROTOCOL.md#acp20-compatibility-review), including new typed handlers. Editing a switch or changing a pin cannot add wire semantics.

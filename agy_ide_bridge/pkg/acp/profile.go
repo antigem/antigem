@@ -32,8 +32,9 @@ type OptionDefault struct {
 }
 
 type ProfileProtocol struct {
-	Preferred int   `json:"preferred"`
-	Allowed   []int `json:"allowed"`
+	RequiredExtensions []string `json:"requiredExtensions,omitempty"`
+	Preferred          int      `json:"preferred"`
+	Allowed            []int    `json:"allowed"`
 }
 
 type profileEnv struct {
@@ -56,25 +57,27 @@ type SystemInstructions struct {
 }
 
 type layer struct {
-	Context      *[]ContextBlock     `json:"context,omitzero"`
-	Instructions *SystemInstructions `json:"systemPrompt,omitzero"`
-	Program      *string             `json:"program,omitzero"`
-	Cwd          *string             `json:"cwd,omitzero"`
-	Runtime      *string             `json:"runtime,omitzero"`
-	Literal      *bool               `json:"literal,omitzero"`
-	Args         *[]string           `json:"args,omitzero"`
-	Prepend      []string            `json:"prependArgs,omitempty"`
-	Append       []string            `json:"appendArgs,omitempty"`
-	Replace      map[string]string   `json:"replaceArgs,omitempty"`
-	Variables    map[string]string   `json:"variables,omitempty"`
-	Environment  profileEnv          `json:"environment,omitempty"`
-	Roots        *[]string           `json:"roots,omitzero"`
-	Protocol     *ProfileProtocol    `json:"protocol,omitzero"`
-	Options      *[]OptionDefault    `json:"options,omitzero"`
-	Policies     map[string]bool     `json:"policies,omitempty"`
-	Timeouts     map[string]int      `json:"timeouts,omitempty"`
-	Model        *string             `json:"model,omitzero"`
-	ConfigFile   *string             `json:"configFile,omitzero"`
+	RequiredExtensions []string            `json:"requiredExtensions,omitempty"`
+	Transport          string              `json:"transport,omitempty"`
+	Context            *[]ContextBlock     `json:"context,omitzero"`
+	Instructions       *SystemInstructions `json:"systemPrompt,omitzero"`
+	Program            *string             `json:"program,omitzero"`
+	Cwd                *string             `json:"cwd,omitzero"`
+	Runtime            *string             `json:"runtime,omitzero"`
+	Literal            *bool               `json:"literal,omitzero"`
+	Args               *[]string           `json:"args,omitzero"`
+	Prepend            []string            `json:"prependArgs,omitempty"`
+	Append             []string            `json:"appendArgs,omitempty"`
+	Replace            map[string]string   `json:"replaceArgs,omitempty"`
+	Variables          map[string]string   `json:"variables,omitempty"`
+	Environment        profileEnv          `json:"environment,omitempty"`
+	Roots              *[]string           `json:"roots,omitzero"`
+	Protocol           *ProfileProtocol    `json:"protocol,omitzero"`
+	Options            *[]OptionDefault    `json:"options,omitzero"`
+	Policies           map[string]bool     `json:"policies,omitempty"`
+	Timeouts           map[string]int      `json:"timeouts,omitempty"`
+	Model              *string             `json:"model,omitzero"`
+	ConfigFile         *string             `json:"configFile,omitzero"`
 }
 
 type profileDocument struct {
@@ -223,6 +226,14 @@ func sortedMap[V any](m map[string]V) []string {
 }
 
 func (r *resolver) apply(l layer, name string) {
+	// No experimental or vendor method is mandatory in this build. Later
+	// layers cannot silently clear a requirement declared by an earlier one.
+	if len(l.RequiredExtensions) > 0 || l.Protocol != nil && len(l.Protocol.RequiredExtensions) > 0 {
+		r.issue(name+".requiredExtensions", "extension_required")
+	}
+	if l.Transport != "" && l.Transport != "stdio" {
+		r.issue(name+".transport", "transport_unsupported")
+	}
 	out := &r.report
 	origin := func(key string) { out.Origins[key] = name }
 	set := func(key string, source *string, dest *string) {
@@ -260,6 +271,7 @@ func (r *resolver) apply(l layer, name string) {
 	}
 	if l.Protocol != nil {
 		out.Protocol = *l.Protocol
+		out.Protocol.RequiredExtensions = nil
 		origin("protocol")
 	}
 	if l.Roots != nil {

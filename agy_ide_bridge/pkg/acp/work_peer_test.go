@@ -60,6 +60,18 @@ func runWorkPeer() int {
 		switch msg.Method {
 		case "initialize":
 			version = p.Version
+			if id == "compat" {
+				caps := o{"session": o{}, "_meta": o{"ai.antigem/display": []o{
+					{"method": "_lab/progress", "field": "percent", "version": 1},
+					{"method": "_lab/running", "field": "active", "version": 1},
+				}}}
+				if version == 1 {
+					respond(o{"protocolVersion": 1, "agentCapabilities": caps})
+				} else {
+					respond(o{"protocolVersion": 2, "info": o{"name": "work", "version": "1"}, "capabilities": caps})
+				}
+				continue
+			}
 			if version == 1 {
 				respond(o{"protocolVersion": 1})
 			} else {
@@ -74,6 +86,11 @@ func runWorkPeer() int {
 				return 3
 			}
 			task := reportText(p.Prompt[0])
+			if id == "compat" {
+				send(frame{Method: "_lab/progress", Params: encode(o{"sessionId": id, "percent": 42})})
+				send(frame{Method: "_lab/running", Params: encode(o{"sessionId": id, "active": true})})
+				send(frame{Method: "_unknown/private", Params: encode(o{"sessionId": id, "secret": "compat-canary"})})
+			}
 			if version == 2 {
 				key := fmt.Sprintf("turn-%d", turn)
 				respond(o{"messageId": key})

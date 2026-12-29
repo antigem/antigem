@@ -61,6 +61,7 @@ type write struct {
 }
 
 type Conn struct {
+	compatibility   compatibilityBook
 	public          *publicFeed
 	linkedPrompt    jsontext.Value
 	capture         *workCapture

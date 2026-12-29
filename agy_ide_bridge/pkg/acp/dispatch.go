@@ -55,6 +55,9 @@ func (c *Conn) receive(raw []byte) error {
 		return c.reject(f.ID, -32600)
 	}
 	m, ok := contract.Lookup(c.peer.Version, f.Method)
+	if !ok && f.ID == nil {
+		c.displayNotification(f, time.Now())
+	}
 	if f.ID == nil {
 		if !ok || !m.Notification || m.Receiver == contract.Agent || f.Params.Kind() != '{' {
 			c.log.counts.Ignored++
@@ -99,11 +102,15 @@ func (c *Conn) receive(raw []byte) error {
 			var params struct {
 				Session string `json:"sessionId"`
 				Update  struct {
-					Tag string `json:"sessionUpdate"`
+					Tag string         `json:"sessionUpdate"`
+					Raw jsontext.Value `json:"rawInput"`
 				} `json:"update"`
 			}
 			if json.Unmarshal(f.Params, &params) != nil || params.Session == "" || params.Update.Tag == "" {
 				return ErrProtocol
+			}
+			if !contract.KnownUpdate(c.peer.Version, params.Update.Tag) {
+				c.compatibility.updates++
 			}
 			if c.stage != nil {
 				current, e := c.stage.add(f.Params)
@@ -139,6 +146,9 @@ func (c *Conn) receive(raw []byte) error {
 			}
 			switch params.Update.Tag {
 			case "tool_call", "tool_call_update", "terminal_update":
+				if params.Update.Raw != nil {
+					c.compatibility.opaque++
+				}
 				c.trackItem(f.Params)
 				if err := c.withdrawChanged(f.Params); err != nil {
 					return err
@@ -288,6 +298,9 @@ func (c *Conn) complete(key string, f frame) error {
 			return ErrProtocol
 		}
 		err = &Fault{*e.Code, *e.Message, e.Data}
+		if *e.Code == -32601 {
+			c.refused(p.method)
+		}
 		if *e.Code == -32000 {
 			if e := c.accountChange(AuthStatus{State: "unauthenticated"}, true); e != nil {
 				return e
@@ -304,6 +317,7 @@ func (c *Conn) complete(key string, f frame) error {
 			}
 			c.auth = authBook{methods: methods, status: AuthStatus{State: "unknown"}, epoch: 1}
 			c.peer = peer
+			c.compatibility.initialize(peer)
 			if peer.Version == 1 && c.pref == PreferPreview {
 				c.features = ClientFeatures{}
 			}

@@ -155,6 +155,14 @@ Use **Agent controls** → **Session settings** to search the agent’s current 
 
 Type a slash at the start of a message to complete an advertised agent command. Selecting a suggestion fills the composer. **Agent controls** → **Agent commands** shows input hints and an exact message preview. **Send to agent** targets this agent. **Literal message** adds a visible leading space. The agent controls how it interprets text. If a name also matches an AntiGem shortcut, the Android composer asks before sending to the agent. Cancel to keep editing. Command lists can change during work.
 
+## Check ACP compatibility
+
+Open **Compatibility** in a live profile chat. Check the selected version, available methods and unavailable responses. Launch flags describe how the program started. A flag alone does not mean the agent supports a method.
+
+Under **Vendor displays**, select **Review display** and check the agent, method and value type. **Allow display** shows a percentage or a true/false value for up to 30 minutes. Tap **Refresh** to check the latest value or **Remove display** to stop. This never grants permission to run a tool.
+
+If preflight reports a required extension or unsupported transport, keep the original profile. Choose a separate compatible stdio profile or another agent release. If preview is disabled, select **ACP v1** only for an agent that supports it.
+
 ## Share files and inspect ACP activity
 
 Use the attachment picker on Android or **Attach** on desktop. Choose up to 32 items, at most 1 MiB each and 2 MiB together. The agent must support each selected media type. **Resource link** sends a reference. Choose an HTTPS address or a readable file inside the approved project on the execution host. AntiGem does not fetch a link while preparing the draft. Select a pending item to inspect its size, audience, priority or last-modified time, or to remove it. For an interrupted draft use **History** → **Start fresh** and explicitly select any attachments to recover.

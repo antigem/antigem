@@ -107,6 +107,11 @@ internal object AcpDocuments {
     }
 
     fun validateLayer(doc: JsonObject) {
+        for(source in listOf(doc,doc.obj("protocol")))source["requiredExtensions"]?.let { value ->
+            require(value.jsonArray.size<=32)
+            value.jsonArray.forEach { require(Regex("[A-Za-z0-9_][A-Za-z0-9_./-]{0,126}").matches(elementString(it,"requiredExtensions"))) }
+        }
+        doc["transport"]?.let{require(reference.matches(elementString(it,"transport")))}
         listOf("program","cwd","runtime","configFile","model").forEach { k -> doc[k]?.let { elementString(it, k) } }
         doc["runtime"]?.let { require(it.jsonPrimitive.content in runtimeTypes) }
         doc["literal"]?.let { require(!it.jsonPrimitive.isString && it.jsonPrimitive.booleanOrNull != null) }
@@ -233,6 +238,8 @@ internal object AcpDocuments {
         return template(d.field("runtime").ifBlank { "existing" })
             .putText("program", "\${input.program}")
             .putValue("protocol", d["protocol"])
+            .putValue("requiredExtensions",d["requiredExtensions"])
+            .putValue("transport",d["transport"])
             .putValue("args", JsonArray(args))
             .putValue("timeouts", d["timeouts"])
             .putValue("variables", buildJsonObject {
