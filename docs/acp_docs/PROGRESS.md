@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP21–23 evidence pending. Distribution withheld.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp23)
+**29 December 2026 · ACP21–23 committed locally. Remaining testing deferred by the owner.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Checkpoint history](#local-checkpoints) · [Evidence](EVIDENCE.md#acp23)
 
-**Next step** — Resolve the [ACP21 guided trials](REPAIR_TESTS.md#guided-sessions-still-required), then the [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). The last accepted phase is ACP20 (`047ad4bd`). ACP19 is `c12af8c8`. The remaining local work is separate from acceptance. No external release is authorized.
+**Resume later at [ACP21.3](ROADMAP.md#acp21)** on `acp_support`. The latest implementation checkpoint is `622e8c52`. ACP20 remains the last accepted phase. Preserve the pending [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). Distribution remains withheld.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -55,6 +55,22 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+<a id="local-checkpoints"></a>
+
+### 29 December 2026 · Local checkpoints and testing pause
+
+The owner requested local commits for all work to date and deferred the remaining testing. The changes are in Git. Do not reapply the earlier handoff patches. No push, installation, signing or publication took place.
+
+| Phase | Local commit | Status or next evidence |
+| --- | --- | --- |
+| ACP19 | `c12af8c8` | Accepted for scripted clients |
+| ACP20 | `047ad4bd` | Accepted for scripted clients |
+| ACP21 | `315cbd42` | [First-time and expert guided trials](REPAIR_TESTS.md#guided-sessions-still-required), installed upgrades, narrow layouts and real screen readers |
+| ACP22 | `472878f7` | [Provider and physical host trials](qualification/README.md), longer memory observations and the [usability study](qualification/USABILITY.md) |
+| ACP23 | `622e8c52` | [Installed rollback, package review and target sign-off](release/README.md#rollback-rehearsal) |
+
+When the owner resumes testing, read [AGENTS.md](../../AGENTS.md) first. The owner handles installs. Live provider trials require a separately authorized environment and scope. Keep the [missing native transcript recordings](EVIDENCE.md#acp19-resumed-on-intel-macos) visible in the wider Android results. Preserve the unsigned release holds until the relevant reviews are complete.
 
 ### 29 December 2026 · ACP23 · Local release rehearsal
 
@@ -176,6 +192,3 @@ The [original proposal](DISCUSSION.md) is preserved. The [architecture](ARCHITEC
 - Open issues, owner, rollback or safe restart point and next useful step.
 - Link the corresponding compatibility record, release review and any overlapping app phase.
 
-### 29 December 2026 · Local handoff after ACP23 review
-
-Keep ACP19 and ACP20 as separate accepted commits. Local changes for ACP21, ACP22 and ACP23 are in the working tree. Pending acceptance still needs the real participants, systems, release reviewers and operator scope in the linked records. There was no push, packaging, installation, device deployment or release. The current source freeze is unsigned. Preserve existing agent settings, drafts and permissions when collecting the remaining evidence.

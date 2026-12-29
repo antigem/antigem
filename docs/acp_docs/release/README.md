@@ -6,7 +6,7 @@
 
 ## What is frozen
 
-The baseline is `047ad4bd` plus the local ACP21–23 work. The [input manifest](inputs.json) identifies the working sources by group digest, so the commit name alone cannot reproduce this candidate. It records the declared versions and inputs of the public release workflow without executing the workflow.
+Implementation checkpoint `622e8c52` includes ACP21–23 on top of `047ad4bd`. The [input manifest](inputs.json) identifies the reviewed source groups by digest and records the declared versions and inputs of the public release workflow without executing the workflow.
 
 | Input | Recorded value |
 | --- | --- |
