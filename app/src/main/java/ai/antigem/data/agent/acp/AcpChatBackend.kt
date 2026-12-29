@@ -37,7 +37,7 @@ internal class AcpChatBackend(
     val drafts = AcpDraftCache(directory, scope, io) { launchError.value = L.acp.storage }
     val localIndex:AcpLocalIndex = parentBackend?.localIndex ?: AcpLocalIndex(directory)
     val assignments=MutableStateFlow<AcpAssignments?>(null)
-    val integrations=AcpIntegrations(scope)
+    val integrations=AcpIntegrations(scope,directory)
     val quotaBlocked=MutableStateFlow(false)
     val link=AcpDeviceLink(directory,endpoint){live?.takeIf{parentBackend==null && !it.assigned && !example.value && currentConversation.value?.readOnly==false}?.viewer}
     val localItems = MutableStateFlow<List<AcpLocalItem>>(emptyList())
@@ -132,7 +132,7 @@ internal class AcpChatBackend(
 
     fun reviewExample(dialect: Int) {
         require(dialect == 1 || dialect == 2)
-        if (connecting.value || isStreaming.value) return
+        if (connecting.value || replacingBusyChat()) return
         val token = ++epoch
         connecting.value = true
         launchError.value = null
@@ -191,7 +191,7 @@ internal class AcpChatBackend(
     fun approveLaunch(open: (String) -> Unit) {
         val p = proposal ?: return
         val prompt = review.value ?: return
-        if (connecting.value || isStreaming.value) return
+        if (connecting.value || replacingBusyChat()) return
         val token = ++epoch
         connecting.value = true
         proposal = null
@@ -213,7 +213,7 @@ internal class AcpChatBackend(
                 issued = viewer
                 require(viewer.text("chat") == draft.chat && result.getValue("version").jsonPrimitive.int == p.target.protocol)
                 val b = withContext(io) { db().bind(draft, result.text("session")) }
-                if (token != epoch || disposed) return@launch
+                if (token != epoch || disposed || replacingBusyChat()) return@launch
                 release()
                 val session = Session(p.api, viewer, b, p.scope)
                 live = session
@@ -241,7 +241,7 @@ internal class AcpChatBackend(
     }
 
     suspend fun startProfile(approval: AcpTestReview, open: (String) -> Unit) {
-        check(approval.chat && !disposed && !connecting.value && !isStreaming.value)
+        check(approval.chat && !disposed && !connecting.value && !replacingBusyChat())
         val token = ++epoch
         val checked = approval.checked
         val data = approval.inspection
@@ -303,7 +303,7 @@ internal class AcpChatBackend(
         }
         session.seq = cursor.getValue("seq").jsonPrimitive.long
         val confirmedSettings = AcpControlsState.decode(setup.obj("controls"))
-        if (state.token != epoch || disposed) throw AcpFailure("stale")
+        if (state.token != epoch || disposed || replacingBusyChat()) throw AcpFailure("stale")
         val warning = setup["warning"] == JsonPrimitive(true)
         release()
         activity.value=session.projection.activity.snapshot
@@ -575,9 +575,16 @@ internal class AcpChatBackend(
         conversations.value = display
     }
 
+    private fun activeParticipant(chat:String):Boolean {
+        if(live?.binding?.chat==chat || thread.value?.people?.value?.containsKey(chat)==true)return true
+        if(parked.values.any{it.currentConversation.value?.id==chat})return true
+        val groups=listOfNotNull(assignments.value)+integrations.active.value.map{it.work}
+        return groups.any{work->work.workers.value.values.any{it.currentConversation.value?.id==chat}}
+    }
+
     suspend fun clearLocal(item: AcpLocalItem) {
         val chat = item.binding.chat
-        require(live?.binding?.chat != chat && item.binding.parent == null)
+        require(!activeParticipant(chat) && item.binding.parent == null)
         withContext(io) {
             require(db().binding(chat)==item.binding)
             history.clear(chat)
@@ -585,13 +592,23 @@ internal class AcpChatBackend(
             drafts.change(chat,AcpTextDraft(""))
             localIndex.hidden(chat,true)
         }
-        if (currentConversation.value?.id == chat) messages.value = emptyList()
+        val displayed=thread.value
+        if(displayed?.readOnly==true && displayed.index.value.people.any{it.chat==chat}){
+            displayed.close()
+            thread.value=null
+            threadAuthors.value=emptyMap()
+            overlay.value=null
+        }
+        if (currentConversation.value?.id == chat) {
+            messages.value=emptyList()
+            activity.value=AcpActivity()
+        }
         refreshLocal()
     }
 
     suspend fun editLocal(item: AcpLocalItem, name: String? = null, hidden: Boolean? = null) {
         val chat = item.binding.chat
-        require(live?.binding?.chat != chat || hidden == null)
+        require(hidden == null || !activeParticipant(chat))
         withContext(io) {
             require(db().binding(chat) == item.binding)
             name?.let { localIndex.title(chat,it) }
@@ -645,7 +662,7 @@ internal class AcpChatBackend(
 
     suspend fun closeSession() {
         val s = live ?: return
-        require(!isStreaming.value && canCloseSession.value)
+        require(!replacingBusyChat() && canCloseSession.value)
         val chat=s.binding.chat
         connecting.value=true
         try {
@@ -663,6 +680,12 @@ internal class AcpChatBackend(
         } finally { connecting.value=false }
     }
 
+    private fun replacingBusyChat() = isStreaming.value || thread.value?.busy()==true ||
+        integrations.active.value.any { it.stage.value !in setOf(AcpCallStage.COMPLETE,AcpCallStage.STOPPED) }
+
+    fun canSelect(id:String) = conversations.value.any { it.id==id } &&
+        (live?.binding?.chat==id || !replacingBusyChat())
+
     override fun selectConversation(id: String) {
         val c = conversations.value.find { it.id == id } ?: return
         if (live?.binding?.chat == id) {
@@ -670,7 +693,7 @@ internal class AcpChatBackend(
             store.currentConversation.value = c
             return
         }
-        if (isStreaming.value) return
+        if (replacingBusyChat()) return
         dismiss()
         release()
         val token = epoch
@@ -688,6 +711,13 @@ internal class AcpChatBackend(
                 val restored = withContext(io) { history.load(id) }
                 val details = withContext(io) { runCatching {history.media.activity(id)}.getOrDefault(AcpActivity(truncated=true)) }
                 if (epoch == token) activity.value=details
+                if (epoch == token && restored.any { it.isStreaming }) conversationError.value=L.acp.interrupted
+                if (epoch == token) messages.value = restored.map {
+                    if (it.isStreaming) it.copy(isStreaming = false, content = it.content.ifEmpty { L.acp.unconfirmed }) else it
+                }
+                // A damaged thread index must not blank the independent
+                // read-only root transcript or attach an unverified peer.
+                if(epoch!=token || parentBackend!=null)return@launch
                 val saved=withContext(io){threads.read(id,db())?.let{index->
                     val rows=index.people.associate{person->person.chat to if(person.chat==id)restored else history.load(person.chat)}
                     index to rows
@@ -695,10 +725,6 @@ internal class AcpChatBackend(
                 if(epoch==token&&saved!=null&&parentBackend==null){
                     thread.value=AcpThread(scope,this@AcpChatBackend,threads,saved.first,::newParticipant,saved.second)
                     thread.value?.publish()
-                }
-                if (epoch == token && restored.any { it.isStreaming }) conversationError.value=L.acp.interrupted
-                if (epoch == token) messages.value = restored.map {
-                    if (it.isStreaming) it.copy(isStreaming = false, content = it.content.ifEmpty { L.acp.unconfirmed }) else it
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (epoch == token) conversationError.value = L.acp.storage }
@@ -713,12 +739,13 @@ internal class AcpChatBackend(
         return AcpParticipant(b.chat,agentLabel.value,b.profile,b.revision,b.target.host.installation,
             b.target.account.id?:"no-login",session.workspace,controls.value.model.orEmpty(),b.target.protocol)
     }
-    internal fun transferBoundary(expected:AcpParticipant){
+    internal fun transferBoundary(expected:AcpParticipant, departing:Boolean=false){
         val session=live?:throw AcpFailure("target_gone")
         if(!session.api.isCurrent()||session.binding.chat!=expected.chat||session.binding.profile!=expected.profile||
+            session.binding.target.protocol!=expected.dialect||(session.binding.target.account.id?:"no-login")!=expected.account||
             session.binding.revision!=expected.revision||session.binding.target.host.installation!=expected.host||
             session.workspace!=expected.workspace||currentConversation.value?.readOnly!=false||conversationError.value!=null)throw AcpFailure("target_gone")
-        if(quotaBlocked.value)throw AcpFailure("exhausted")
+        if(!departing && quotaBlocked.value)throw AcpFailure("exhausted")
         val detail=activity.value
         if(!available(expected.chat)||isStreaming.value||alerts.value!=null||queueHeld()||queueTurn.value!=null||
             mediaBusy.value||pendingMedia.value.items.isNotEmpty()||detail.background.isNotEmpty()||
@@ -745,14 +772,14 @@ internal class AcpChatBackend(
         return session.intercept(text)
     }
     fun browseProject(path:String){
-        if(disposed||connecting.value||isStreaming.value||path.isBlank()||path.contains("://"))return
+        if(disposed||connecting.value||replacingBusyChat()||!File(path).isAbsolute||path.any(Char::isISOControl)||path.contains("://"))return
         requestedProject.value=path
         browse()
     }
     suspend fun outside(id:String):Boolean{
         if(!AcpBinding.isAppId(id))return false
         if(live?.binding?.chat!=id){
-            if(isStreaming.value)return false
+            if(replacingBusyChat())return false
             refreshLocal()
             if(localItems.value.none{it.binding.chat==id&&!it.hidden&&it.binding.parent==null})return false
         }
@@ -881,7 +908,39 @@ internal class AcpChatBackend(
     }
 
     fun openDecisions(id: String) {
-        if (alerts.value?.chat==id && live?.binding?.chat==id) decisions.value?.open?.value=true
+        if (live?.binding?.chat != id || currentConversation.value?.id != id) return
+        if (alerts.value?.chat == id) {
+            decisions.value?.open?.value=true
+            return
+        }
+        val session=thread.value
+        session?.people?.value?.entries?.firstOrNull { (key, child) ->
+            key!=id && child.alerts.value?.chat==key
+        }?.let { (key, child) ->
+            session.compose(key)
+            child.decisions.value?.open?.value=true
+            return
+        }
+        val work=assignments.value
+        work?.workers?.value?.entries?.firstOrNull { it.value.alerts.value!=null }?.let { (key, worker) ->
+            work.selected.value=key
+            work.open.value=true
+            worker.decisions.value?.open?.value=true
+            return
+        }
+        val calls=integrations.active.value
+        val call=calls.firstOrNull { it.work.workers.value.values.any { w -> w.alerts.value!=null } }
+            ?:calls.firstOrNull { it.stage.value in setOf(AcpCallStage.REVIEW,AcpCallStage.SELECTING,AcpCallStage.REPORT) }
+        if(call!=null){
+            integrations.selected.value=call
+            integrations.panel.value=true
+            call.work.workers.value.values.firstOrNull { it.alerts.value!=null }?.decisions?.value?.open?.value=true
+            return
+        }
+        work?.rows?.value?.firstOrNull { it.ready }?.let {
+            work.selected.value=it.id
+            work.open.value=true
+        }
     }
 
     /** The bundled example's shortcut maps only a unique, advertised

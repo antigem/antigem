@@ -2,6 +2,10 @@ package ai.antigem.data.teams.engine
 
 import ai.antigem.data.agent.acp.*
 import ai.antigem.data.teams.run.TurnRunner
+import ai.antigem.data.teams.Access
+import ai.antigem.data.teams.Member
+import ai.antigem.data.teams.health.MemberHealth
+import ai.antigem.data.teams.run.Persona
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.ChatMessage
 import ai.antigem.domain.model.MessageRole
@@ -15,6 +19,7 @@ internal class AcpTeamSession(
     private val service:AcpWorkService,private var setup:EngineRunner.Setup,
     id:String="team-acp-"+setup.sessionId,
 ):EngineSession(AgentKind.ACP,id){
+    val setupKey get()=setup.key
     private val owner=setup.sessionId
     private val route=setup.model
     private var pending:AcpCall?=null
@@ -26,7 +31,7 @@ internal class AcpTeamSession(
     }
     private fun checkTarget(value:EngineRunner.Setup){
         val target=service.route(AcpCaller.TEAMS)
-        require(value.sessionId==owner && value.model==route && target?.key==route && target.project==value.folder){
+        require(value.token.isEmpty() && value.access==Access.TALK && value.sessionId==owner && value.model==route && target?.key==route && target.project==value.folder){
             L.acp.callerUnavailable
         }
     }
@@ -48,9 +53,11 @@ internal class AcpTeamSession(
         rows=(rows+ChatMessage(conversationId=nativeId,role=MessageRole.USER,
             content=ai.antigem.data.remote.PromptExpansion.collapse(text))).takeLast(100)
     }
-    suspend fun collect(start:Long,maxMs:Long,onProgress:(Snapshot)->Unit):TurnRunner.Outcome{
-        val call=requireNotNull(pending)
+    suspend fun runTurn(text:String,start:Long,maxMs:Long,onProgress:(Snapshot)->Unit):TurnRunner.Outcome{
+        check(pending==null)
         return try{
+            send(text)
+            val call=requireNotNull(pending)
             onProgress(snapshot())
             val result=withTimeoutOrNull(maxMs){service.receive(call,AcpCaller.TEAMS,owner)}
             if(result==null)stop()
@@ -60,10 +67,21 @@ internal class AcpTeamSession(
             if(output.isNotEmpty())rows=(rows+ChatMessage(conversationId=nativeId,role=MessageRole.ASSISTANT,content=output)).takeLast(100)
             TurnRunner.Outcome(status,output,if(success)null else L.acp.callerStale,false,start,System.currentTimeMillis())
         }catch(e:CancellationException){stop();throw e}
-        catch(_:Exception){TurnRunner.Outcome("failed","",L.acp.callerRejected,false,start,System.currentTimeMillis())}
+        catch(_:Exception){release();TurnRunner.Outcome("failed","",L.acp.callerRejected,false,start,System.currentTimeMillis())}
         finally{pending=null}
     }
+    override suspend fun sendForDisplay(text:String):Unit=throw AcpFailure("denied")
     override suspend fun stop(){release()}
+    companion object {
+        fun setup(member:Member,id:String,health:MemberHealth.Status):EngineRunner.Setup {
+            require(member.agentKind==AgentKind.ACP && health.ok && member.access==Access.TALK &&
+                health.model==member.talk.model && member.work?.model.isNullOrBlank())
+            // Do not read the company files, roster, private notes or member token.
+            val persona=listOf(member.name,member.role,member.about).filter(String::isNotBlank).joinToString("\n")
+            return EngineRunner.Setup(Persona.hash(persona,health.model),id,persona,"",Access.TALK,
+                member.folder,health.model,"",member.name)
+        }
+    }
     override fun release(){
         val task=pending?:return
         pending=null

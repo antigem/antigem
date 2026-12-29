@@ -103,9 +103,11 @@ object JarvisTasks {
     /** Some task is working (keeps the screen on, shows on the orb). */
     val anyActive: StateFlow<Boolean> = _anyActive.asStateFlow()
 
+    private val acp by lazy {
+        JarvisAcp(CoroutineScope(scope.coroutineContext+Dispatchers.Main.immediate),vm.acp.integrations,
+            { JarvisManagers.ownerOrVoice(it)==it },::find,::put,gate=this)
+    }
     /** Claude task chats → their own backend, attached to that chat. */
-    private val acpCalls=ConcurrentHashMap<String,AcpCall>()
-    private val acpRoutes=ConcurrentHashMap<String,AcpRoute>()
     private val claudeBackends = ConcurrentHashMap<String, ClaudeChatBackend>()
     /** OpenCode task chats → their own backend (follows that chat's events), like the Claude ones. */
     private val openCodeBackends = ConcurrentHashMap<String, ai.antigem.data.agent.opencode.OpenCodeChatBackend>()
@@ -139,8 +141,9 @@ object JarvisTasks {
         val i = id?.trim().orEmpty()
         if (i.isEmpty()) return null
         val list = _tasks.value
-        return list.firstOrNull { it.id == i } ?: if (i.length >= 4) list.firstOrNull { it.id.startsWith(i) } else null
+        return JarvisAcp.resolve(list,i)
     }
+    internal fun acpCall(task:Task) = if(task.agent==AgentKind.ACP)acp.current(task) else null
     fun isTask(id: String?): Boolean = id != null && _tasks.value.any { it.id == id }
     fun activeTasks(): List<Task> = _tasks.value.filter { it.active }
     /** The tasks of one Jarvis manager (newest first); a task whose Jarvis chat is gone belongs to the voice chat. */
@@ -201,7 +204,10 @@ object JarvisTasks {
         if(agent==AgentKind.ACP){
             val route=vm.acp.integrations.route(AcpCaller.JARVIS)?:throw AcpFailure("denied")
             require(modelId.isNullOrBlank()||modelId==route.key)
-            return startAcp(text,title,owner,route,projectPath,team,brief.orEmpty())
+            return withContext(Dispatchers.Main.immediate){
+                acp.start(text,title?.trim()?.takeIf{it.isNotEmpty()}?.take(60)?:shortTitle(text),
+                    owner,route,projectPath,team,brief.orEmpty())
+            }
         }
         // the task chat gets Jarvis' brief and the app's global context (with the user's entries allowed for Jarvis)
         val hiddenNote = listOfNotNull(brief?.takeIf { it.isNotBlank() }, ai.antigem.data.context.GlobalContext.taskBody()).joinToString("\n\n")
@@ -316,39 +322,6 @@ object JarvisTasks {
         return task
     }
 
-    /** Jarvis owns the task record. The ACP receipt supplies its only
-     * completion. Neither the polling loop nor spoken approval can settle it. */
-    private suspend fun startAcp(goal:String,title:String?,owner:String,route:AcpRoute,project:String?,team:String,
-        context:String,previous:Task?=null):Task=withContext(Dispatchers.Main.immediate){
-        val service=vm.acp.integrations
-        require(JarvisManagers.ownerOrVoice(owner)==owner && service.route(AcpCaller.JARVIS)==route&&
-            (project.isNullOrBlank()||project==route.project))
-        val id=previous?.id?:"jarvis-acp-"+UUID.randomUUID()
-        if(acpCalls[id]!=null)throw AcpFailure("conflict")
-        val call=service.request(AcpCallRequest(AcpCaller.JARVIS,owner,route.key,goal,route.project,context))
-        val task=Task(id=id,agent=AgentKind.ACP,title=title?.trim()?.takeIf{it.isNotEmpty()}?.take(60)?:shortTitle(goal),
-            goal=goal.take(600),project=route.project,state=State.NEEDS_APPROVAL,owner=owner,team=team,
-            followUps=if(previous==null)0 else previous.followUps+1,note=ai.antigem.i18n.L.acp.callerWaiting)
-        acpCalls[id]=call
-        acpRoutes[id]=route
-        put(task)
-        scope.launch(Dispatchers.Main.immediate){
-            val response=try{service.receive(call,AcpCaller.JARVIS,owner)}
-                catch(e:CancellationException){throw e}catch(_:Exception){null}
-            if(!acpCalls.remove(id,call))return@launch
-            val current=find(id)?:return@launch
-            if(current.turnAt!=task.turnAt||current.owner!=owner||JarvisManagers.ownerOrVoice(owner)!=owner)return@launch
-            val ok=response!=null&&response.outcome=="end_turn"&&!response.partial&&!response.uncertain
-            val body=if(ok)requireNotNull(response).text else ai.antigem.i18n.L.acp.callerStale
-            val done=current.copy(state=if(ok)State.DONE else State.FAILED,reported=true,updatedAt=System.currentTimeMillis(),
-                note=if(ok)ai.antigem.i18n.L.acp.callerSent else ai.antigem.i18n.L.acp.callerStale,
-                result=cutEnd(body,RESULT_MAX),resultChars=body.length)
-            put(done)
-            JarvisController.onTaskEvent(done,if(ok)"done" else "failed",body)
-        }
-        task
-    }
-
     /** Only publish an adopted task once the send succeeds. */
     suspend fun adoptAndReply(id: String, agent: AgentKind, message: String, owner: String): String {
         val conv = vm.allConversations.value.find { it.id == id }
@@ -380,10 +353,9 @@ object JarvisTasks {
         val text = message.trim()
         if (text.isEmpty()) return "The message is empty."
         if(t.agent==AgentKind.ACP){
-            val route=acpRoutes[t.id]?:return ai.antigem.i18n.L.acp.callerUnavailable
-            if(t.active){if(!interrupt)return ai.antigem.i18n.L.acp.callerBusy;stopError(t)?.let{return it}}
+            if(t.active && !interrupt)return ai.antigem.i18n.L.acp.callerBusy
             return try{
-                startAcp(text,t.title,t.owner,route,t.project,t.team,"",t)
+                withContext(Dispatchers.Main.immediate){acp.follow(t,text,interrupt)}
                 ai.antigem.i18n.L.acp.callerWaiting
             }catch(e:CancellationException){throw e}catch(_:Exception){ai.antigem.i18n.L.acp.callerUnavailable}
         }
@@ -469,10 +441,8 @@ object JarvisTasks {
     private suspend fun stopError(t: Task): String? {
         when (t.agent) {
             AgentKind.ACP -> {
-                val call=acpCalls.remove(t.id)?:return ai.antigem.i18n.L.acp.callerStale
-                withContext(Dispatchers.Main.immediate){
-                    runCatching{vm.acp.integrations.interrupt(call,AcpCaller.JARVIS,t.owner)}
-                }
+                val stopped=withContext(Dispatchers.Main.immediate){runCatching{acp.stop(t)}.isSuccess}
+                if(!stopped)return ai.antigem.i18n.L.acp.callerStale
             }
             AgentKind.LOCAL -> {}
             AgentKind.DSH -> (dshBackends[t.id] ?: vm.dshBackend).interrupt(t.id).onFailure { return "Could not stop: ${it.message}" }
@@ -612,8 +582,7 @@ object JarvisTasks {
     }
 
     private fun release(id: String) {
-        acpRoutes.remove(id)
-        acpCalls.remove(id)?.let{vm.acp.integrations.decline(it)}
+        if(find(id)?.agent==AgentKind.ACP)acp.release(id)
         claudeBackends.remove(id)?.let { runCatching { it.detach() } }
         openCodeBackends.remove(id)?.let { runCatching { it.stop() } }
         codexBackends.remove(id)?.let { runCatching { it.stop() } }
@@ -624,7 +593,7 @@ object JarvisTasks {
     }
 
     private fun isRunningNow(t: Task): Boolean = when (t.agent) {
-        AgentKind.ACP -> acpCalls.containsKey(t.id)
+        AgentKind.ACP -> acp.running(t.id)
         AgentKind.LOCAL -> false
         AgentKind.DSH -> dshBackends[t.id]?.isCurrentChatActivelyRunning?.value == true ||
             (vm.currentConversation.value?.id == t.id && vm.dshBackend.isCurrentChatActivelyRunning.value) ||
@@ -914,7 +883,7 @@ object JarvisTasks {
                     id = o.getString("id"), agent = agent, title = o.optString("title"), goal = o.optString("goal"),
                     project = o.optString("project"),
                     // a task that was working when the app closed is checked again (the chat may still be running)
-                    state = if(state.active&&agent==AgentKind.ACP)State.FAILED else if (state.active) State.STARTING else state,
+                    state = JarvisAcp.restored(agent,state),
                     createdAt = o.optLong("created", now), turnAt = if (state.active && agent != AgentKind.AGY) now else o.optLong("turn", now),
                     updatedAt = o.optLong("updated", now), progressAt = now,
                     seenRunning = agent == AgentKind.AGY && o.has("client") && o.optBoolean("seen"),

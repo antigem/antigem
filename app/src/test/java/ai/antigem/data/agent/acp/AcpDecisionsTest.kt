@@ -25,53 +25,61 @@ class AcpDecisionsTest {
         org.junit.Assume.assumeTrue(!peer.isNullOrEmpty())
         withAcpBridge(temp.newFolder()){api->
             val home=temp.newFolder()
-            val backend=AcpChatBackend(this,ChatSessionStore(),home,{api})
-            val profiles=backend.profiles
-            try {
-                val d=profiles.storage.save(decisionDraft(requireNotNull(peer),temp.newFolder(),version))
-                backend.startProfile(profiles.reviewTest(profiles.preflight(d),chat=true),backend::selectConversation)
-                val inbox=requireNotNull(backend.decisions.value)
-                assertTrue(backend.submit("one"))
-                val data=withTimeout(5000){inbox.inbox.first{it?.pending?.size==2}!!}
-                assertEquals("main",data.root)
-                assertEquals(d.id,data.profile)
-                assertEquals(2,backend.alerts.value?.pending?.size)
-                val form=data.pending.single { it.kind=="form" }
-                val external=data.pending.single {it.kind=="url"}
-                assertEquals("child",external.session)
-                assertEquals("agent.example",external.host)
-                assertNotEquals(form.ticket,external.ticket)
-                val values=AcpAnswers.defaults(form)
-                assertEquals(JsonPrimitive(false),values["safe"])
-                assertTrue(runCatching{AcpAnswers.review(form,values)}.isFailure)
-                val chosen=values.putText("count","2").putText("one","a")
-                    .putValue("many",JsonArray(listOf(JsonPrimitive("y")))).putText("project","Canary")
-                inbox.edit(form,chosen)
-                inbox.select(data.pending.indexOf(external))
-                inbox.open.value=false
-                inbox.refresh()
-                backend.openDecisions(data.chat)
-                assertTrue(inbox.open.value)
-                assertEquals(chosen,inbox.answers.value[form.ticket])
-                assertTrue(runCatching {inbox.answer(form.copy(proof="wrong"),"decline")}.isFailure)
-                var opened=0
-                if (version==1) inbox.answer(external,"decline")
-                else inbox.answer(external,"accept",opener={uri->assertEquals(external.url,uri);opened++})
-                assertEquals(if(version==1)0 else 1,opened)
-                val answer=AcpAnswers.review(form,chosen)
-                assertEquals(JsonPrimitive(2),answer["count"])
-                assertFalse("date" in answer)
-                assertEquals(JsonPrimitive(false),answer["safe"])
-                val bad=answer.putText("date","2025-02-30")
-                assertTrue(runCatching {inbox.answer(form,"accept",form=bad)}.isFailure)
-                assertEquals(1,inbox.inbox.value!!.pending.size)
-                inbox.answer(form,"accept",form=answer)
-                assertTrue(runCatching {inbox.answer(form,"accept",form=answer)}.isFailure)
-                withTimeout(5000){backend.isStreaming.first{!it}}
-                assertNull(backend.alerts.value)
-                assertTrue(inbox.answers.value.isEmpty())
-                assertTrue(home.walk().filter{it.isFile}.none{it.readText().contains("Canary")||it.readText().contains(external.url)})
-            } finally { backend.close() }
+            // Await the final event batch and its atomic snapshot rename
+            // before enumerating every file for private data.
+            val externalUrl=coroutineScope {
+                val backend=AcpChatBackend(this,ChatSessionStore(),home,{api})
+                val profiles=backend.profiles
+                try {
+                    val d=profiles.storage.save(decisionDraft(requireNotNull(peer),temp.newFolder(),version))
+                    backend.startProfile(profiles.reviewTest(profiles.preflight(d),chat=true),backend::selectConversation)
+                    val inbox=requireNotNull(backend.decisions.value)
+                    assertTrue(backend.submit("one"))
+                    val data=withTimeout(5000){inbox.inbox.first{it?.pending?.size==2}!!}
+                    assertEquals("main",data.root)
+                    assertEquals(d.id,data.profile)
+                    assertEquals(2,backend.alerts.value?.pending?.size)
+                    val form=data.pending.single { it.kind=="form" }
+                    val external=data.pending.single {it.kind=="url"}
+                    assertEquals("child",external.session)
+                    assertEquals("agent.example",external.host)
+                    assertNotEquals(form.ticket,external.ticket)
+                    val values=AcpAnswers.defaults(form)
+                    assertEquals(JsonPrimitive(false),values["safe"])
+                    assertTrue(runCatching{AcpAnswers.review(form,values)}.isFailure)
+                    val chosen=values.putText("count","2").putText("one","a")
+                        .putValue("many",JsonArray(listOf(JsonPrimitive("y")))).putText("project","Canary")
+                    inbox.edit(form,chosen)
+                    inbox.select(data.pending.indexOf(external))
+                    inbox.open.value=false
+                    inbox.refresh()
+                    backend.openDecisions(data.chat)
+                    assertTrue(inbox.open.value)
+                    assertEquals(chosen,inbox.answers.value[form.ticket])
+                    assertTrue(runCatching {inbox.answer(form.copy(proof="wrong"),"decline")}.isFailure)
+                    var opened=0
+                    if (version==1) inbox.answer(external,"decline")
+                    else inbox.answer(external,"accept",opener={uri->assertEquals(external.url,uri);opened++})
+                    assertEquals(if(version==1)0 else 1,opened)
+                    val answer=AcpAnswers.review(form,chosen)
+                    assertEquals(JsonPrimitive(2),answer["count"])
+                    assertFalse("date" in answer)
+                    assertEquals(JsonPrimitive(false),answer["safe"])
+                    val bad=answer.putText("date","2025-02-30")
+                    assertTrue(runCatching {inbox.answer(form,"accept",form=bad)}.isFailure)
+                    assertEquals(1,inbox.inbox.value!!.pending.size)
+                    inbox.answer(form,"accept",form=answer)
+                    assertTrue(runCatching {inbox.answer(form,"accept",form=answer)}.isFailure)
+                    withTimeout(5000){backend.isStreaming.first{!it}}
+                    assertNull(backend.alerts.value)
+                    assertTrue(inbox.answers.value.isEmpty())
+                    external.url
+                } finally { backend.close() }
+            }
+            assertTrue(home.walk().filter{it.isFile}.none{file ->
+                val text=file.readText()
+                text.contains("Canary") || text.contains(externalUrl)
+            })
         }
     }
 

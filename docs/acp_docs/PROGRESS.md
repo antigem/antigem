@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP19 active, paused for transfer to another PC.** 19/24 phases accepted, 58/72 numbered work items, 19/24 scenario groups and 19/24 exit reviews completed. [Partial evidence](EVIDENCE.md#acp19)
+**29 December 2026 · ACP19 accepted for scripted clients.** 20/24 phases accepted, 60/72 numbered work items, 20/24 scenario groups and 20/24 exit reviews completed. [Evidence](EVIDENCE.md#acp19-resumed-on-intel-macos)
 
-**Next step** — [Resume ACP19.1 and ACP19.2](#resume-acp19). Rebuild the test peers and repeat the interrupted Android check first. ACP18 (`cb5c6d2c`) is the last accepted phase.
+**Next step** — [ACP20 · Extension compatibility](ROADMAP.md#acp20).
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -31,7 +31,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp16"></a>[ACP16](ROADMAP.md#acp16) | Connect approved MCP services | Accepted | 3/3 | [T16 passed](EVIDENCE.md#acp16) | Reviewed |
 | <a id="acp17"></a>[ACP17](ROADMAP.md#acp17) | Show native children and return work | Accepted | 3/3 | [T17 passed](EVIDENCE.md#acp17) | Reviewed |
 | <a id="acp18"></a>[ACP18](ROADMAP.md#acp18) | Operate across devices and headless hosts | Accepted | 3/3 | [T18 passed](EVIDENCE.md#acp18) | Reviewed |
-| <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Active | 1/3 | [T19 partial](EVIDENCE.md#acp19) | Pending |
+| <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Accepted | 3/3 | [T19 passed](EVIDENCE.md#acp19-resumed-on-intel-macos) | Reviewed |
 | <a id="acp20"></a>[ACP20](ROADMAP.md#acp20) | Handle extensions and future releases | Planned | 0/3 | T20 pending | Pending |
 | <a id="acp21"></a>[ACP21](ROADMAP.md#acp21) | Finish daily use and self-service recovery | Planned | 0/3 | T21 pending | Pending |
 | <a id="acp22"></a>[ACP22](ROADMAP.md#acp22) | Prove interoperability and performance | Planned | 0/3 | T22 pending | Pending |
@@ -58,23 +58,15 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 
 <a id="resume-acp19"></a>
 
-### 29 December 2026 · ACP19 · PC handoff
+### 29 December 2026 · ACP19 · Resumed from `6d6329d1`
 
-Continue in **antiGem** on `acp_support`. Locate `ACP19: Checkpoint multi-agent chat and app callers for PC handoff` in local Git history. The owner asked to save unfinished work. Keep this commit intact and finish ACP19 in a separate local commit once [T19 and the exit review](ROADMAP.md#acp19) pass. Leave ACP20–23 pending until then. No push or publication. The sibling Rust agent's P20 remains paused.
+[Implementation and recovery](EXPERIENCE.md#acp19--app-callers-and-thread-transfers) · [Results and omissions](EVIDENCE.md#acp19-resumed-on-intel-macos)
 
-**What is already here**
+- **ACP19.1** · Android routes generic alerts to the live owner. Signed home links, project entry, Teams group turns and Jarvis management share the selected host. A task review authorizes one dedicated worker. A stopped or interrupted request cannot trigger a retry, speech, a fabricated review verdict or reassignment to a new manager. A private receipt lookup survives withdrawal.
+- **ACP19.2** · Both clients retain independent sessions, attribution and queues. A switch may leave a quota-limited account. The destination and any shared context are rechecked after the receipt write. Active specialist work blocks replacing the thread. Reopened history stays read-only.
+- **ACP19.3** · The test coordinator and Agent MCP use the same typed interface. Real Rust and native adapters remain outside this change. The sibling Rust phase stays paused.
 
-- **ACP19.1, partial.** Android's `ChatViewModel` installs Teams and Jarvis for an eligible live ACP chat. `AcpIntegrationsUi` handles individual permission and task review. `AcpTeamSession` and `TurnRunner` wait for an assignment result. `JarvisMcp`, `JarvisTasks` and `JarvisController` keep the requesting manager as owner. Home actions, widgets, chat links and the project picker have initial routes. Test these Android adapters separately from the shared service.
-- **ACP19.2, partial.** [AcpThread](../../app/src/main/java/ai/antigem/data/agent/acp/AcpThread.kt), `AcpThreadUi` and `AcpChatBackend` hold individual sessions, merge attributed messages for display and save transfer receipts. Android and desktop intercept interactive text after an explicit primary switch. Existing queues keep their own destination. Dedicated delegation still uses ACP17 assignments.
-- **ACP19.3, complete for the requested fake caller.** [AcpWorkService](../../app/src/main/java/ai/antigem/data/agent/acp/AcpIntegrations.kt) exposes route, request, receive and interrupt. `AcpAssignments.forCaller` and the Go bridge partition receipts by consumer. The coordinator and Agent MCP are test callers only. Native AGY and Codex keep their own adapters. No Rust implementation or new model service was added.
-
-**Remaining work in order**
-
-1. Follow the [fresh checkout commands and results](EVIDENCE.md#acp19). Check `AGENTS.md` and local changes first. The previous Android log ended before a final result. Do not count ACP18's Android XML as ACP19 evidence.
-2. **ACP19.1** · In `AgentNotifier`, `AttentionHub` and `AcpChatBackend.openDecisions`, cover pending specialist and worker approvals, app requests and unread reports. The existing collector watches only the root inbox. Keep notifications generic and open-only. Test the owning panel on cold start, hidden or stale links, malformed replies, widget availability, project selection and Local isolation.
-3. Exercise `AcpTeamSession` through `TurnRunner` with the scripted worker. Review the breadth of `TeamCore.setupFor` persona context, token exclusion and unsupported Teams direct messages. Test Jarvis start, stop, follow-up, manager isolation, ambiguous short task IDs, restart and revocation. Check that an unread report stays recoverable by its original owner if access changes between completion and acknowledgment. No automatic resubmission, second scheduler, spoken content or parent inference.
-4. **ACP19.2** · Verify leaving a quota-exhausted primary for a usable destination. Both currently pass through the same quota guard. Block exhausted destinations. Test an unavailable original, return with only missing messages, in-flight specialists when switching chats, and queue or context changes during the disk write in `AcpThread.send`. Preserve unsent drafts and receipts. Add a desktop `AcpChatPaneTest` that drives the actual picker, review and send controls.
-5. Finish T19, the [common checks](ACCEPTANCE.md#common) and recovery. Repeat Android, desktop and Go regressions with fresh fixtures. Record exact counts, skips and untested platforms. Recheck the [built-in guide](../../app/src/main/guide/app.md) and `EXPERIENCE.md` against final behavior. Update the checklist, ledger and both progress logs before committing the completed phase locally.
+The [original handoff](EVIDENCE.md#acp19) records the interrupted Linux checks. It remains in Git history. No push or publication.
 
 ### 29 December 2026 · ACP18
 

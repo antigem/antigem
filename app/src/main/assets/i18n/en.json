@@ -14961,6 +14961,8 @@
     "acp.callerCoordinator": "Local coordinator",
     "acp.callerAllow": "Allow task requests",
     "acp.callerDeny": "Withdraw access",
+    "acp.callerRecover": "Check interrupted reports",
+    "acp.callerRead": "Mark as read without sending",
     "acp.callerPending": "Review app request",
     "acp.callerBlocked": "Open a live ACP profile with delegation enabled. Choose App access and allow this caller.",
     "acp.callerScope": "This request belongs to one caller, account and project. Only its final public report will be returned.",

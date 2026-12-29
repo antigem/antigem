@@ -297,13 +297,13 @@ After ACP03, 10, 13–17 · [Design](ARCHITECTURE.md) · [Evidence](ACCEPTANCE.m
 
 After ACP17–18 · [Design](EXPERIENCE.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp19)
 
-**Active at the PC handoff.** Read the [remaining work](PROGRESS.md#resume-acp19) and [partial test results](EVIDENCE.md#acp19) before continuing. The first two items have code in the checkpoint.
+[Resumed from the PC handoff](PROGRESS.md#resume-acp19) · [Test scope and gaps](EVIDENCE.md#acp19-resumed-on-intel-macos)
 
-- [ ] **ACP19.1** Connect direct picker, queues, Teams, Jarvis, widgets, notifications, shortcuts and project actions to the same session service. Keep Local isolated and native account identities intact.
-- [ ] **ACP19.2** Support selecting a primary, directly addressing a specialist, requesting delegation, reviewed same-thread transfers and return to the original agent. Retain original attributions and queues.
+- [x] **ACP19.1** Connect direct picker, queues, Teams, Jarvis, widgets, notifications, shortcuts and project actions to the same session service. Keep Local isolated and native account identities intact.
+- [x] **ACP19.2** Support selecting a primary, directly addressing a specialist, requesting delegation, reviewed same-thread transfers and return to the original agent. Retain original attributions and queues.
 - [x] **ACP19.3** Define the typed service used later by the embedded Rust coordinator and Agent MCP. Exercise it with a local fake caller. Keep native AGY and Codex on their own adapters. Track real Rust and native integration separately.
-- [ ] **ACP19.T** T19 · Run a manual picker and a delegated assignment with zero parent API requests. Exercise Teams and Jarvis authorizations, an exhausted account, an unavailable original session and return with missing messages only.
-- [ ] **ACP19.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
+- [x] **ACP19.T** T19 · Run a manual picker and a delegated assignment with zero parent API requests. Exercise Teams and Jarvis authorizations, an exhausted account, an unavailable original session and return with missing messages only.
+- [x] **ACP19.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.
 
 **Recovery** — Disable a consumer separately. Keep the same work owner, unread reports and transcript. Never start a second scheduler.
 

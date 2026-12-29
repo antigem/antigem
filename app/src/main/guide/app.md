@@ -217,6 +217,8 @@ In a live ACP chat, open **Agents in this chat** → **Add a specialist**. Choos
 
 Choose **No earlier context**, **Missing messages**, **Select messages**, **Write a summary** or **All eligible messages**. Open **Review transfer** and check the account, project and **Exact outgoing text** before choosing **Send to this agent**. Check the text for information you want to keep private. Preparing the transfer makes no model request. Sending it can use the recipient’s quota.
 
+If the current account runs out of quota, finish pending work, then select a different agent and choose **Make primary**. If a transfer changes while you review it, review the current text again. Wait for an active specialist to finish or open that specialist and tap **Stop** before replacing the chat.
+
 To switch back, choose **Return to original** and review **Missing messages**. Use **Assignments** for a separate task with a report. Queued messages stay with the session that accepted them. If you can only view saved history, review a live session before sending again.
 
 ## Use ACP from Android
@@ -226,6 +228,10 @@ Choose **New ACP chat** from a home screen action to browse agents. In the proje
 To let Teams or Jarvis request a worker, enable **delegate** under the profile’s **Advanced** access limits and start a new chat. Open **App access** and turn on the caller for this session. For Teams group work, select ACP and the live project in the member editor. For Jarvis, request an ACP task for that project. Leave model and effort choices to the reviewed worker profile.
 
 Open **App access** to check the caller, task and context. Tap **Choose worker and review**. Select a worker on the same host and project. Check the outgoing text before tapping **Confirm this caller and worker**. Decline any request that includes private context you do not want to share. To stop new requests, turn off that caller and select **Withdraw access**.
+
+Tap a notification to open the original chat. Check the specialist or worker name before answering in the app. Teams supports group and task turns. Direct messages to ACP members are unavailable.
+
+If access changed or the app restarted, reopen the original agent session with the same account and project. In **App access**, allow the original caller again and select **Check interrupted reports**. Choose the original owner and assignment. Use **Mark as read without sending** after checking the result. If the report is unavailable, check the original task before starting another one.
 
 ## Share an ACP conversation with Device Link
 

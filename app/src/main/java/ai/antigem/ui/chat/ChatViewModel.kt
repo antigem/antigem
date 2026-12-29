@@ -535,7 +535,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 codexBackend.selectConversation(id)
             }
             AgentKind.ACP -> {
-                if (acp.conversations.value.none { it.id == id }) return
+                if (!acp.canSelect(id)) return
                 agyBackend.detach()
                 claudeBackend.detach()
                 openCodeBackend.detach()
@@ -648,7 +648,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val current = currentConversation.value
         if (current?.id == id && current.agent == agent) return true
         if (agent == AgentKind.ACP) {
-            if (acp.conversations.value.none { it.id == id }) return false
+            if (!acp.canSelect(id)) return false
             selectConversation(id, agent)
             return currentConversation.value?.id == id
         }

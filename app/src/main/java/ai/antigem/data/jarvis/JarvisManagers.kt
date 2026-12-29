@@ -349,7 +349,7 @@ object JarvisManagers {
             else {
                 append("your tasks:\n")
                 mine.take(10).forEach { t ->
-                    append("  - \"${t.title.take(40)}\" id ${t.id.take(8)}")
+                    append("  - \"${t.title.take(40)}\" id ${if(t.agent==AgentKind.ACP)t.id else t.id.take(8)}")
                     if (t.team.isNotBlank()) append(" · team ${t.team}")
                     append(" · ${t.agent.name.lowercase()} · ${t.state.label} · started ${ago(t.createdAt)} ago")
                     if (t.note.isNotBlank() && t.note != "Working") append(" · ${t.note.take(60)}")

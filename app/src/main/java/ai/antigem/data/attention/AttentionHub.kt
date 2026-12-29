@@ -1,6 +1,6 @@
 package ai.antigem.data.attention
 
-import ai.antigem.data.agent.acp.acpHash
+import ai.antigem.data.agent.acp.AcpNotice
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyBridgeService
 import ai.antigem.domain.model.AgentKind
@@ -103,18 +103,18 @@ object AttentionHub {
 
     /** Opens a chat only. Keep actual ticket secrets, subjects and answers
      * inside the generation-bound inbox. Called on this hub's dispatcher. */
-    internal fun acpInbox(value:ai.antigem.data.agent.acp.AcpInbox?) {
-        val prior=_chats.value
-        val kept=prior.filterValues { it.agent!=AgentKind.ACP }
-        if(value==null || value.pending.isEmpty() || !ai.antigem.data.agent.acp.AcpBinding.isAppId(value.chat)){
+    internal fun acpNotices(notices: List<AcpNotice>) {
+        val kept=_chats.value.filterValues { it.agent!=AgentKind.ACP }
+        val root=notices.firstOrNull()?.chat
+        if(root==null || !ai.antigem.data.agent.acp.AcpBinding.isAppId(root)){
             _chats.value=kept
             return
         }
-        val requests=value.pending.map { task ->
-            Item(task.ticket.encodeToByteArray().acpHash(),QUESTION,"ACP","","",emptyList(),task.created)
+        val requests=notices.filter { it.chat==root }.map {
+            Item(it.key,QUESTION,"ACP","","",emptyList(),it.since)
         }
-        val chat=ChatState(AgentKind.ACP,value.chat,WORKING,null,requests,requests.first().since,0,"","",++agySeq)
-        _chats.value=kept+(value.chat to chat)
+        val chat=ChatState(AgentKind.ACP,root,WORKING,null,requests,requests.first().since,0,"","",++agySeq)
+        _chats.value=kept+(root to chat)
     }
 
     // ------------------------------------------------------------------ the bridge's feed

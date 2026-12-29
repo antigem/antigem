@@ -58,7 +58,7 @@ private fun threadError(error:Exception)=when((error as? AcpFailure)?.reason){
     val input by thread.input.collectAsState()
     val primary by thread.primary.collectAsState()
     val lines by thread.lines.collectAsState()
-    var plan by remember{mutableStateOf<AcpTransferPlan?>(null)}
+    var plan by remember(input){mutableStateOf<AcpTransferPlan?>(null)}
     var issue by remember{mutableStateOf<String?>(null)}
     var busy by remember{mutableStateOf(false)}
     fun act(action:suspend ()->Unit){
@@ -114,7 +114,9 @@ private fun threadError(error:Exception)=when((error as? AcpFailure)?.reason){
                 thread.create().browse()
             }){Text(L.acp.threadAdd)}
         }else key(input){
-            var message by remember{mutableStateOf(input?.text.orEmpty())}
+            var message by remember{mutableStateOf(
+                if(input?.incoming==true)input?.text.orEmpty() else thread.draft(person.chat)
+            )}
             var mode by remember{mutableStateOf(if(person.chat==index.root&&primary!=index.root)"missing" else "fresh")}
             var summary by remember{mutableStateOf("")}
             var selected by remember{mutableStateOf(emptySet<String>())}
@@ -129,7 +131,12 @@ private fun threadError(error:Exception)=when((error as? AcpFailure)?.reason){
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     item{
-                        ProfileField(L.acp.threadQuestion,message,"thread-question",6,64000){if(!busy)message=it}
+                        ProfileField(L.acp.threadQuestion,message,"thread-question",6,64000){
+                            if(!busy){
+                                message=it
+                                thread.edit(person.chat,it)
+                            }
+                        }
                         if(person.chat!=primary)FilterChip(switch,{switch=!switch},enabled=!busy,label={Text(L.acp.threadUsePrimary)})
                         Text(L.acp.threadTransfer,style=MaterialTheme.typography.titleSmall)
                         val choices=listOf("fresh" to L.acp.threadFresh,"missing" to L.acp.threadMissing,

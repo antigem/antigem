@@ -2,6 +2,7 @@ package ai.antigem.data.attention
 
 import ai.antigem.data.agent.acp.AcpDecision
 import ai.antigem.data.agent.acp.AcpInbox
+import ai.antigem.data.agent.acp.notices
 import ai.antigem.domain.model.AgentKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -15,7 +16,7 @@ class AcpAttentionTest {
             description="private-details",url="https://private.example/path")
         val inbox=AcpInbox(chat,"generation","native","profile","private-alias","/private","host",true,listOf(req))
         try{
-            AttentionHub.acpInbox(inbox)
+            AttentionHub.acpNotices(inbox.notices(chat))
             val state=AttentionHub.chats.value.getValue(chat)
             assertEquals(AgentKind.ACP,state.agent)
             assertTrue(state.isWaiting)
@@ -25,7 +26,7 @@ class AcpAttentionTest {
             assertTrue(AttentionHub.answer(chat,"any","approve").isFailure)
             assertEquals(ChatAlertDelivery(false,true),chatAlertDelivery(false,true,true,true,true,true))
         }finally{
-            AttentionHub.acpInbox(null)
+            AttentionHub.acpNotices(emptyList())
         }
         assertNull(AttentionHub.chats.value[chat])
     }

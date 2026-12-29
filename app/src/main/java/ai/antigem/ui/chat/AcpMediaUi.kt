@@ -130,7 +130,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
             }
         }else if(message.isStreaming&&message.toolCalls.isEmpty()) Text(L.acp.awaitingResult,style=MaterialTheme.typography.bodySmall)
         message.attachments.forEach { file ->
-            key(file.id){AcpAttachmentRow(backend,message.conversationId,file)}
+            key(file.id){AcpAttachmentRow(owner,participant?.chat?:message.conversationId,file)}
         }
         if (!message.isStreaming&&message.content.isNotBlank()){
             ProfileRow {

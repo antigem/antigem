@@ -506,6 +506,7 @@ object JarvisMcp {
                 "jarvis_task_answer" -> {
                     val (t, err) = owned(args.optString("id"), caller)
                     if (t == null) return err!!
+                    if(t.agent==AgentKind.ACP)return error(ai.antigem.i18n.L.acp.callerWaiting)
                     text(JarvisController.answerTaskQuestion(t.id, args.optString("answer")))
                 }
                 "jarvis_task_stop" -> {
@@ -515,6 +516,13 @@ object JarvisMcp {
                 }
                 "jarvis_task_open" -> {
                     val t = JarvisTasks.find(args.optString("id").trim()) ?: return error("No task with that id.")
+                    if(t.agent==AgentKind.ACP){
+                        if(t.owner!=caller)return error(ai.antigem.i18n.L.acp.callerUnavailable)
+                        val service=vm.acp.integrations
+                        val call=JarvisTasks.acpCall(t)?:return error(ai.antigem.i18n.L.acp.callerUnavailable)
+                        if(!service.show(call,caller))return error(ai.antigem.i18n.L.acp.callerUnavailable)
+                        return text(ai.antigem.i18n.L.acp.callerTitle)
+                    }
                     vm.selectConversation(t.id)
                     vm.requestViewMode("CHAT")
                     text("Showing ${t.title}.")

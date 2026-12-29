@@ -99,7 +99,15 @@ object ChatTurns {
             else -> "…(earlier lines left out)\n"
         }
         val shown = lines.takeLast(WINDOW)
-        val notes = buildString {
+        // A reviewed external turn receives only this conversation. Native
+        // prompts also contain private life notes and tool instructions.
+        val external=session is ai.antigem.data.teams.engine.AcpTeamSession
+        val notes = if(external)buildString {
+            appendLine("Reply in the group chat \"${chat.title}\".")
+            shown.forEach { appendLine(format(it,m)) }
+            letters.filter { it.kind in setOf("message","answer","report","question") }
+                .forEach { appendLine(it.text) }
+        } else buildString {
             if ((c.engine.personaInMessage(m.agentKind) && r0.setupHash != setup.key) || r0.setupHash.isBlank()) {
                 appendLine("Your identity and rules (keep them for this whole chat):")
                 appendLine(setup.persona)
@@ -120,7 +128,7 @@ object ChatTurns {
             appendLine(letters.filter { it.kind == "message" }.joinToString(" ") { it.text }.ifBlank { "Continue in this chat." })
             append(CHAT_RULES)
         }
-        val prompt = PromptExpansion.hidden(notes) + "Your turn in \"${chat.title}\"."
+        val prompt = if(external)notes else PromptExpansion.hidden(notes) + "Your turn in \"${chat.title}\"."
         c.turnState[sessionId] = 0L
         c.setWorking(m.id, "in ${chat.title}")
         val out = try {

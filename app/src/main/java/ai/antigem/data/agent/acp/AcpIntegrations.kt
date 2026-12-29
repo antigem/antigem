@@ -1,5 +1,9 @@
 package ai.antigem.data.agent.acp
 
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
@@ -38,6 +42,7 @@ internal interface AcpWorkService {
 internal class AcpCall(
     val input:AcpCallRequest,val route:AcpRoute,val work:AcpAssignments,
 ) {
+    val created=System.currentTimeMillis()
     val stage=MutableStateFlow(AcpCallStage.REVIEW)
     val result=CompletableDeferred<AcpCallResult>()
     val consumed=AtomicBoolean(false)
@@ -48,10 +53,90 @@ internal class AcpCall(
     var expiry:Job?=null
 }
 
+// Persist the lookup coordinates before starting work. No prompt, report,
+// viewer, credentials or permission survives here. The host independently
+// checks the original session, account, project, revision and consumer.
+@Serializable internal data class AcpReturnKey(
+    val caller:AcpCaller, val owner:String, val request:String, val origin:String,
+    val route:String, val assignment:String,
+) {
+    val consumer get()=callerToken(caller,owner,request,route,origin)
+}
+private fun callerToken(caller:AcpCaller,owner:String,id:String,route:String,chat:String) =
+    listOf(caller.name,owner,id,route,chat).joinToString("\u0000").encodeToByteArray().acpHash()
+
+private class AcpReturns(directory:File) {
+    private val file=directory.canonicalFile.resolve("acp/app-returns.json")
+    private fun read():List<AcpReturnKey>{
+        require(file.absoluteFile==file.canonicalFile)
+        if(!file.exists())return emptyList()
+        return Json.decodeFromString<List<AcpReturnKey>>(
+            file.inputStream().acpBounded(2*1024*1024).decodeToString(throwOnInvalidSequence=true)
+        ).also{require(it.size<=512)}
+    }
+    private fun save(keys:List<AcpReturnKey>){
+        val bytes=Json.encodeToString(keys).encodeToByteArray()
+        if(keys.size>512||bytes.size>2*1024*1024)throw AcpFailure("limit")
+        file.acpReplace(bytes)
+    }
+    @Synchronized fun add(key:AcpReturnKey){
+        val current=read()
+        if(current.any{it.consumer==key.consumer})throw AcpFailure("conflict")
+        save(current+key)
+    }
+    @Synchronized fun list(route:String)=read().filter{it.route==route}
+    @Synchronized fun remove(key:AcpReturnKey){
+        val keys=read()
+        if(key in keys)save(keys-key)
+    }
+}
+
 /** The caller may ask. A new reviewed worker and an explicit task decision
  * are required every time. No raw viewer, secret or decision capability
  * leaves this service. The original consumer owns the only completion. */
-internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService {
+internal class AcpIntegrations(private val scope:CoroutineScope,directory:File):AcpWorkService {
+    private val returns=AcpReturns(directory)
+    val unread=MutableStateFlow<List<AcpReturnKey>>(emptyList())
+    val inspected=MutableStateFlow<Pair<AcpReturnKey,AcpReport>?>(null)
+    private suspend fun forget(key:AcpReturnKey) {
+        withContext(Dispatchers.IO){returns.remove(key)}
+        unread.update{it-key}
+        if(inspected.value?.first==key)inspected.value=null
+    }
+    suspend fun listUnread(){
+        val session=current.value?:throw AcpFailure("stale")
+        val keys=withContext(Dispatchers.IO){returns.list(session.key)}
+        if(current.value!=session)throw AcpFailure("stale")
+        unread.value=keys.filter { key ->
+            route(key.caller)==session && active.value.none { call ->
+                call.input.id==key.request && call.stage.value !in setOf(AcpCallStage.COMPLETE,AcpCallStage.STOPPED)
+            }
+        }
+    }
+    suspend fun inspect(key:AcpReturnKey,caller:AcpCaller,owner:String,ack:Boolean=false):AcpReport {
+        val session=route(caller)?:throw AcpFailure("denied")
+        fun checkOwner(){
+            if(key !in unread.value || key.owner!=owner || key.caller!=caller ||
+                key.route!=session.key || route(caller)!=session)throw AcpFailure("denied")
+        }
+        checkOwner()
+        val work=requireNotNull(source).forCaller(key.consumer)
+        try {
+            val report=work.get(key.assignment)
+            checkOwner()
+            require(report.id==key.assignment)
+            if(ack){
+                require(inspected.value==(key to report) && !report.active)
+                if(report.ready){
+                    val group=work.claim(listOf(report.id),true)
+                    checkOwner()
+                    work.acknowledge(group)
+                }
+                forget(key)
+            }else inspected.value=key to report
+            return report
+        }finally{work.close()}
+    }
     var installed:Set<AcpCaller> = emptySet()
     val allowed=MutableStateFlow<Set<AcpCaller>>(emptySet())
     val current=MutableStateFlow<AcpRoute?>(null)
@@ -62,11 +147,13 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
     private var binding:(()->Boolean)?=null
     private val ids=mutableSetOf<String>()
 
-    fun bind(route:AcpRoute,work:AcpAssignments,valid:()->Boolean){
+    @Synchronized fun bind(route:AcpRoute,work:AcpAssignments,valid:()->Boolean){
         clear()
         source=work;binding=valid;current.value=route
     }
-    fun clear(){
+    @Synchronized fun clear(){
+        unread.value=emptyList()
+        inspected.value=null
         binding=null
         source=null
         current.value=null
@@ -77,12 +164,14 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
         panel.value=false
         ids.clear()
     }
-    fun enable(caller:AcpCaller,on:Boolean){
+    @Synchronized fun enable(caller:AcpCaller,on:Boolean){
         if(on){
             require(caller in installed&&current.value!=null&&binding?.invoke()==true)
             allowed.value=allowed.value+caller
         }else{
             allowed.value=allowed.value-caller
+            unread.update{rows->rows.filterNot{it.caller==caller}}
+            if(inspected.value?.first?.caller==caller)inspected.value=null
             active.value.filter{it.input.caller==caller}.forEach{cancel(it,true)}
         }
     }
@@ -98,13 +187,12 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
             AcpDocuments.sensitive("",input.task+input.context+input.criteria))throw AcpFailure("denied")
         if(!input.id.matches(Regex("[a-zA-Z0-9_-]{1,128}"))||input.id in ids||ids.size>=512||
             active.value.count{it.stage.value !in setOf(AcpCallStage.COMPLETE,AcpCallStage.STOPPED)}>=5)throw AcpFailure("conflict")
-        val token=listOf(input.caller.name,input.owner,input.id,route.key,route.chat)
-            .joinToString("\u0000").encodeToByteArray().acpHash()
+        val token=callerToken(input.caller,input.owner,input.id,route.key,route.chat)
         val work=source?.forCaller(token)?:throw AcpFailure("stale")
         val call=AcpCall(input,route,work)
         ids+=input.id
         active.update{list->list.filter{it.stage.value !in setOf(AcpCallStage.COMPLETE,AcpCallStage.STOPPED)}+call}
-        if(selected.value==null)selected.value=call
+        if(selected.value?.let{it !in active.value}!=false)selected.value=call
         panel.value=true
         call.expiry=scope.launch{
             delay(10*60*1000L)
@@ -115,6 +203,14 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
     private fun authorized(call:AcpCall,caller:AcpCaller=call.input.caller,owner:String=call.input.owner){
         if(call !in active.value||call.input.caller!=caller||call.input.owner!=owner||route(caller)!=call.route||
             call.stage.value==AcpCallStage.STOPPED)throw AcpFailure("stale")
+    }
+    @Synchronized fun show(call:AcpCall,owner:String):Boolean{
+        if(call.input.caller!=AcpCaller.JARVIS || owner!=call.input.owner || call !in active.value ||
+            route(AcpCaller.JARVIS)!=call.route || call.stage.value in setOf(AcpCallStage.COMPLETE,AcpCallStage.STOPPED))
+            return false
+        selected.value=call
+        panel.value=true
+        return true
     }
     fun choose(call:AcpCall):AcpChatBackend{
         authorized(call)
@@ -137,6 +233,9 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
         require(call.review===plan&&call.stage.compareAndSet(AcpCallStage.SELECTING,AcpCallStage.RUNNING))
         call.expiry?.cancel()
         try{
+            val key=AcpReturnKey(call.input.caller,call.input.owner,call.input.id,call.route.chat,call.route.key,plan.id)
+            withContext(Dispatchers.IO){returns.add(key)}
+            authorized(call)
             val report=call.work.start(plan)
             call.assignment=report.id
             authorized(call)
@@ -170,6 +269,10 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
             authorized(call,caller,owner)
             call.stage.value=AcpCallStage.COMPLETE
             call.work.close()
+            if(call.delivery!=null) {
+                val key=AcpReturnKey(caller,owner,call.input.id,call.route.chat,call.route.key,result.assignment)
+                scope.launch { runCatching { forget(key) } }
+            }
             return result
         }catch(e:Exception){
             call.stage.value=AcpCallStage.STOPPED
@@ -178,7 +281,9 @@ internal class AcpIntegrations(private val scope:CoroutineScope):AcpWorkService 
         }
     }
     override fun interrupt(call:AcpCall,caller:AcpCaller,owner:String){
-        authorized(call,caller,owner)
+        // Losing the ability to start new work must not prevent a stop.
+        if(call !in active.value || call.input.caller!=caller || call.input.owner!=owner ||
+            current.value!=call.route)throw AcpFailure("stale")
         cancel(call,true)
     }
     fun decline(call:AcpCall){cancel(call,true)}

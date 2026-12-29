@@ -382,12 +382,71 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun pickerAndTransferReviewSendOnlyToChosenSpecialist(){
+        val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
+        org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
+        val home=temp.newFolder()
+        val project=temp.newFolder()
+        withAcpBridge(temp.newFolder()){endpoint->
+            val api=ai.antigem.data.agent.acp.AcpSendCounts(endpoint)
+            var mounted by mutableStateOf(true)
+            lateinit var owner:DesktopAcp
+            compose.setContent {
+                if(mounted)DesktopTheme(DesktopAppearancePrefs()){
+                    val scope=rememberCoroutineScope()
+                    owner=remember{DesktopAcp(scope,home){api}}
+                    DisposableEffect(owner){onDispose{owner.close()}}
+                    LaunchedEffect(owner){
+                        ai.antigem.data.agent.acp.openWork(owner.chat,ai.antigem.data.agent.acp.workDraft(requireNotNull(peer),project,2,"primary"))
+                        val thread=owner.chat.thread.value!!
+                        ai.antigem.data.agent.acp.openWork(thread.create(),ai.antigem.data.agent.acp.workDraft(peer,project,1,"expert"))
+                        owner.visible.value=true
+                    }
+                    if(owner.visible.collectAsState().value)Box(Modifier.size(760.dp,690.dp)){AcpChatPane(owner)}
+                }
+            }
+            fun click(label:String){
+                waitFor(label)
+                val node=compose.onNodeWithText(label)
+                if(!node.isDisplayed())node.performScrollTo()
+                node.assertIsDisplayed().performClick()
+            }
+            try {
+                compose.waitUntil(10000){compose.onAllNodesWithTag("acp-thread").fetchSemanticsNodes().isNotEmpty()}
+                compose.onNodeWithTag("acp-thread").performClick()
+                click(L.acp.threadPin)
+                click(L.acp.backToList)
+                waitFor("expert")
+                compose.onAllNodesWithText(L.acp.threadDirect)[1].performScrollTo().performClick()
+                waitFor(L.acp.threadQuestion)
+                compose.onNodeWithTag("thread-question").performScrollTo().performTextInput("public direct")
+                click(L.acp.threadUsePrimary)
+                click(L.acp.threadReview)
+                waitFor(L.acp.threadReviewData)
+                val thread=owner.chat.thread.value!!
+                val specialist=thread.index.value.people.last().chat
+                check(thread.people.value.values.all{it.messages.value.isEmpty()})
+                click(L.acp.threadSend)
+                compose.waitUntil(10000){thread.primary.value==specialist && !thread.people.value.getValue(specialist).isStreaming.value}
+                check(owner.chat.messages.value.isEmpty())
+                check(api.prompts.toList()==listOf(specialist))
+                check(api.starts.isEmpty())
+                check(thread.index.value.transfers.single().accepted)
+                check(thread.people.value.getValue(specialist).messages.value.last().content=="Public answer by expert")
+            }finally{
+                compose.runOnIdle{mounted=false}
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun assignmentReviewReturnsOnlyAfterConfirmation() {
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())
         val home=temp.newFolder()
         val project=temp.newFolder()
-        withAcpBridge(temp.newFolder()) { api ->
+        withAcpBridge(temp.newFolder()) { endpoint ->
+            val api=ai.antigem.data.agent.acp.AcpSendCounts(endpoint)
             var mounted by mutableStateOf(true)
             compose.setContent {
                 if(mounted) DesktopTheme(DesktopAppearancePrefs()){
@@ -421,6 +480,8 @@ class AcpChatPaneTest {
                 compose.onNodeWithText(L.common.cancel).performClick()
                 waitFor(L.acp.assignReady)
                 compose.onNodeWithText(L.acp.assignDelivered).assertDoesNotExist()
+                check(api.prompts.isEmpty())
+                check(api.starts.size==1)
             } finally {
                 compose.runOnIdle{mounted=false}
                 compose.waitForIdle()

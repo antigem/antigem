@@ -56,9 +56,18 @@ internal class AcpThreadStore(private val directory:File){
         val index=Json.decodeFromString<AcpThreadIndex>(source.inputStream().acpBounded(4*1024*1024).decodeToString(throwOnInvalidSequence=true))
         require(index.version==1&&index.root==root&&index.people.first().chat==root&&index.people.size<=6)
         require(index.people.distinctBy{it.chat}.size==index.people.size&&index.transfers.size<=512)
+        val ids=index.people.map{it.chat}.toSet()
+        require(index.transfers.distinctBy{it.id}.size==index.transfers.size)
+        require(index.transfers.all { mark ->
+            mark.sender in ids && mark.destination in ids && mark.question.length<=64000 &&
+                mark.positions.size<=1024 && mark.positions.all{it.length==64}
+        })
         for(p in index.people){
             val bound=requireNotNull(identities.binding(p.chat))
-            require(bound.parent==null && bound.profile==p.profile&&bound.revision==p.revision&&bound.target.host.installation==p.host)
+            require(bound.parent==null && bound.peer!=null && bound.profile==p.profile &&
+                bound.revision==p.revision && bound.target.host.installation==p.host &&
+                p.host==index.people.first().host && bound.target.protocol==p.dialect &&
+                (bound.target.account.id?:"no-login")==p.account)
         }
         return index
     }
@@ -96,6 +105,8 @@ internal object AcpThreadProjection{
             "summary"->{require(summary.isNotBlank()&&!AcpDocuments.sensitive("",summary));emptyList()}
             else->emptyList()
         }
+        // Bound the projection before serializing a potentially large history.
+        if(include.sumOf { it.message.content.length }>64000)throw AcpFailure("limit")
         val context=when{
             mode=="summary"->summary
             include.isNotEmpty()->buildJsonArray{
@@ -130,6 +141,13 @@ internal class AcpThread(
     val lines=MutableStateFlow<List<AcpThreadLine>>(emptyList())
     val open=MutableStateFlow(false)
     val readOnly=saved.isNotEmpty()
+    // Never let a notification replace a draft meant for another agent.
+    private val drafts=mutableMapOf<String,String>()
+    fun draft(target:String)=drafts[target].orEmpty()
+    fun edit(target:String,text:String){
+        require(target in people.value && text.length<=64000)
+        if(text.isBlank())drafts.remove(target) else drafts[target]=text
+    }
     private val watching=mutableListOf<Job>()
     private val serial=Mutex()
     private var review:AcpTransferPlan?=null
@@ -152,7 +170,15 @@ internal class AcpThread(
         return factory().also{candidate.value=it}
     }
     fun discard(){candidate.value?.close();candidate.value=null}
-    suspend fun attach(next:AcpChatBackend){
+    // A new root would dispose every specialist. Keep the thread alive
+    // while a prompt, review or receipt is still outstanding.
+    fun busy() = serial.isLocked || people.value.values.any { chat ->
+        chat !== owner && (chat.isStreaming.value || chat.alerts.value != null ||
+            chat.queueTurn.value != null || chat.activity.value.background.isNotEmpty() ||
+            chat.activity.value.branches.nodes.values.any { !it.historical && it.phase != "idle" })
+    }
+
+    suspend fun attach(next:AcpChatBackend)=serial.withLock {
         require(next===candidate.value&&!readOnly&&!closed)
         val person=next.participant()
         val previous=index.value
@@ -169,26 +195,30 @@ internal class AcpThread(
     }
     fun compose(target:String){
         require(people.value.containsKey(target))
-        input.value=AcpThreadInput(target)
+        if(input.value?.target!=target){
+            review=null
+            input.value=AcpThreadInput(target,draft(target))
+        }
         open.value=true
     }
     /** Only an explicit primary switch reroutes an interactive text draft.
      * Queued sends and tool-originated text bypass this interception. */
     fun intercept(text:String):Boolean{
         if(closed||primary.value==index.value.root||text.isBlank())return false
+        review=null
         input.value=AcpThreadInput(primary.value,text,true)
         open.value=true
         return true
     }
-    private fun participant(id:String):AcpParticipant{
+    private fun participant(id:String, departing:Boolean=false):AcpParticipant{
         val next=people.value[id]?:throw AcpFailure("target_gone")
         val stored=index.value.people.single{it.chat==id}
-        next.transferBoundary(stored)
+        next.transferBoundary(stored,departing)
         return next.participant()
     }
     fun prepare(target:String,question:String,mode:String,selection:Set<String> = emptySet(),summary:String="",switch:Boolean=false):AcpTransferPlan{
-        if(closed||readOnly)throw AcpFailure("stale")
-        if(switch)participant(primary.value)
+        if(closed||readOnly||serial.isLocked)throw AcpFailure("stale")
+        if(switch)participant(primary.value,departing=true)
         val selected=participant(target)
         publish()
         return AcpThreadProjection.plan(index.value,lines.value,selected,question,mode,selection,summary,switch).also{review=it}
@@ -196,37 +226,64 @@ internal class AcpThread(
     suspend fun send(plan:AcpTransferPlan)=serial.withLock{
         if(review!==plan||closed||readOnly)throw AcpFailure("stale")
         review=null
-        val target=participant(plan.target.chat)
-        if(plan.becomePrimary)participant(primary.value)
-        publish()
-        val now=AcpThreadProjection.plan(index.value,lines.value,target,plan.question,plan.mode,plan.selection,plan.summary,plan.becomePrimary)
-        if(now.copy(messageID=plan.messageID)!=plan)throw AcpFailure("stale")
+        val source=primary.value
+        val draft=input.value
+        val original=index.value
+        val target=plan.target
+        fun revalidate(){
+            if(closed || primary.value!=source || input.value!==draft || index.value!==original)
+                throw AcpFailure("stale")
+            if(plan.becomePrimary)participant(source,departing=true)
+            val current=participant(target.chat)
+            publish()
+            val now=AcpThreadProjection.plan(original,lines.value,current,plan.question,plan.mode,
+                plan.selection,plan.summary,plan.becomePrimary)
+            if(now.copy(messageID=plan.messageID)!=plan)throw AcpFailure("stale")
+        }
+        revalidate()
         val destination=requireNotNull(people.value[target.chat])
-        val mark=AcpTransferMark(primary.value,target.chat,plan.messageID,plan.question,plan.positions)
-        val pending=index.value.copy(transfers=index.value.transfers+mark)
+        val mark=AcpTransferMark(source,target.chat,plan.messageID,plan.question,plan.positions)
+        val pending=original.copy(transfers=original.transfers+mark)
         withContext(Dispatchers.IO){disk.save(pending)}
-        if(closed||participant(target.chat)!=target)throw AcpFailure("stale")
+        // Both queues and the reviewed projection may have changed during IO.
+        try {
+            revalidate()
+        } catch (e:Exception) {
+            withContext(NonCancellable+Dispatchers.IO){disk.save(original)}
+            throw e
+        }
         index.value=pending
         val delivery=QueueDelivery(PendingMessage(plan.outgoing,emptyList(),plan.messageID))
-        if(!destination.submit(plan.outgoing,delivery,emptyList())||delivery.result.await()!=QueueDeliveryResult.ACCEPTED)
-            throw AcpFailure("review_required")
-        val accepted=pending.copy(transfers=pending.transfers.dropLast(1)+mark.copy(accepted=true))
-        withContext(NonCancellable+Dispatchers.IO){disk.save(accepted)}
-        if(!closed){
-            index.value=accepted
-            if(plan.becomePrimary)primary.value=target.chat
-            if(input.value?.incoming==true)owner.acceptedDraft.value=input.value?.text
-            input.value=null
-            open.value=false
-            publish()
+        if(!destination.submit(plan.outgoing,delivery,emptyList()))throw AcpFailure("review_required")
+        // The backend owns submission once started. A dismissed sheet must
+        // not abandon a successful receipt or automatically replay a send.
+        withContext(NonCancellable){
+            if(withTimeoutOrNull(60000){delivery.result.await()}!=QueueDeliveryResult.ACCEPTED)throw AcpFailure("review_required")
+            val accepted=pending.copy(transfers=original.transfers+mark.copy(accepted=true))
+            withContext(Dispatchers.IO){disk.save(accepted)}
+            if(!closed){
+                index.value=accepted
+                if(plan.becomePrimary)primary.value=target.chat
+                if(drafts[target.chat]==plan.question)drafts.remove(target.chat)
+                if(input.value===draft){
+                    if(draft?.incoming==true && draft.target==target.chat)owner.acceptedDraft.value=draft.text
+                    input.value=null
+                    open.value=false
+                }
+                publish()
+            }
         }
     }
     fun returnToOriginal(){
+        if(serial.isLocked)throw AcpFailure("boundary")
+        participant(primary.value,departing=true)
         participant(index.value.root)
+        review=null
         primary.value=index.value.root
     }
     fun close(){
         closed=true
+        drafts.clear()
         watching.forEach(Job::cancel)
         discard()
         people.value.values.filter{it!==owner}.forEach{it.close()}

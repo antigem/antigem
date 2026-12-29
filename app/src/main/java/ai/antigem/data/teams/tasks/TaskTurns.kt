@@ -1,6 +1,7 @@
 package ai.antigem.data.teams.tasks
 
 import ai.antigem.data.remote.PromptExpansion
+import ai.antigem.data.teams.engine.AcpTeamSession
 import ai.antigem.data.teams.Letter
 import ai.antigem.data.teams.Member
 import ai.antigem.data.teams.Place
@@ -77,7 +78,13 @@ object TaskTurns {
         TaskEngine.update(t)
         val first = t.attempts == 1
         val needsBrief = first || freshSession
-        val notes = buildString {
+        val external=session is AcpTeamSession
+        val notes = if(external)buildString {
+            appendLine(t.brief)
+            t.doneWhen?.let { appendLine("Done when: $it") }
+            if(t.qa.isNotBlank())appendLine(t.qa)
+            letters.filter { it.kind!="task" }.forEach { appendLine(it.text) }
+        } else buildString {
             if ((c.engine.personaInMessage(m.agentKind) && row.setupHash.isBlank()) || row.setupHash.isBlank()) {
                 appendLine("Your identity and rules (keep them for this whole chat):")
                 appendLine(c.setupFor(m, row.id, TeamTurns.healthy(m), work = true).persona)
@@ -108,7 +115,7 @@ object TaskTurns {
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "on task #${t.num}")
         val out = try {
-            TurnRunner.run(session, PromptExpansion.hidden(notes) + visible)
+            TurnRunner.run(session, if(external)"$visible\n$notes" else PromptExpansion.hidden(notes) + visible)
         } finally {
             c.turnState[row.id] = System.currentTimeMillis()
             c.setWorking(m.id, null)
@@ -118,7 +125,7 @@ object TaskTurns {
         c.countTurn(m.id, userWork = c.db.task(t.rootId)?.requester == "user")
         val evidence = evidenceOf(msgs)
         val finalNativeId = session.currentNativeId
-        c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m), work = true).key, lastTurnAt = out.endedAt,
+        c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = (session as? AcpTeamSession)?.setupKey ?: c.setupFor(m, row.id, TeamTurns.healthy(m), work = true).key, lastTurnAt = out.endedAt,
             lastLifeSeq = c.db.lastLifeSeq(m.id), contextTokens = if (msgs.isNotEmpty()) FreshChats.estimateTokens(msgs) else row.contextTokens))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         t = c.db.task(t.id) ?: return
@@ -135,7 +142,7 @@ object TaskTurns {
             c.db.pendingLetters().any { l -> l.to == m.id && l.taskId == t.id && letters.none { it.id == l.id } } ->
                 TaskEngine.update(t.copy(status = TaskStatus.WAITING, note = "reading new reports"))
             out.status == "done" && out.text.isNotBlank() -> TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
-            t.attempts < 2 -> {
+            !external && t.attempts < 2 -> {
                 // a cut turn runs once more (never after an outward action: Phase 4's broker marks those)
                 TaskEngine.update(t.copy(status = TaskStatus.TODO, note = "retrying after: ${out.error?.take(80) ?: out.status}"))
                 TaskEngine.dispatchIfReady(c.db.task(t.id)!!)
@@ -147,7 +154,7 @@ object TaskTurns {
     private suspend fun reviewTurn(m: Member, t: TeamTask) {
         if (t.status != TaskStatus.REVIEW) return
         val (row, session, _) = sessionFor(m, t, work = false) ?: return
-        val notes = buildString {
+        val notes = if(session is AcpTeamSession)"" else buildString {
             if (row.setupHash.isBlank()) {
                 appendLine("Your identity and rules (keep them for this whole chat):")
                 appendLine(c.setupFor(m, row.id, TeamTurns.healthy(m)).persona)
@@ -172,17 +179,26 @@ object TaskTurns {
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "reviewing #${t.num}")
         val out = try {
-            TurnRunner.run(session, PromptExpansion.hidden(notes) + "Review task #${t.num}: ${t.title}")
+            val prompt=if(session is AcpTeamSession)buildString {
+                appendLine("Review task #${t.num}: ${t.title}")
+                appendLine(t.brief)
+                t.doneWhen?.let { appendLine("Done when: $it") }
+                appendLine(t.qa)
+                appendLine("Unverified result: ${t.result.take(4000)}")
+                append("Answer PASS or ISSUES followed by the issues.")
+            }else PromptExpansion.hidden(notes) + "Review task #${t.num}: ${t.title}"
+            TurnRunner.run(session,prompt)
         } finally {
             c.turnState[row.id] = System.currentTimeMillis()
             c.setWorking(m.id, null)
         }
         val finalNativeId = session.currentNativeId
-        c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
+        c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = (session as? AcpTeamSession)?.setupKey ?: c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         val verdict = out.text.removePrefix("[${m.name}]").trim()
         c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\"", sessionId = row.id)
         if (out.status == "done" && verdict.isNotBlank()) TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, verdict)
+        else if(session is AcpTeamSession)TaskEngine.failed(c.db.task(t.id) ?: return,out.error ?: out.status)
         else TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, "PASS (the reviewer could not check: ${out.error ?: out.status})")
     }
 

@@ -91,7 +91,10 @@ internal class WindowNavigation(
         val id = visitId
         if (history.activeMode == AppViewMode.CHAT && mode == AppViewMode.CHAT && chat != null) {
             val current = vm.currentConversation.value
-            if (current?.id == chat.id && current.agent == chat.agent && TeamsNav.mainChatId.value == null) return
+            if (current?.id == chat.id && current.agent == chat.agent && TeamsNav.mainChatId.value == null) {
+                if(chat.agent==AgentKind.ACP)vm.acp.openDecisions(chat.id)
+                return
+            }
         }
         if (chat != null) rememberMainChat()
         if (history.activeMode != mode || chat != null) leaving()

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import ai.antigem.data.agent.acp.attention
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -250,7 +251,7 @@ object AgentNotifier {
             _vibrateNeeds.value = p.getBoolean("vibrate_needs_you", true)
         }
         AttentionHub.scope.launch { AttentionHub.chats.collect { onChats(it) } }
-        AttentionHub.scope.launch { viewModel.acp.alerts.collect { AttentionHub.acpInbox(it) } }
+        AttentionHub.scope.launch { viewModel.acp.attention().collect { AttentionHub.acpNotices(it) } }
         AttentionHub.scope.launch {
             combine(viewModel.currentConversation, AttentionHub.appVisible) { c, visible -> c?.id to visible }
                 .distinctUntilChanged()
@@ -382,7 +383,7 @@ object AgentNotifier {
     private val editTools = setOf("Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "write", "patch", "item/fileChange/requestApproval", "applyPatchApproval")
 
     /** One line: what the chat waits for. */
-    fun describe(item: Item): String = when (item.kind) {
+    fun describe(item: Item): String = if (item.tool=="ACP" && item.text.isEmpty()) L.acp.needsYou else when (item.kind) {
         AttentionHub.QUESTION -> item.text.takeIf { it.isNotBlank() }?.let { L.attention.notifier.asksValue(it) } ?: L.attention.notifier.asksAQuestion
         AttentionHub.PLAN -> L.attention.notifier.planReady
         else -> {

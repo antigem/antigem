@@ -437,6 +437,7 @@ object TeamCore {
     /** "Make this chat Raj's": an existing chat of the member's agent becomes one of its DM topics from the next message on. */
     fun adoptChat(nativeId: String, memberId: String): Result<Unit> = runCatching {
         val m = member(memberId) ?: error("No member")
+        require(m.agentKind!=AgentKind.ACP){ai.antigem.i18n.L.acp.callerTeamUnsupported}
         require(db.sessionByNative(nativeId) == null) { "This chat already belongs to a member" }
         val conv = vm.allConversations.value.firstOrNull { it.id == nativeId } ?: error("Chat not found")
         require(conv.agent == m.agentKind) { "${m.name} works on another agent" }
@@ -573,8 +574,9 @@ object TeamCore {
     }
 
     internal fun setupFor(m: Member, sessionId: String, h: MemberHealth.Status, work: Boolean = false): EngineRunner.Setup {
+        if(m.agentKind==AgentKind.ACP)return ai.antigem.data.teams.engine.AcpTeamSession.setup(m,sessionId,h)
         val shared = engine.sharedTools(m.agentKind)
-        val token = if(m.agentKind==AgentKind.ACP)"" else TeamSecret.token(sessionId)
+        val token = TeamSecret.token(sessionId)
         val persona = Persona.build(Persona.Input(
             member = m,
             soul = files.readMemberFile(m.id, "SOUL.md"),

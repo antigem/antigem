@@ -67,6 +67,24 @@ private fun callerName(kind:AcpCaller)=when(kind){
                         },enabled=!busy,modifier=Modifier.testTag("allow-"+kind.name).semantics{stateDescription=kind.name})
                     }
                 }
+                val unread by service.unread.collectAsState()
+                val inspected by service.inspected.collectAsState()
+                if(allowed.isNotEmpty())TextButton(enabled=!busy,onClick={act{service.listUnread()}}){
+                    Text(L.acp.callerRecover)
+                }
+                unread.forEach { lookup ->
+                    OutlinedButton(enabled=!busy,onClick={act{service.inspect(lookup,lookup.caller,lookup.owner)}}){
+                        Text(callerName(lookup.caller)+" · "+AcpContent.visible(lookup.owner)+" · "+lookup.assignment.takeLast(8))
+                    }
+                    inspected?.takeIf { it.first==lookup }?.second?.let { report ->
+                        Text(if(report.active)L.acp.working else AcpContent.visible(report.outcome))
+                        if(report.partial||report.uncertain||report.truncated)Text(L.acp.callerStale)
+                        Text(AcpContent.visible(report.text))
+                        if(!report.active)TextButton(enabled=!busy,onClick={act{
+                            service.inspect(lookup,lookup.caller,lookup.owner,ack=true)
+                        }}){Text(L.acp.callerRead)}
+                    }
+                }
                 HorizontalDivider()
                 Text(L.acp.callerCount,style=MaterialTheme.typography.titleMedium)
                 active.forEach{call->

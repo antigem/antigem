@@ -104,22 +104,11 @@ object HomeLinks {
     fun parse(uri: Uri?): Target? {
         if (uri == null || uri.scheme != SCHEME) return null
         val seg = uri.pathSegments
-        if (seg.firstOrNull().equals("ACP", true)) {
-            if(uri.query!=null||uri.fragment!=null)return null
-            return when(uri.authority){
-                "new" -> if(seg.size==1)Target.NewChat(AgentKind.ACP)else null
-                "chat" -> seg.getOrNull(1)?.takeIf{seg.size==2&&ai.antigem.data.agent.acp.AcpBinding.isAppId(it)}
-                    ?.let{Target.Chat(AgentKind.ACP,it)}
-                else -> null // ACP questions and replies always require the live app.
-            }
-        }
-        if(uri.authority in setOf("chat","reply")&&seg.getOrNull(1)?.let{ai.antigem.data.agent.acp.AcpBinding.isAppId(it)}==true)return null
-        fun agent(s: String?): AgentKind? = AgentKind.entries.firstOrNull { it.name.equals(s, true) }
+        if (uri.authority in setOf("new","reply","chat"))
+            return chatTarget(uri.authority,seg,uri.query!=null || uri.fragment!=null)
         return runCatching {
             when (uri.authority) {
-                "chat" -> Target.Chat(agent(seg.getOrNull(0)) ?: return null, seg.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null)
-                "reply" -> Target.Reply(agent(seg.getOrNull(0)) ?: return null, seg.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null)
-                "new" -> Target.NewChat(agent(seg.getOrNull(0)))
+
                 "page" -> Target.OpenPage(Page.entries.firstOrNull { it.name.equals(seg.getOrNull(0), true) } ?: return null)
                 "web" -> Target.Web(uri.getQueryParameter("u")?.takeIf { it.isNotBlank() } ?: return null)
                 "script" -> Target.Script(
@@ -139,6 +128,26 @@ object HomeLinks {
                 else -> null
             }
         }.getOrNull()
+    }
+
+    internal fun chatTarget(authority:String?,seg:List<String>,extra:Boolean):Target? {
+        if (seg.firstOrNull().equals("ACP", true)) {
+            if(extra)return null
+            return when(authority){
+                "new" -> if(seg.size==1)Target.NewChat(AgentKind.ACP)else null
+                "chat" -> seg.getOrNull(1)?.takeIf{seg.size==2&&ai.antigem.data.agent.acp.AcpBinding.isAppId(it)}
+                    ?.let{Target.Chat(AgentKind.ACP,it)}
+                else -> null // ACP questions and replies always require the live app.
+            }
+        }
+        if(authority in setOf("chat","reply")&&seg.getOrNull(1)?.let{ai.antigem.data.agent.acp.AcpBinding.isAppId(it)}==true)return null
+        fun agent(s: String?): AgentKind? = AgentKind.entries.firstOrNull { it.name.equals(s, true) }
+        return when(authority){
+                "chat" -> Target.Chat(agent(seg.getOrNull(0)) ?: return null, seg.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null)
+                "reply" -> Target.Reply(agent(seg.getOrNull(0)) ?: return null, seg.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null)
+                "new" -> Target.NewChat(agent(seg.getOrNull(0)))
+                else -> null
+        }
     }
 
     /**

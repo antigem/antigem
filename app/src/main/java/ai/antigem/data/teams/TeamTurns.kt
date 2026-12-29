@@ -44,6 +44,8 @@ object TeamTurns {
         onSent: ((nativeId: String) -> Unit)? = null
     ): TurnReply = lock(m0.id).withLock {
         val profile = c.member(m0.id) ?: return@withLock TurnReply("failed", "", "The member was deleted", null, null, 0)
+        if (profile.agentKind==ai.antigem.domain.model.AgentKind.ACP || m0.agentKind==ai.antigem.domain.model.AgentKind.ACP)
+            return@withLock TurnReply("failed","",ai.antigem.i18n.L.acp.callerTeamUnsupported,null,null,0)
         var old = when {
             newTopic -> null
             topicId != null -> c.db.session(topicId)?.takeIf { !it.archived && it.memberId == profile.id && it.place == Place.DM }
@@ -242,6 +244,10 @@ object TeamTurns {
         val conv = c.vm.currentConversation.value?.takeIf { it.id == chatId } ?: return text
         c.takeEmptyChatLink(chatId)?.let { memberId ->
             val profile = c.member(memberId) ?: return text
+            if (profile.agentKind==ai.antigem.domain.model.AgentKind.ACP || conv.agent==ai.antigem.domain.model.AgentKind.ACP) {
+                ai.antigem.ui.components.AppToastHelper.showToast(ai.antigem.i18n.L.acp.callerTeamUnsupported)
+                return null
+            }
             val m = c.screenMember(profile, conv.agent)
             startOnScreen(conv, m, text, newTopic = true)
             return null

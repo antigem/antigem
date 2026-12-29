@@ -36,12 +36,15 @@ object TurnRunner {
         onSent: (() -> Unit)? = null, onProgress: (EngineSession.Snapshot) -> Unit = {}
     ): Outcome {
         val startedAt = System.currentTimeMillis()
+        if(s is ai.antigem.data.teams.engine.AcpTeamSession){
+            if(onSent!=null)return Outcome("failed","",ai.antigem.i18n.L.acp.callerTeamUnsupported,false,startedAt,startedAt)
+            return s.runTurn(text,startedAt,timing.maxMs,onProgress)
+        }
         val before = runCatching { s.messages().size }.getOrDefault(s.snapshot().messageCount)
         if (onSent == null) s.send(text) else {
             s.sendForDisplay(text)
             onSent()
         }
-        if(s is ai.antigem.data.teams.engine.AcpTeamSession)return s.collect(startedAt,timing.maxMs,onProgress)
         var seenRunning = false
         var lastSig = ""
         var progressAt = startedAt
