@@ -1,7 +1,8 @@
 package ai.antigem.data.agent.acp
 
 import java.io.File
-import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -41,10 +42,17 @@ internal class AcpDraftCache(
 
     suspend fun read(id: String): AcpTextDraft? = withContext(io) {
         current(id) ?: synchronized(files) {
-            val file = path(id)
-            if (file.exists()) Json.decodeFromString<AcpTextDraft>(
-                file.inputStream().acpBounded(700000).decodeToString(throwOnInvalidSequence=true)
-            ) else null
+            // A reopened cache has its own monitor. Another writer may
+            // clear the file at any time. Open once and treat only absence
+            // as empty, preserving decode, access and other storage errors.
+            val input = try {
+                Files.newInputStream(path(id).toPath())
+            } catch (_: NoSuchFileException) {
+                return@synchronized null
+            }
+            Json.decodeFromString<AcpTextDraft>(
+                input.acpBounded(700000).decodeToString(throwOnInvalidSequence=true)
+            )
         }
     }
 
@@ -59,7 +67,7 @@ internal class AcpDraftCache(
                 try {
                     val f=path(pair.first)
                     if (pair.second.text.isEmpty()) {
-                        if (f.exists() && !f.delete()) throw IOException()
+                        Files.deleteIfExists(f.toPath())
                     } else f.acpReplace(Json.encodeToString(pair.second).encodeToByteArray())
                 } catch (_: Exception) { report() }
                 synchronized(this) { if (queued[pair.first]==pair.second) queued.remove(pair.first) }

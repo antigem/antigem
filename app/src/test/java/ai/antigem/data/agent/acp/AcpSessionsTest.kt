@@ -106,6 +106,36 @@ class AcpSessionsTest {
         reopened.close()
     }
 
+    @Test fun concurrentDraftClearIsAbsenceButDamageIsNot()=runBlocking {
+        val root=temp.newFolder()
+        val chat="acp-"+java.util.UUID.randomUUID()
+        val path=root.resolve("acp/composer/$chat.json")
+        val cache=AcpDraftCache(root,this,Dispatchers.IO){fail("draft reader must not write")}
+        val value=AcpTextDraft("retained",2,5)
+        val bytes=Json.encodeToString(AcpTextDraft.serializer(),value).encodeToByteArray()
+        path.acpReplace(bytes)
+        try{
+            assertEquals(value,cache.read(chat))
+            val writer=launch(Dispatchers.IO){
+                repeat(120){
+                    java.nio.file.Files.deleteIfExists(path.toPath())
+                    path.acpReplace(bytes)
+                }
+            }
+            do {
+                val observed=cache.read(chat)
+                assertTrue(observed==null || observed==value)
+            }while(writer.isActive)
+            writer.join()
+            assertEquals(value,cache.read(chat))
+            path.acpReplace("broken".encodeToByteArray())
+            assertTrue(runCatching{cache.read(chat)}.isFailure)
+            assertEquals("broken",path.readText())
+            java.nio.file.Files.delete(path.toPath())
+            assertNull(cache.read(chat))
+        }finally{cache.close()}
+    }
+
     @Test fun immediateSnapshotsIncludeEveryOriginalTimestamp() {
         val root=temp.newFolder()
         val sink=AcpHistory(root)

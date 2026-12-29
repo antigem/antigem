@@ -1,0 +1,52 @@
+schema	recipient	method	guard	component	direction_and_generation	related_test	related_result	conformance
+schema-v1.39.1	agent	auth/status	auth.status	account.go	pass	TestAuthExpiryDoesNotResendInsertedWork	pass	unverified
+schema-v1.39.1	agent	authenticate	advertised auth method	account.go	pass	TestAccountsAndRevocation	pass	unverified
+schema-v1.39.1	agent	initialize	requested dialect	wire.go	pass	TestNegotiation	pass	unverified
+schema-v1.39.1	agent	logout	logout capability or v2 methods	account.go	pass	TestAccountsAndRevocation	pass	unverified
+schema-v1.39.1	agent	session/cancel	matching submission	session.go	pass	TestTurnAndApproval	pass	unverified
+schema-v1.39.1	agent	session/close	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v1.39.1	agent	session/delete	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v1.39.1	agent	session/list	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v1.39.1	agent	session/load	scoped replay or resume	sessions.go	pass	TestReplayBoundaries	pass	unverified
+schema-v1.39.1	agent	session/new	approved roots and account	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v1.39.1	agent	session/options	provisional options only	controls.go	pass	TestControlRefreshAndExplicitAcceptance	pass	unverified
+schema-v1.39.1	agent	session/prompt	exclusive turn and receipt	session.go	pass	TestPreviewAndV1RemainIndependent	pass	unverified
+schema-v1.39.1	agent	session/resume	scoped replay or resume	sessions.go	pass	TestReplayBoundaries	pass	unverified
+schema-v1.39.1	agent	session/set_config_option	current advertised choice	controls.go	pass	TestSessionControlsAndDependentOptions	pass	unverified
+schema-v1.39.1	agent	session/set_mode	current advertised choice	controls.go	pass	TestSessionControlsAndDependentOptions	pass	unverified
+schema-v1.39.1	agent	session/set_title	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v1.39.1	client	auth/status_update	auth.status	account.go	pass	TestAuthExpiryDoesNotResendInsertedWork	pass	unverified
+schema-v1.39.1	client	elicitation/complete	known URL flow	dispatch.go	pass	TestSimultaneousChildFormAndURL	pass	unverified
+schema-v1.39.1	client	elicitation/create	form or URL review	forms.go	pass	TestFormTypeAndPrivacy	pass	unverified
+schema-v1.39.1	client	fs/read_text_file	root and read grant	textfile.go	pass	TestReadTextRangesAndEditor	pass	unverified
+schema-v1.39.1	client	fs/write_text_file	revision and write grant	textfile.go	pass	TestAtomicTextAndRecovery	pass	unverified
+schema-v1.39.1	client	session/request_permission	live ticket and option	decision.go	pass	TestDecisionRaceAndCancellation	pass	unverified
+schema-v1.39.1	client	session/update	announced session and dialect	dispatch.go	pass	TestBoundedMixedHistory	pass	unverified
+schema-v1.39.1	client	terminal/create	approved argv and workspace	terminal.go	pass	TestTerminalPlanScope	pass	unverified
+schema-v1.39.1	client	terminal/kill	owned handle	terminal.go	pass	TestTerminalCancelWaitAndRelease	pass	unverified
+schema-v1.39.1	client	terminal/output	owned bounded tail	terminal.go	pass	TestTerminalOutputAndDescendants	pass	unverified
+schema-v1.39.1	client	terminal/release	owned handle	terminal.go	pass	TestTerminalCancelWaitAndRelease	pass	unverified
+schema-v1.39.1	client	terminal/wait_for_exit	owned handle	terminal.go	pass	TestTerminalCancelWaitAndRelease	pass	unverified
+schema-v1.39.1	protocol	$/cancel_request	same generation and ID	dispatch.go	pass	TestCancellationAndLateAnswers	pass	unverified
+schema-v2.0.0-beta.9	agent	auth/login	advertised auth method	account.go	pass	TestAccountsAndRevocation	pass	unverified
+schema-v2.0.0-beta.9	agent	auth/logout	logout capability or v2 methods	account.go	pass	TestAccountsAndRevocation	pass	unverified
+schema-v2.0.0-beta.9	agent	auth/status	auth.status	account.go	pass	TestAuthExpiryDoesNotResendInsertedWork	pass	unverified
+schema-v2.0.0-beta.9	agent	initialize	requested dialect	wire.go	pass	TestNegotiation	pass	unverified
+schema-v2.0.0-beta.9	agent	session/cancel	matching submission	session.go	pass	TestTurnAndApproval	pass	unverified
+schema-v2.0.0-beta.9	agent	session/close	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v2.0.0-beta.9	agent	session/delete	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v2.0.0-beta.9	agent	session/list	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v2.0.0-beta.9	agent	session/new	approved roots and account	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v2.0.0-beta.9	agent	session/options	provisional options only	controls.go	pass	TestControlRefreshAndExplicitAcceptance	pass	unverified
+schema-v2.0.0-beta.9	agent	session/prompt	exclusive turn and receipt	session.go	pass	TestPreviewAndV1RemainIndependent	pass	unverified
+schema-v2.0.0-beta.9	agent	session/resume	scoped replay or resume	sessions.go	pass	TestReplayBoundaries	pass	unverified
+schema-v2.0.0-beta.9	agent	session/set_config_option	current advertised choice	controls.go	pass	TestSessionControlsAndDependentOptions	pass	unverified
+schema-v2.0.0-beta.9	agent	session/set_title	peer method and session owner	sessions.go	pass	TestSessionHistoryLifecycle	pass	unverified
+schema-v2.0.0-beta.9	agent	terminal/cancel	per-item marker	items.go	pass	TestLiveItemPatchesAndChildCancellation	pass	unverified
+schema-v2.0.0-beta.9	agent	tool_call/cancel	per-item marker	items.go	pass	TestLiveItemPatchesAndChildCancellation	pass	unverified
+schema-v2.0.0-beta.9	client	auth/status_update	auth.status	account.go	pass	TestAuthExpiryDoesNotResendInsertedWork	pass	unverified
+schema-v2.0.0-beta.9	client	elicitation/complete	known URL flow	dispatch.go	pass	TestSimultaneousChildFormAndURL	pass	unverified
+schema-v2.0.0-beta.9	client	elicitation/create	form or URL review	forms.go	pass	TestFormTypeAndPrivacy	pass	unverified
+schema-v2.0.0-beta.9	client	session/request_permission	live ticket and option	decision.go	pass	TestDecisionRaceAndCancellation	pass	unverified
+schema-v2.0.0-beta.9	client	session/update	announced session and dialect	dispatch.go	pass	TestBoundedMixedHistory	pass	unverified
+schema-v2.0.0-beta.9	protocol	$/cancel_request	same generation and ID	dispatch.go	pass	TestCancellationAndLateAnswers	pass	unverified

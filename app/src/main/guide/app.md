@@ -227,6 +227,8 @@ Open a child’s pending decision to review its request under the correct parent
 
 Enable **delegate** under the parent profile’s **Advanced** access limits. In its new chat, open **Assignments** → **Assign a task**. Choose and review a new worker session. Use an isolated project when the worker can write files, run commands or call external tools. Each program can use its own account and operating system permissions.
 
+Keep the worker private. If you shared it after review, open **Device Link** and choose **Withdraw this conversation**. Review the worker again before assigning the task. Withdrawing the share does not restore the old review.
+
 Enter the task and any acceptance criteria. Add only the context the worker needs. Choose **Wait for the report**, **Keep the report for later** or **Notify only**. Use the same **Report group** name to review several results together. Evidence and extra public detail are optional. Review the recipient, project and complete task before **Start assignment**. Open the worker’s own pending request for approvals. **Stop waiting** leaves it running. **Interrupt assignment** asks it to stop.
 
 Return to **Assignments** for progress and results. Background work or a pending approval can delay the report. Check remaining work before accepting a partial result. A host-observed change is separate from a worker’s claim. **Send to parent** shows exactly what the original parent will receive. Confirming sends one new message and can use model quota. Receiving a report alone makes no model request. If delivery is uncertain, check the original conversation before retrying.

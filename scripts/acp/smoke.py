@@ -30,15 +30,22 @@ class Host:
 
 
 @contextlib.contextmanager
-def isolated(binary):
-    with tempfile.TemporaryDirectory() as home:
+def isolated(binary, *, fixture_home=None, preview_off=False):
+    # Rehearsal can reuse its own closed disposable home. No operator
+    # profile path is accepted by the command-line interfaces.
+    location = tempfile.TemporaryDirectory() if fixture_home is None else contextlib.nullcontext(fixture_home)
+    with location as home:
+        home = str(Path(home).resolve(strict=True))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         host = Host(port, home)
         argv = [str(Path(binary).resolve(strict=True)), "--bind", "127.0.0.1", "--port", str(port),
                 "--no-hub", "--no-opencode", "--no-claude", "--no-codex", "--no-dsh", "--no-agy-patch"]
-        proc = subprocess.Popen(argv, cwd=home, env={"HOME": home, "PATH": os.defpath},
+        environment = {"HOME": home, "PATH": os.defpath}
+        if preview_off:
+            environment["ANTIGEM_ACP_DISABLE_PREVIEW"] = "1"
+        proc = subprocess.Popen(argv, cwd=home, env=environment,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             for _ in range(150):
@@ -51,6 +58,7 @@ def isolated(binary):
                     time.sleep(0.04)
             else:
                 raise RuntimeError("bridge never ready")
+            host.pid = proc.pid
             yield host
         finally:
             proc.terminate()
@@ -62,7 +70,7 @@ def isolated(binary):
                 raise
 
 
-def check(host, dialect=1):
+def check(host, dialect=1, observe=None):
     if "fixture" not in host.post("inspect")["profiles"]:
         raise RuntimeError("offline example missing")
     chat = "acp-" + str(uuid.uuid4())
@@ -72,12 +80,16 @@ def check(host, dialect=1):
     viewer = bound["viewer"]
     if bound["version"] != dialect or viewer["chat"] != chat:
         raise RuntimeError("wrong binding")
+    if observe:
+        observe("ready")
     host.post("heartbeat", viewer=viewer)
     host.post("detach", viewer=viewer)
     host.post("snapshot", viewer=viewer, expect=409)
     current = host.post("attach", viewer=viewer)
     if viewer["generation"] != current["generation"] or viewer["lease"] == current["lease"]:
         raise RuntimeError("unexpected lease")
+    if observe:
+        observe("reattached")
     after = {"generation": current["generation"], "seq": 0}
     for choice in ("allow_once", "reject_once", "cancel"):
         nonce = str(uuid.uuid4())
@@ -112,6 +124,8 @@ def check(host, dialect=1):
             raise RuntimeError("wrong result")
         if choice != "cancel" and (len(text) != 2 or tools != ["pending", "completed" if choice == "allow_once" else "failed"]):
             raise RuntimeError("missing text or tool update")
+        if observe:
+            observe(choice)
         if host.post("receipt", viewer=current, nonce=nonce)["state"] != outcome:
             raise RuntimeError("lost receipt")
     host.post("stop", viewer=current)

@@ -1,4 +1,4 @@
-"""Linux-only local compiler comparison. No agent process, account, pairing or IP listener."""
+"""Linux and macOS idle bridge comparison. No agent process, account, pairing or IP listener."""
 import json
 import os
 from pathlib import Path
@@ -13,6 +13,7 @@ import uuid
 
 def sample(program):
     with tempfile.TemporaryDirectory(prefix="acp-", dir="/tmp") as state, socket.socket(socket.AF_UNIX) as owner:
+        state = str(Path(state).resolve())
         ident = str(uuid.uuid4())
         owner.bind(os.path.join(state, ident + ".sock"))
         owner.listen(1)
@@ -31,8 +32,11 @@ def sample(program):
                     raise RuntimeError("unexpected bridge role")
                 ready_us = (time.monotonic_ns() - start) // 1000
                 time.sleep(0.25)
-                fields = dict(s.split(":", 1) for s in Path(f"/proc/{proc.pid}/status").read_text().splitlines())
-                rss = int(fields["VmRSS"].split()[0])
+                if sys.platform == "darwin":
+                    rss = int(subprocess.check_output(["ps", "-p", str(proc.pid), "-o", "rss="], timeout=5))
+                else:
+                    fields = dict(s.split(":", 1) for s in Path(f"/proc/{proc.pid}/status").read_text().splitlines())
+                    rss = int(fields["VmRSS"].split()[0])
                 conn.sendall(b"stop\n")
                 if proc.wait(timeout=5):
                     raise RuntimeError("unclean shutdown")

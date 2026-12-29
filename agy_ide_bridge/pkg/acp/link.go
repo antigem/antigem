@@ -416,6 +416,9 @@ func (m *Manager) publishConversation(runtime *devicelink.Runtime, view Viewer, 
 		c.public = &publicFeed{revision: 1, mask: newWorkCapture(r)}
 	}
 	c.mu.Unlock()
+	// Any earlier worker review was made for an unshared conversation.
+	// Withdrawal must not bring that authority back.
+	r.assignmentPlan = nil
 	r.shared = target
 	target.active.Store(true)
 	m.mu.Unlock()

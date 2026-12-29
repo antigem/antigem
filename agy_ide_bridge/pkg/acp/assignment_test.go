@@ -411,3 +411,53 @@ func TestAssignmentReservesWritableWorkspace(t *testing.T) {
 		t.Fatal("worker not stopped")
 	}
 }
+
+func TestLinkedWorkerDoesNotConsumePendingAssignment(t *testing.T) {
+	l := host(t)
+	parent := workSession(t, l, "parent", PreviewOnly, false)
+	worker := workSession(t, l, "prospective", Stable, false)
+	request := taskRequest(parent, worker, "private assignment")
+	plan := runAssignment(t, l, "review", request).(AssignmentPreview)
+	request.Review = plan.Review
+	portal := linkPortal(t)
+	share, err := l.m.publishConversation(portal.Runtime, worker, l.a.Actor, LinkAction{Slot: 1, Read: true, Write: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer share.withdraw()
+	if !share.holdWriter(true) {
+		t.Fatal("unable to grant viewer")
+	}
+	if _, err = l.m.assignmentOperation(t.Context(), "assignment_start", request, l.a.Actor, "app"); err == nil {
+		t.Fatal("started despite competing writer")
+	}
+	l.m.mu.Lock()
+	w := l.m.jobs[worker.Chat]
+	changed := w.assignment != nil || w.contextSent || w.turn != "" || w.assignmentPlan != nil
+	l.m.mu.Unlock()
+	if changed {
+		t.Fatal("denied start consumed the worker")
+	}
+	request.Assignment.ID = plan.ID
+	if _, e := l.m.receipt(worker, l.a.Actor, plan.ID); !errors.Is(e, ErrStale) {
+		t.Fatal("denied start reserved a submission", e)
+	}
+	if _, err = l.m.assignmentOperation(t.Context(), "assignment_get", request, l.a.Actor, "app"); !errors.Is(err, ErrStale) {
+		t.Fatal("denied start recorded a report", err)
+	}
+	if !share.holdWriter(false) {
+		t.Fatal("withdraw writer")
+	}
+	if _, err = l.m.assignmentOperation(t.Context(), "assignment_review", request, l.a.Actor, "app"); err == nil {
+		t.Fatal("shared viewer improperly accepted as a private worker")
+	}
+	share.withdraw()
+	if _, err = l.m.assignmentOperation(t.Context(), "assignment_start", request, l.a.Actor, "app"); err == nil {
+		t.Fatal("review survived sharing")
+	}
+	newer := startAssignment(t, l, parent, worker, "public task")
+	result := runAssignment(t, l, "wait", newer).(AssignmentReport)
+	if result.Text != "Public answer by prospective" || result.ID == plan.ID {
+		t.Fatal("fresh review did not recover the original worker")
+	}
+}

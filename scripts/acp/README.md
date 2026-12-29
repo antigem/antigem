@@ -71,3 +71,59 @@ python3 -B scripts/acp/compatibility.py --compare "$candidate"
 The inventory covers each draft method by recipient, each changed capability and each discriminator or enum difference. Each fixture switch is independent. Repeat `--probe` to emit additional inert inputs. The switch cannot change the bridge. Review descriptions, ordering rules and transport changes even if the type shape stays stable. A different input digest, retired item, addition or changed obligation returns status 1. A malformed candidate fails closed. Specifying the original `spec` as candidate after a trial should yield no changes. Use `ledger.py --compare` for the detailed before and after values.
 
 `TestDraftSurfacesDoNotGrantAuthority` reads the checked-in method maps at test time. Keep the repository layout intact. Run `go test -race ./pkg/acp/...` from the bridge. Promotion requires the [review gates](../../docs/acp_docs/PROTOCOL.md#acp20-compatibility-review), including new typed handlers. Editing a switch or changing a pin cannot add wire semantics.
+
+## ACP22 reproduction
+
+The [measurement record](../../docs/acp_docs/qualification/README.md) distinguishes declarations, method checks, synthetic operation tests, SDK examples and actual vendor trials. Use the [three executable fixture instructions](../../docs/acp_docs/EVIDENCE.md#resume-checks-on-a-linux-development-pc) with a canonical private temporary directory. On macOS use a path without the `/tmp` alias. Keep the Unix socket path short. `out` below must be outside the working tree. Use Go 1.27.5 with the reviewed modules already cached and the current app version embedded. No real account, package installation, external command arguments or network listener other than loopback is needed.
+
+### SDK comparison
+
+```sh
+export GOPROXY=off GOMAXPROCS=2
+export ANTIGEM_ACP_IRONPARK="$out/dual-agent" ANTIGEM_ACP_CODER="$out/coder-agent"
+(
+    cd scripts/acp/probe
+    for choice in local ironpark coder
+    do
+        go test -mod=readonly -tags "$choice" -count=1 -json -bench BenchmarkV1Reply -benchtime=10000x . >"$out/$choice.json"
+    done
+    go build -mod=readonly -o "$ANTIGEM_ACP_IRONPARK" github.com/ironpark/acp-go/examples/dual-agent
+    go build -mod=readonly -o "$ANTIGEM_ACP_CODER" github.com/coder/acp-go-sdk/example/agent
+)
+python3 -B scripts/acp/interop.py --bridge "$ANTIGEM_ACP_TEST_BRIDGE" --ironpark "$ANTIGEM_ACP_IRONPARK" --coder "$ANTIGEM_ACP_CODER"
+```
+
+Use only the pinned, unmodified examples. The tests reject the Coder example's edit option. They do not visit any site or open a terminal. `AcpInteroperabilityTest` uses the same two binaries from both JVM clients. The process cases skip explicitly when the example paths are absent. Inspect the XML. The benchmarks measure small decoder functions, not product latency.
+
+### Evidence and stress tests
+
+```sh
+(
+    cd agy_ide_bridge
+    go test -p 1 -tags acpstress -count=1 -json ./... >"$out/go.json"
+    go test -race -count=1 -tags acpstress -timeout=12m -json ./pkg/acp -run 'TestBoundedMixedHistory|TestHundredWorkerReturns|TestSlowReaderUnderTerminalFlood|TestBaselineMethodFence|TestHundredReattachmentsDuringApproval' >"$out/pressure.json"
+    GOMAXPROCS=1 GOMEMLIMIT=32MiB go test -tags acpstress -count=3 -v ./pkg/acp -run 'TestBoundedMixedHistory|TestSlowReaderUnderTerminalFlood|TestOptionsScale'
+)
+python3 -B scripts/acp/test_qualification.py
+python3 -B scripts/acp/test_study.py
+python3 -B scripts/acp/qualification.py --go "$out/go.json"
+python3 -B scripts/acp/qualification.py --go "$out/go.json" --show rows >"$out/ledger.jsonl"
+python3 -B scripts/acp/qualification.py --show combinations >"$out/routes.jsonl"
+python3 -B scripts/acp/record_matrix.py --go "$out/go.json" --go "$out/pressure.json" --protocol "$candidate" --candidate "$registry" "$out/review"
+```
+
+Use independently retrieved pinned sources as `candidate` and a private copy of the untrusted public registry snapshot as `registry`. The candidate directory must match the existing lock. Evidence joins reject an incomplete or failed ACP package. Each method row keeps a separate direction and generation assertion, a related test outcome and its unverified whole-operation status. Each definition links to its referring methods when available. Unclassified items and missing proofs stay open. The recorder refuses to overwrite previous evidence. Keep raw test streams private.
+
+### Local resource tests
+
+```sh
+python3 -B scripts/acp/idle.py "$before" "$ANTIGEM_ACP_TEST_BRIDGE"
+python3 -B scripts/acp/workload.py --bridge "$ANTIGEM_ACP_TEST_BRIDGE" --cycles 100 --seconds 1800 >"$out/soak.jsonl"
+python3 -B scripts/acp/workload.py --summary "$out/soak.jsonl"
+```
+
+Use the same compiler and flags for the previous trusted bridge and the candidate. The idle check accepts Linux and macOS. The soak uses POSIX ps for KiB and reports numbers only. It alternates v1 and v2 and checks the unmodified local smoke sequence on every cycle. At five checkpoints it requires exactly one direct child of the test bridge. After stopping it requires zero. Readiness includes review, refusal and a successful launch. Schedule time is a minimum, not a latency guarantee. Timing includes local competition. No simulated quantity may be substituted for a physical measurement.
+
+### Closed-copy recovery
+
+Run `python3 -B scripts/acp/rollback.py "$before" "$ANTIGEM_ACP_TEST_BRIDGE"` with a trusted compatible previous bridge and the local candidate. The script creates a disposable home, keeps the original and rollback copies separate, stops the server while the inert example needs a decision and checks the unconfirmed receipt, stale lease and v1-only restart. No existing operator profile is accepted. This does not exercise an installed APK or change the selected release channel.

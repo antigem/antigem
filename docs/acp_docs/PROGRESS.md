@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP21 active, live evidence pending.** 21/24 phases accepted, 65/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp21)
+**29 December 2026 · ACP21–22 live evidence pending.** 21/24 phases accepted, 65/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp22)
 
-**Next step** — [ACP21 · Daily use and self-service recovery](ROADMAP.md#acp21).
+**Next step** — [ACP21 guided trials](REPAIR_TESTS.md) and [ACP22 qualification](qualification/README.md).
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -34,7 +34,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Accepted | 3/3 | [T19 passed](EVIDENCE.md#acp19-resumed-on-intel-macos) | Reviewed |
 | <a id="acp20"></a>[ACP20](ROADMAP.md#acp20) | Handle extensions and future releases | Accepted | 3/3 | [T20 passed](EVIDENCE.md#acp20) | Reviewed |
 | <a id="acp21"></a>[ACP21](ROADMAP.md#acp21) | Finish daily use and self-service recovery | Evidence pending | 2/3 | [T21 partial](EVIDENCE.md#acp21) | Pending |
-| <a id="acp22"></a>[ACP22](ROADMAP.md#acp22) | Prove interoperability and performance | Planned | 0/3 | T22 pending | Pending |
+| <a id="acp22"></a>[ACP22](ROADMAP.md#acp22) | Prove interoperability and performance | Evidence pending | 0/3 | [T22 partial](EVIDENCE.md#acp22) | Pending |
 | <a id="acp23"></a>[ACP23](ROADMAP.md#acp23) | Release, maintain and roll back | Planned | 0/3 | T23 pending | Pending |
 
 Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Planned, Active, Source complete, Evidence pending, Blocked, Accepted or Reopened. Mark source complete only when all three numbered items are done. Record evidence per target. Keep failed, unrun, blocked and unavailable cases visible. A missing live run cannot be replaced by a fixture. Reopen affected rows if later work invalidates the claim.
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP22 · Local qualification
+
+[Scope and measurements](qualification/README.md) cover the two pinned schemas, all method directions, the independent SDK examples, registry differences, stress checks and client regressions. The shared-worker review race affecting ACP17/18 and the ACP10 draft clear/read race were reproduced, repaired and retested. Two local 30-minute runs each completed 100 sessions. The registry, hardware, full protocol and study gates remain open. The [tally](../../scripts/acp/study.py) is an offline aid with no participant data. No public compatibility claim.
 
 ### 29 December 2026 · ACP21 · Live evidence pending
 

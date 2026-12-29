@@ -94,7 +94,9 @@ func (m *Manager) assignmentPair(parent, worker Viewer, actor string) (*run, *ru
 		!p.profile.spec.Settings.Policies["delegate"] || p.process.conn.accountView().Blocked {
 		return nil, nil, ErrDenied
 	}
-	if w.assignment != nil || w.contextSent || w.management || w.closedSession || w.blocked || w.turn != "" || !w.workspaceCurrent() ||
+	// The worker must still be private before saving a report or installing
+	// a capture. A send-time writer check alone would consume a denied job.
+	if w.shared != nil || w.remoteWriter.Load() || w.assignment != nil || w.contextSent || w.management || w.closedSession || w.blocked || w.turn != "" || !w.workspaceCurrent() ||
 		w.session == "" || w.grant.Purpose == "history" || w.process.conn.accountView().Blocked {
 		return nil, nil, ErrAssignment
 	}

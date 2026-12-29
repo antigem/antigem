@@ -102,7 +102,7 @@ kotlin {
         kotlin.srcDir("../../app/src/test/java/ai/antigem/ui/navigation")
         kotlin.include(
             "LinkWireTest.kt", "PairingTest.kt", "NearbyTest.kt", "PeerChannelsTest.kt", "LinkedServicesTest.kt", "HostPermissionsTest.kt",
-            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpRecoveryTest.kt", "AcpIntegrationsTest.kt", "AcpThreadTest.kt", "AcpDeviceLinkTest.kt", "AcpBranchesTest.kt", "AcpAssignmentsTest.kt", "AcpMcpTest.kt", "AcpJobsTest.kt", "AcpFilesTest.kt", "AcpDecisionsTest.kt", "AcpContentTest.kt", "AcpControlsStateTest.kt", "AcpSessionsTest.kt", "AcpLoginTest.kt", "AcpInstallTest.kt", "AcpProfileTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
+            "MessageQueueManagerTest.kt", "QueueFilesTest.kt", "AcpInteroperabilityTest.kt", "AcpRecoveryTest.kt", "AcpIntegrationsTest.kt", "AcpThreadTest.kt", "AcpDeviceLinkTest.kt", "AcpBranchesTest.kt", "AcpAssignmentsTest.kt", "AcpMcpTest.kt", "AcpJobsTest.kt", "AcpFilesTest.kt", "AcpDecisionsTest.kt", "AcpContentTest.kt", "AcpControlsStateTest.kt", "AcpSessionsTest.kt", "AcpLoginTest.kt", "AcpInstallTest.kt", "AcpProfileTest.kt", "AcpCatalogTest.kt", "AcpIdentityTest.kt", "AcpChatBackendTest.kt", "AcpTimelineTest.kt",
             "ai/**", "HubProtoJsonTest.kt", "WireProtocolTest.kt",
             "ChatModelCompatibilityTest.kt", "NumberedLinesTest.kt", "TrajectoryIdleTest.kt",
             "TrajectoryToolExposureTest.kt", "TrajectoryToolImagesTest.kt", "TrajectoryStepTypesTest.kt",

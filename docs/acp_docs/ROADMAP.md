@@ -341,6 +341,8 @@ After ACP06–20 · [Design](RECOVERY.md) · [Evidence](ACCEPTANCE.md) · [Recor
 
 After ACP00–21 · [Matrix](ACCEPTANCE.md) · [Registry](INVENTORY.md) · [Record](PROGRESS.md#acp22)
 
+[Local results, reopened defect and live holds](qualification/README.md) · [Pilot design](qualification/USABILITY.md)
+
 - [ ] **ACP22.1** Close the two protocol ledgers against a fresh pinned inventory. Run synthetic, differential and real-agent trials independently. Publish tested combinations, exclusions, observed failures and exact versions.
 - [ ] **ACP22.2** Compare physical Android, desktop and headless workloads, low memory, hot and slow links, storage limits, battery, disconnects and existing agent behavior. Count the bridge and external processes separately.
 - [ ] **ACP22.3** Run the usability study, classify failures and re-open each affected phase. Keep untested agents visible with clear evidence labels. Do not average away a supported-host failure.

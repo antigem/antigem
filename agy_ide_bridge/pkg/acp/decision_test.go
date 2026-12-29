@@ -145,6 +145,12 @@ func TestChangedCommandAndForeignSessions(t *testing.T) {
 	if len(c.Snapshot().Pending) != 0 {
 		t.Fatal("foreign session")
 	}
+	// A command subject must identify the execution directory. The
+	// viewer cannot infer one from the workspace or the previous card.
+	withoutCwd := strings.Replace(request, `"cwd":"/tmp",`, "", 1)
+	if e := c.receive([]byte(withoutCwd)); e != nil || len(c.Snapshot().Pending) != 0 {
+		t.Fatal("accepted a command without cwd", e)
+	}
 	if e := c.receive([]byte(request)); e != nil {
 		t.Fatal(e)
 	}

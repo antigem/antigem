@@ -167,7 +167,7 @@ class AcpAndroidAdaptersTest {
         val service=chat.integrations
         service.enable(AcpCaller.JARVIS,true)
         val route=service.route(AcpCaller.JARVIS)!!
-        val call=service.request(AcpCallRequest(AcpCaller.JARVIS,"private-owner",route.key,"private-task",route.project))
+        val call=service.request(AcpCallRequest(AcpCaller.JARVIS,"private-owner",route.key,"ask private-task",route.project))
         service.selected.value=null
         service.panel.value=false
         chat.openDecisions("stale")
@@ -175,9 +175,19 @@ class AcpAndroidAdaptersTest {
         checkNotice()
         assertSame(call,service.selected.value)
         val callerWorker=service.choose(call)
-        openWork(callerWorker,workDraft(peer,project,1,"caller-worker"))
+        openWork(callerWorker,workDraft(peer,project,2,"caller-worker"))
         service.approve(call,service.review(call))
+        service.selected.value=null
+        service.panel.value=false
+        val waiting=callerWorker.alerts.first{it!=null}!!.pending.single()
+        checkNotice()
+        assertTrue(service.panel.value)
+        assertSame(call,service.selected.value)
+        assertTrue(callerWorker.decisions.value!!.open.value)
+        assertNull(chat.alerts.value)
+        callerWorker.answer(waiting.ticket,true)
         val response=call.result.await()
+        assertEquals("After decision",response.text)
         assertEquals(response.assignment,call.assignment)
         checkNotice()
         service.receive(call,AcpCaller.JARVIS,"private-owner")

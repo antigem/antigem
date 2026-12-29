@@ -18,6 +18,7 @@ func runWorkPeer() int {
 		id = "main"
 	}
 	var version, turn int
+	var cwd string
 	var prompt jsontext.Value
 	send := func(f frame) { f.RPC = "2.0"; fmt.Println(string(encode(f))) }
 	update := func(session string, u o) {
@@ -50,6 +51,7 @@ func runWorkPeer() int {
 		var p struct {
 			Version int              `json:"protocolVersion"`
 			Session string           `json:"sessionId"`
+			Cwd     string           `json:"cwd"`
 			Prompt  []jsontext.Value `json:"prompt"`
 			Tool    string           `json:"toolCallId"`
 		}
@@ -78,6 +80,7 @@ func runWorkPeer() int {
 				respond(o{"protocolVersion": 2, "info": o{"name": "work", "version": "1"}, "capabilities": o{"session": o{}}})
 			}
 		case "session/new", "session/resume":
+			cwd = p.Cwd
 			respond(o{"sessionId": id})
 		case "session/prompt":
 			prompt = msg.ID
@@ -118,7 +121,8 @@ func runWorkPeer() int {
 				if version == 1 {
 					params["toolCall"] = o{"toolCallId": "ask", "title": "Worker question"}
 				} else {
-					params["subject"] = o{"type": "command", "command": "echo", "args": []string{"hello"}}
+					update(id, o{"sessionUpdate": "state_update", "state": "requires_action", "background": []o{}})
+					params["subject"] = o{"type": "command", "command": "echo hello", "cwd": cwd}
 				}
 				send(frame{ID: encode("permission"), Method: "session/request_permission", Params: encode(params)})
 				continue

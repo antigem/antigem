@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP22 · Shared session admission
+
+Final scripted checks passed 393 Android JVM, 499 desktop and 535 tagged Go cases. Three Go cases skipped. The draft reader now handles concurrent removal without suppressing damaged data. The bridge refuses a shared worker before assignment and invalidates any previous worker review on publication. Fixed a reproduced denied-start side effect and rechecked stale leases, worker reuse after a fresh review, isolated chat ownership and both SDK examples. [Client, stress and transport evidence](../acp_docs/qualification/README.md) remains separate from hardware and migration gates.
+
 ### 29 December 2026 · ACP21 · Settings and recovery
 
 Android Settings → Agents → ACP and desktop Settings → ACP share private diagnostics, storage and manual repair instructions. [Settings ownership](SETTINGS.md) remains local and profiles keep their launch requirements. Final selections passed 389 Android and 495 desktop cases, with 149 Go race passes and one Linux-only skip. See [prior failures and live evidence gaps](../acp_docs/EVIDENCE.md#acp21). No installed upgrade, physical accessibility or migration acceptance.
