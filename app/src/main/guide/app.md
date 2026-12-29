@@ -211,6 +211,22 @@ Enter the task and any acceptance criteria. Add only the context the worker need
 
 Return to **Assignments** for progress and results. Background work or a pending approval can delay the report. Check remaining work before accepting a partial result. A host-observed change is separate from a worker’s claim. **Send to parent** shows exactly what the original parent will receive. Confirming sends one new message and can use model quota. Receiving a report alone makes no model request. If delivery is uncertain, check the original conversation before retrying.
 
+## Talk to several ACP agents in one chat
+
+In a live ACP chat, open **Agents in this chat** → **Add a specialist**. Choose and review a separate session on the same host, then select **Keep this session in the thread**. Choose **Direct message** for a single recipient. Select **Make primary** if you want to address that agent on later turns. Each agent keeps its own account, tools, history and quota.
+
+Choose **No earlier context**, **Missing messages**, **Select messages**, **Write a summary** or **All eligible messages**. Open **Review transfer** and check the account, project and **Exact outgoing text** before choosing **Send to this agent**. Check the text for information you want to keep private. Preparing the transfer makes no model request. Sending it can use the recipient’s quota.
+
+To switch back, choose **Return to original** and review **Missing messages**. Use **Assignments** for a separate task with a report. Queued messages stay with the session that accepted them. If you can only view saved history, review a live session before sending again.
+
+## Use ACP from Android
+
+Choose **New ACP chat** from a home screen action to browse agents. In the project picker, **Use this project with ACP** fills in the selected folder for review. Confirm the path on the execution host before starting a session. Open the original chat in the app to answer requests.
+
+To let Teams or Jarvis request a worker, enable **delegate** under the profile’s **Advanced** access limits and start a new chat. Open **App access** and turn on the caller for this session. For Teams group work, select ACP and the live project in the member editor. For Jarvis, request an ACP task for that project. Leave model and effort choices to the reviewed worker profile.
+
+Open **App access** to check the caller, task and context. Tap **Choose worker and review**. Select a worker on the same host and project. Check the outgoing text before tapping **Confirm this caller and worker**. Decline any request that includes private context you do not want to share. To stop new requests, turn off that caller and select **Withdraw access**.
+
 ## Share an ACP conversation with Device Link
 
 In a live ACP chat, open **Device Link**. A viewer can also open it from **Browse ACP agents** or the disconnected desktop window. Choose **Connect without a local agent** to use the lightweight viewer. Desktop needs a trusted local bridge executable. On Android use the bundled viewer when the normal phone server is stopped. Use the full bridge to share a running conversation. The first connection creates a device identity in the local credential store.

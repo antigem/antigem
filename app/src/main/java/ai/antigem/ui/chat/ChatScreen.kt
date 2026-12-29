@@ -1002,6 +1002,14 @@ fun ChatScreen(
     val inputState = remember {
         viewModel.getDraft(draftKey).let { TextFieldState(it.text, it.selection) }
     }
+    LaunchedEffect(viewModel.acp,conversationKey) {
+        if(currentConv?.agent==AgentKind.ACP) viewModel.acp.acceptedDraft.collect { sent ->
+            if(sent!=null && viewModel.acp.currentConversation.value?.id==conversationKey){
+                if(inputState.text.toString()==sent) inputState.edit { replace(0,length,"") }
+                viewModel.acp.acceptedDraft.compareAndSet(sent,null)
+            }
+        }
+    }
     // the text box expanded over the whole screen (its button shows from the third line); the same inputState, so the
     // text, cursor and keyboard stay as they are
     var inputExpanded by rememberSaveable { mutableStateOf(false) }
@@ -4227,6 +4235,9 @@ fun ChatScreen(
         var refreshingProjects by remember { mutableStateOf(false) }
         ProjectPickerDialog(
             projects = usedProjects,
+            onAcpProject = if (AuthPreferences.currentRemoteMode || isLocalChat) null else { path ->
+                viewModel.acp.browseProject(path)
+            },
             activeProject = if (chatCloudId != null) null else activeProj,
             onSelectProject = { proj ->
                 if (isAgyChat) viewModel.agyBackend.setNewChatCloudProject(null)

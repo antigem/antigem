@@ -80,7 +80,11 @@ internal fun acpText(text:String)=buildAnnotatedString {
 }
 
 @Composable internal fun AcpMessageRow(backend:AcpChatBackend,message:ChatMessage,modifier:Modifier=Modifier) {
-    val label by backend.agentLabel.collectAsState()
+    val defaultLabel by backend.agentLabel.collectAsState()
+    val authors by backend.threadAuthors.collectAsState()
+    val participant=authors[message.id]
+    val label=participant?.label?:defaultLabel
+    val owner=participant?.let{backend.thread.value?.people?.value?.get(it.chat)}?:backend
     val tools by backend.showTools.collectAsState()
     val self=message.role==MessageRole.USER
     val colors=MaterialTheme.colorScheme
@@ -108,8 +112,8 @@ internal fun acpText(text:String)=buildAnnotatedString {
                             else->L.acp.toolWorking
                         },style=MaterialTheme.typography.labelMedium)
                         if(expanded) {
-                            val detail by backend.activity.collectAsState()
-                            AcpToolDetail(detail,tool.id,backend.decisions.collectAsState().value)
+                            val detail by owner.activity.collectAsState()
+                            if(participant==null || owner.currentConversation.value?.id==participant.chat)AcpToolDetail(detail,tool.id,owner.decisions.collectAsState().value)
                         }
                     }
                 }

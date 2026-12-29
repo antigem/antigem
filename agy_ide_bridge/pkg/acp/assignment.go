@@ -14,6 +14,7 @@ var ErrAssignment = errors.New("assignment requires a dedicated worker")
 var ErrWorkspaceConflict = errors.New("assignment requires a separate workspace")
 
 type AssignmentRequest struct {
+	Consumer     string   `json:"consumer,omitempty"`
 	Worker       Viewer   `json:"worker,omitzero"`
 	Task         string   `json:"task,omitempty"`
 	Criteria     string   `json:"criteria,omitempty"`
@@ -385,6 +386,14 @@ func (m *Manager) assignmentRead(ctx context.Context, q localRequest, actor stri
 // The consumer comes from an authenticated host adapter, never the worker,
 // its callback, or a caller-provided JSON field. Local UI uses "app".
 func (m *Manager) assignmentOperation(ctx context.Context, op string, q localRequest, actor, consumer string) (any, error) {
+	// Only the authenticated application adapter can partition its own
+	// namespace. A nested tool or a linked peer cannot nominate a caller.
+	if q.Assignment.Consumer != "" {
+		if actor != localActor || consumer != "app" || len(q.Assignment.Consumer) != 64 || !mcpName.MatchString(q.Assignment.Consumer) {
+			return nil, ErrDenied
+		}
+		consumer = hashKey("caller", q.Assignment.Consumer)
+	}
 	o, e := m.reportOwner(q.Viewer, actor, consumer)
 	if e != nil {
 		return nil, e

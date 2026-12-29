@@ -40,7 +40,7 @@ internal data class AcpWorkRequest(
  * and event projection. Only the owner can ask for a bounded return. */
 internal class AcpAssignments(
     private val scope:CoroutineScope,private val api:AcpBridge,private val viewer:()->JsonObject,
-    private val parent:AcpChatBackend,private val factory:()->AcpChatBackend,
+    private val parent:AcpChatBackend,private val consumer:String="",private val factory:()->AcpChatBackend,
 ) {
     val rows=MutableStateFlow<List<AcpReport>>(emptyList())
     val open=MutableStateFlow(false)
@@ -52,6 +52,10 @@ internal class AcpAssignments(
     private var ready:AcpAssignmentPlan?=null
     private var active=true
 
+    fun forCaller(id:String):AcpAssignments{
+        require(active&&consumer.isEmpty()&&id.length==64)
+        return AcpAssignments(scope,api,viewer,parent,id,factory)
+    }
     fun newWorker():AcpChatBackend{
         require(active)
         discard()
@@ -79,7 +83,7 @@ internal class AcpAssignments(
             if(trust)put("trust",true)
             if(review!=null)put("review",review)
             if(nonce!=null)put("nonce",nonce)
-            putJsonObject("assignment",fields)
+            putJsonObject("assignment"){if(consumer.isNotEmpty())put("consumer",consumer);fields()}
         }.jsonObject
         if(!active||viewer()!=target)throw AcpFailure("stale")
         return data

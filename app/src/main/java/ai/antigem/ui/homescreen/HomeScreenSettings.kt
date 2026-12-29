@@ -226,7 +226,7 @@ internal fun HomeScreenSettingsCard(
             }
         }
 
-        if (section == SettingsSection.HOME_CHATS) SearchableSetting(SettingsSection.HOME_CHATS, L.homescreen.settings.shortcuts, hint = L.homescreen.settings.anIconThatOpensOneThing, keywords = "launcher icon pin quick") {
+        if (section == SettingsSection.HOME_CHATS) SearchableSetting(SettingsSection.HOME_CHATS, L.homescreen.settings.shortcuts, hint = L.homescreen.settings.anIconThatOpensOneThing, keywords = "launcher icon pin quick ACP new chat") {
             Section(Icons.Outlined.AppShortcut, L.homescreen.settings.shortcuts) {
                 Hint(L.homescreen.settings.anIconThatOpensOneThing)
                 Spacer(Modifier.height(10.dp))

@@ -800,6 +800,9 @@ object JarvisController {
         val owner = JarvisManagers.ownerOrVoice(t.owner)
         val line = when (kind) { "done" -> L.jarvis.controller.doneTitle(t.title); "failed" -> L.jarvis.controller.failedTitle(t.title); else -> L.jarvis.controller.stuckTitle(t.title) }.take(60)
         if (owner == JarvisManagers.VOICE) postStatus(line, explicit = false) else JarvisManagers.setStatus(owner, line)
+        // ACP service reports stay in the original task. A voice event must not speak
+        // their contents or schedule another inference after an assignment.
+        if(t.agent==AgentKind.ACP)return
         if (owner != JarvisManagers.VOICE || JarvisPreferences.eventRouting.value == "model") {
             // the manager that started it gets the news, batched with whatever else came in meanwhile
             JarvisEvents.post(owner, JarvisEvents.Event(

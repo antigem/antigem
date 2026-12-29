@@ -183,7 +183,7 @@ class WidgetConfigActivity : SafeComponentActivity() {
                                 Text(text.first, fontWeight = FontWeight.Medium)
                                 Text(text.second, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            AgentKind.builtIns.firstOrNull { it.name == value }?.let {
+                            enabledAgents().firstOrNull { it.name == value }?.let {
                                 Box(Modifier.size(12.dp).clip(CircleShape).background(Color(HomeIcons.agentColor(it))))
                                 Spacer(Modifier.width(8.dp))
                             }

@@ -117,6 +117,9 @@ func runWorkPeer() int {
 			agent(id, "step", "Progress")
 			update(id, o{"sessionUpdate": "tool_call_update", "toolCallId": "test", "status": "completed", "title": "Worker test", "rawInput": o{"data": "raw-only"}, "rawOutput": o{"data": "sensitive-only"}})
 			visible := "Public result " + id + " api_key=hidden-value"
+			if strings.HasPrefix(task, "public") || strings.HasPrefix(task, "Reviewed conversation excerpts") {
+				visible = "Public answer by " + id
+			}
 			if strings.HasPrefix(task, "large") {
 				visible = strings.Repeat("💡", 20000)
 			}

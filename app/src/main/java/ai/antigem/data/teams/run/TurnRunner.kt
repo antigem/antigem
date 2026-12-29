@@ -41,6 +41,7 @@ object TurnRunner {
             s.sendForDisplay(text)
             onSent()
         }
+        if(s is ai.antigem.data.teams.engine.AcpTeamSession)return s.collect(startedAt,timing.maxMs,onProgress)
         var seenRunning = false
         var lastSig = ""
         var progressAt = startedAt

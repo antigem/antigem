@@ -80,6 +80,16 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
         return
     }
 
+    val project by backend.requestedProject.collectAsState()
+    LaunchedEffect(project){if(project!=null&&editor==null)editor=AcpEditor(backend.profiles)}
+    LaunchedEffect(editor,editor?.draft?.id,project){
+        val current=editor
+        val draft=current?.draft
+        if(current!=null&&draft!=null&&project!=null){
+            current.edit(draft.document,requireNotNull(project))
+            backend.requestedProject.value=null
+        }
+    }
     val excerpt by backend.link.excerpt.collectAsState()
     LaunchedEffect(excerpt){if(excerpt!=null&&editor==null)editor=AcpEditor(backend.profiles)}
     LaunchedEffect(editor,editor?.draft?.id,excerpt){
@@ -88,7 +98,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     }
     val currentEditor = editor
     if (currentEditor != null) {
-        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null;backend.link.excerpt.value=null }
+        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null;backend.link.excerpt.value=null;backend.requestedProject.value=null }
         return
     }
     val facts by backend.profiles.observations.collectAsState()

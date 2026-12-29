@@ -451,6 +451,9 @@ class MainActivity : ComponentActivity() {
                 ai.antigem.ui.components.LocalTalkBackOn provides talkBackOnRoot
             ) {
             GeminiTheme(darkTheme = useDarkTheme) {
+                if(setupDone && ai.antigem.data.devicelink.hostWindowActive() && history.activeMode!=AppViewMode.PRIVATE_SPACE) {
+                    ai.antigem.ui.chat.AcpApplicationPanel(chatViewModel.acp.integrations)
+                }
                 val mode = history.activeMode
                 val terminalPanes = remember { mutableStateMapOf<AppViewMode, Unit>() }
                 val teamsChat = if (mode == AppViewMode.TEAMS && history.top.teamsHistory?.top?.route?.usesChatSurface == true) {

@@ -81,7 +81,11 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
         return
     }
     val enabled by vm.enabledAgents.collectAsState()
-    val agents = AgentKind.builtIns.filter { it != AgentKind.LOCAL && it in enabled }
+    val callerAccess by vm.acp.integrations.allowed.collectAsState()
+    val currentRoute by vm.acp.integrations.current.collectAsState()
+    val acp=currentRoute?.takeIf { ai.antigem.data.agent.acp.AcpCaller.TEAMS in callerAccess }
+    val agents = AgentKind.builtIns.filter { it != AgentKind.LOCAL && it in enabled } +
+        if(acp!=null || old?.agentKind==AgentKind.ACP)listOf(AgentKind.ACP)else emptyList()
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var role by remember { mutableStateOf(old?.role.orEmpty()) }
     var about by remember { mutableStateOf(old?.about.orEmpty()) }
@@ -104,7 +108,7 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
                 val preview = Member(id = old?.id ?: "", name = TeamCore.cleanName(name), role = role.trim(), about = about.trim(), look = look,
                     agent = agent.name, talk = ModelChoice(model, effort),
                     work = if (separateWork) ModelChoice(workModel, workEffort) else null, access = access,
-                    accessCeiling = if (Access.rank(access) > Access.rank(old?.accessCeiling ?: Access.EDIT)) access else old?.accessCeiling ?: Access.EDIT,
+                    accessCeiling = if(agent==AgentKind.ACP)Access.TALK else if (Access.rank(access) > Access.rank(old?.accessCeiling ?: Access.EDIT)) access else old?.accessCeiling ?: Access.EDIT,
                     folder = folder.trim().ifBlank { null })
                 if (old == null) {
                     TeamCore.createMember(TeamCore.NewMember(name = name, agent = agent, role = role, about = about, model = model, effort = effort,
@@ -159,7 +163,11 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 agents.forEach { a ->
                     FilterChip(selected = agent == a, onClick = {
-                        if (agent != a) { agent = a; model = ""; effort = ""; workModel = ""; workEffort = "" }
+                        if (agent != a) {
+                            if(agent==AgentKind.ACP){folder="";access=Access.EDIT}
+                            agent = a; model = ""; effort = ""; workModel = ""; workEffort = ""
+                            if(a==AgentKind.ACP){model=acp?.key.orEmpty();folder=acp?.project.orEmpty();access=Access.TALK;separateWork=false;advanced=false}
+                        }
                     }, label = { Text(MemberHealth.agentName(a)) })
                 }
             }
@@ -167,6 +175,14 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
                 Text(L.teams.memberEditor.changingTheAgentStartsNewChats(old.name),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+            if(agent==AgentKind.ACP){
+                Text(L.acp.callerTeamUse)
+                Text(L.acp.callerAccess,style=MaterialTheme.typography.bodySmall)
+                if(acp==null)Text(L.acp.callerBlocked,color=MaterialTheme.colorScheme.error)
+                else FilterChip(model==acp.key&&folder==acp.project,{
+                    model=acp.key;folder=acp.project;access=Access.TALK;separateWork=false
+                },label={Text(acp.label+" · "+acp.project)})
+            }else{
             ModelPicker(vm, agent, L.teams.memberEditor.modelForChats, model, effort, { model = it; effort = "" }, { effort = it })
             Row(Modifier.fillMaxWidth().toggleRowSemantics(separateWork, { separateWork = it }).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -177,13 +193,14 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
                 Switch(checked = separateWork, onCheckedChange = { separateWork = it }, modifier = Modifier.mergedIntoRow())
             }
             if (separateWork) ModelPicker(vm, agent, L.teams.memberEditor.modelForTasks, workModel, workEffort, { workModel = it; workEffort = "" }, { workEffort = it })
+            }
             Label(L.teams.memberEditor.personalitySoul)
             OutlinedTextField(value = soul, onValueChange = { soul = it }, placeholder = { Text(L.teams.memberEditor.whoIsThisMemberHowDo) },
                 minLines = 4, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if(agent!=AgentKind.ACP)Row(Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (advanced) L.teams.memberEditor.hideAdvanced else L.teams.memberEditor.advancedAccessAndFolder, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            if (advanced) {
+            if (advanced&&agent!=AgentKind.ACP) {
                 Label(L.teams.memberEditor.whatItMayDoWithoutAsking)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(Access.TALK to L.teams.memberEditor.talkOnly, Access.READ to L.teams.memberEditor.wordRead, Access.EDIT to L.teams.memberEditor.wordEdit, Access.AUTO to L.teams.memberEditor.auto, Access.FULL to L.teams.memberEditor.full).forEach { (k, label) ->

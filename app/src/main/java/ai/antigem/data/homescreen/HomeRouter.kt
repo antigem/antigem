@@ -25,6 +25,7 @@ object HomeRouter {
         intent.removeExtra(ai.antigem.data.security.AppIntentKey.EXTRA_SIG)
         intent.removeExtra(HomeLinks.EXTRA_KEY)
         target ?: return
+        if(target is HomeLinks.Target.Chat && target.agent==ai.antigem.domain.model.AgentKind.ACP && !trusted)return
         when (target) {
             is HomeLinks.Target.Chat -> openChat(activity, vm, target.agent, target.id)
             is HomeLinks.Target.Reply -> openChat(activity, vm, target.agent, target.id)

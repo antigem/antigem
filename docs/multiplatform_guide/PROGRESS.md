@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP19 · Partial app integration
+
+The [ACP handoff](../acp_docs/PROGRESS.md#resume-acp19) covers shared Kotlin conversation switching, Android Teams, Jarvis, home and project entry points, and per-caller Go receipts. Three focused desktop tests and a focused Go race check passed. Android verification was interrupted. Notification routing, adapter tests, recovery and phone evidence remain open. [Partial evidence](../acp_docs/EVIDENCE.md#acp19). Migration phase totals and next step are unchanged.
+
 ### 29 December 2026 · ACP18 · Separate ACP track
 
 The ACP chat slice adds authenticated, grant-specific use of Device Link and Linux operator control. Automated client, headless and transport results apply to synthetic peers only. The broader Device Link, workspace handoff and hardware acceptance criteria remain open. [Evidence](../acp_docs/EVIDENCE.md#acp18). Migration phase totals and next step are unchanged.

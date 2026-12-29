@@ -43,6 +43,15 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     }, storageError = { chat.conversationError.value = ai.antigem.i18n.L.acp.storage })
 
     init {
+        chat.queueHeld={queue.view.value?.queue?.items?.isNotEmpty()==true}
+        scope.launch{chat.acceptedDraft.collect{sent->
+            val current=store.currentConversation.value
+            if(sent!=null&&current!=null){
+                val draft=composer(current.id)
+                if(draft.field.text==sent){draft.consumed();chat.drafts.change(current.id,ai.antigem.data.agent.acp.AcpTextDraft(""))}
+                chat.acceptedDraft.compareAndSet(sent,null)
+            }
+        }}
         scope.launch{chat.linkedWriter.collect{queue.refresh()}}
         store.bindQueue(scope, { kind, id, failed, stopped -> queue.finished(kind, id, failed, stopped) }, { _, _, _ -> })
         scope.launch { combine(chat.isStreaming, store.currentConversation, chat.conversationError, chat.controls, chat.settingsBusy) { _, _, _, _, _ -> Unit }
@@ -56,6 +65,7 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     fun send(draft: DesktopComposer) {
         if (chat.controls.value.held) { chat.showControls(); return }
         val text = draft.field.text
+        if(chat.redirectDraft(text))return
         val media=chat.pendingMedia.value.items
         if ((text.isBlank()&&media.isEmpty()) || !target().let { it?.available == true }) return
         when (queue.enqueueIfNeeded(text, media)) {

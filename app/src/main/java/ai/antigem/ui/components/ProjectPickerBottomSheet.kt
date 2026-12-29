@@ -51,6 +51,7 @@ fun ProjectPickerDialog(
     refreshing: Boolean = false,
     cloudSection: (LazyListScope.() -> Unit)? = null,
     cloudSelected: Boolean = false,
+    onAcpProject: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -92,6 +93,13 @@ fun ProjectPickerDialog(
                         isSelected = !cloudSelected && activePath == null
                     ) {
                         onSelectProject(null)
+                        onDismiss()
+                    }
+                }
+                if(activePath!=null&&onAcpProject!=null)item {
+                    ProjectChoiceRow(L.acp.projectOpen,Icons.Outlined.Folder,false,
+                        detail=HostFileUri.toPath(activePath),detailFont=FontFamily.Monospace){
+                        onAcpProject(HostFileUri.toPath(activePath))
                         onDismiss()
                     }
                 }

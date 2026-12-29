@@ -147,7 +147,7 @@ object JarvisMcp {
             "goal" to prop("string", "Full instructions for the task's agent: what to do, where, constraints, how to verify and what to report back"),
             "title" to prop("string", "Short name, 2-5 words (e.g. \"Release build\")"),
             "team" to prop("string", "One of your teams (jarvis_team_create): its agent, model, project and role are used unless given here"),
-            "agent" to prop("string", "claude, agy, opencode, codex or dsh (default: the team's, else the app's new-chat agent). OpenCode runs any provider's models (OpenAI-compatible, NVIDIA, Groq, free models); Codex is OpenAI's agent on the user's ChatGPT plan; dsh is DeepSeek Harness (the user's API keys and own endpoints)", listOf("claude", "agy", "opencode", "codex", "dsh")),
+            "agent" to prop("string", "claude, agy, opencode, codex, dsh or acp (requires user-authorized App access and a reviewed worker). OpenCode runs any provider's models (OpenAI-compatible, NVIDIA, Groq, free models); Codex is OpenAI's agent on the user's ChatGPT plan; dsh is DeepSeek Harness (the user's API keys and own endpoints)", listOf("claude", "agy", "opencode", "codex", "dsh", "acp")),
             "model" to prop("string", "Model id or part of its name (default: the team's, else the agent's default)"),
             "effort" to prop("string", "Reasoning effort / thinking level for claude (low, medium, high, xhigh, max), codex (e.g. low, medium, high, xhigh) or dsh (the model's own levels, e.g. off, low, medium, high, max); default: the model's default. AGY has a model per thinking level: choose it with model instead"),
             "project" to prop("string", "Project name or path to work in (default: the team's, else the active project)"),
@@ -859,7 +859,7 @@ object JarvisMcp {
     /** The task [id] if [caller] directs it; otherwise the error to return (each Jarvis chat directs only its own tasks). */
     private fun owned(id: String, caller: String): Pair<JarvisTasks.Task?, JSONObject?> {
         val t = JarvisTasks.find(id.trim()) ?: return null to error("No task with that id. Use jarvis_task_list.")
-        val owner = JarvisManagers.ownerOrVoice(t.owner)
+        val owner = if(t.agent==AgentKind.ACP)t.owner else JarvisManagers.ownerOrVoice(t.owner)
         if (owner != caller) {
             return null to error("That task belongs to ${JarvisManagers.nameOf(owner)}. Each Jarvis chat directs only its own tasks; start your own with jarvis_task_start if you need this work.")
         }
@@ -872,7 +872,7 @@ object JarvisMcp {
             return "That is ${JarvisManagers.nameOf(key)}. Jarvis chats don't control each other's chats."
         }
         val t = JarvisTasks.find(id)?.takeIf { it.id == id } ?: return null
-        val owner = JarvisManagers.ownerOrVoice(t.owner)
+        val owner = if(t.agent==AgentKind.ACP)t.owner else JarvisManagers.ownerOrVoice(t.owner)
         return if (owner != caller) "That chat is a task of ${JarvisManagers.nameOf(owner)}: only that Jarvis chat directs it." else null
     }
 
@@ -899,6 +899,17 @@ object JarvisMcp {
         if (teamArg.isNotEmpty() && team == null) {
             val have = JarvisManagers.of(caller).teams.joinToString(", ") { it.name }
             return error("No team \"$teamArg\". " + if (have.isBlank()) "Create it first with jarvis_team_create." else "Your teams: $have.")
+        }
+        if(args.optString("agent").trim().equals("acp",true)){
+            val route=vm.acp.integrations.route(ai.antigem.data.agent.acp.AcpCaller.JARVIS)
+                ?:return error(ai.antigem.i18n.L.acp.callerBlocked)
+            val project=args.optString("project").trim().ifBlank{team?.project.orEmpty()}
+            if(project.isNotEmpty()&&project!=route.project||args.optString("model").isNotBlank()||args.optString("effort").isNotBlank())
+                return error(ai.antigem.i18n.L.acp.callerUnavailable)
+            val task=JarvisTasks.start(AgentKind.ACP,goal,args.optString("title").ifBlank{null},route.key,route.project,
+                owner=caller,team=team?.name.orEmpty(),brief=team?.role)
+            return json(JSONObject().put("task_id",task.id).put("agent","acp").put("status","awaiting_user_review")
+                .put("note","The user will review the task and worker. Read the final report with jarvis_task_get after completion."))
         }
         val agent = agentArg(args.optString("agent").ifBlank { team?.agent?.name?.lowercase().orEmpty() })
         if (agent !in vm.enabledAgents.value) return error("${agentName(agent)} is turned off (Settings → Agents).")
@@ -1012,7 +1023,7 @@ object JarvisMcp {
 
     private fun taskList(args: JSONObject, caller: String): JSONObject {
         val mine = args.optString("scope", "mine") != "all"
-        val all = if (mine) JarvisTasks.ownedBy(caller) else JarvisTasks.tasks.value
+        val all = if (mine) JarvisTasks.ownedBy(caller) else JarvisTasks.tasks.value.filter{it.agent!=AgentKind.ACP||it.owner==caller}
         if (all.any { it.active } && polling("list:$caller", 3, 120_000)) return error(POLL_STOP)
         val list = if (args.optBoolean("include_finished", true)) all else all.filter { it.active }
         return json(pagedJson("tasks", list.map { taskJson(it) }, args) {
@@ -1023,6 +1034,10 @@ object JarvisMcp {
 
     private suspend fun taskGet(args: JSONObject, caller: String): JSONObject {
         val t = JarvisTasks.find(args.optString("id").trim()) ?: return error("No task with that id. Use jarvis_task_list.")
+        if(t.agent==AgentKind.ACP){
+            if(t.owner!=caller)return error(ai.antigem.i18n.L.acp.callerUnavailable)
+            return json(taskJson(t).put("result",t.result).put("result_chars",t.resultChars))
+        }
         if (t.active && !t.state.needsUser && polling("get:$caller:${t.id}", 2, 90_000)) return error(POLL_STOP)
         val n = args.optInt("messages", 3).coerceIn(0, 10)
         val max = args.optInt("max_chars", 600).coerceIn(100, 30_000)

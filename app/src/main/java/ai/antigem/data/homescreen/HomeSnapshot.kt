@@ -218,7 +218,7 @@ object HomeSnapshot {
         val usable = inp.conversations.filter { it.parentConversationId == null && !it.readOnly && !it.archived }
         // an agent whose list is empty right now (server still starting, hub offline): keep its chats from before
         val listed = usable.map { it.agent }.toSet()
-        val kept = old.chats.filter { c -> c.agentKind in inp.enabled && c.agentKind !in listed && c.id !in deleted }
+        val kept = old.chats.filter { c -> (c.agentKind in inp.enabled || c.agentKind==AgentKind.ACP && c.pinned) && c.agentKind !in listed && c.id !in deleted }
             .map { it.copy(running = false) }
         val newest = usable.sortedByDescending { it.updatedAt }
         val wanted = (newest.filter { it.id in inp.pinned } + newest.take(NEWEST)).distinctBy { it.id }
@@ -227,8 +227,8 @@ object HomeSnapshot {
             HomeChat(
                 id = c.id,
                 agent = c.agent.name,
-                title = c.title.takeIf { it.isNotBlank() && it != "New Chat" && it != "Conversation" } ?: "New chat",
-                project = projectName(c),
+                title = if(c.agent==AgentKind.ACP)ai.antigem.i18n.L.acp.homePrivate+" · "+c.id.takeLast(6) else c.title.takeIf { it.isNotBlank() && it != "New Chat" && it != "Conversation" } ?: "New chat",
+                project = if(c.agent==AgentKind.ACP)"" else projectName(c),
                 updatedAt = c.updatedAt,
                 running = busy,
                 pinned = c.id in inp.pinned,
@@ -238,7 +238,7 @@ object HomeSnapshot {
         val chats = (fresh + kept).distinctBy { it.id }.sortedByDescending { it.updatedAt }
         val data = HomeData(
             chats = chats,
-            agents = AgentKind.entries.filter { it in inp.enabled }.map { it.name },
+            agents = AgentKind.entries.filter { it in inp.enabled || it==AgentKind.ACP && chats.any { row->row.agentKind==it } }.map { it.name },
             defaultAgent = inp.defaultAgent.name,
             savedAt = System.currentTimeMillis(),
             loaded = true

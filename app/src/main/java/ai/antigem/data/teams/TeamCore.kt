@@ -317,12 +317,12 @@ object TeamCore {
         require(name.isNotEmpty()) { "A member needs a one-word name" }
         require(_members.value.none { it.name.equals(name, true) }) { "There is already a member called $name" }
         require(n.agent != AgentKind.LOCAL) { "On-device chats can't be team members" }
-        require(n.agent != AgentKind.ACP) { "ACP membership requires a bound profile" }
+        if(n.agent==AgentKind.ACP)requireAcpTarget(n.model,n.folder,n.access,n.workModel)
         val m = Member(
             id = "m_" + UUID.randomUUID().toString().replace("-", "").take(10), name = name, role = n.role.trim(), about = n.about.trim(),
             look = n.look, agent = n.agent.name, talk = ModelChoice(n.model.trim(), n.effort.trim()),
             work = if (n.workModel.isBlank() && n.workEffort.isBlank()) null else ModelChoice(n.workModel.trim(), n.workEffort.trim()),
-            access = n.access, accessCeiling = if (Access.rank(n.access) > Access.rank(Access.EDIT)) n.access else Access.EDIT,
+            access = n.access, accessCeiling = if(n.agent==AgentKind.ACP)Access.TALK else if (Access.rank(n.access) > Access.rank(Access.EDIT)) n.access else Access.EDIT,
             folder = n.folder
         )
         files.writeMember(m)
@@ -333,10 +333,18 @@ object TeamCore {
         m
     }
 
+    private fun requireAcpTarget(key:String,project:String?,access:String,workModel:String) {
+        val route=vm.acp.integrations.route(ai.antigem.data.agent.acp.AcpCaller.TEAMS)
+        require(route!=null&&route.key==key&&project==route.project&&access==Access.TALK&&workModel.isBlank()){
+            ai.antigem.i18n.L.acp.callerMissing
+        }
+    }
+
     fun cleanName(raw: String) = raw.trim().split(Regex("\\s+")).firstOrNull()?.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.orEmpty().take(24)
 
     /** Saves [m] (model/persona changes reach live chats on their next turn; agent changes archive old-agent sessions cleanly). */
     fun updateMember(m: Member): Result<Unit> = runCatching {
+        if(m.agentKind==AgentKind.ACP)requireAcpTarget(m.talk.model,m.folder,m.access,m.work?.model.orEmpty())
         val old = member(m.id)
         require(_members.value.none { it.id != m.id && it.name.equals(m.name, true) }) { "There is already a member called ${m.name}" }
         val agentChanged = old != null && old.agent != m.agent
@@ -566,7 +574,7 @@ object TeamCore {
 
     internal fun setupFor(m: Member, sessionId: String, h: MemberHealth.Status, work: Boolean = false): EngineRunner.Setup {
         val shared = engine.sharedTools(m.agentKind)
-        val token = TeamSecret.token(sessionId)
+        val token = if(m.agentKind==AgentKind.ACP)"" else TeamSecret.token(sessionId)
         val persona = Persona.build(Persona.Input(
             member = m,
             soul = files.readMemberFile(m.id, "SOUL.md"),
@@ -577,7 +585,7 @@ object TeamCore {
             teams = _teams.value,
             teamNotes = _teams.value.associate { it.id to files.readTeamNotes(it.id) },
             roster = _members.value,
-            hasTools = !shared || globalAllowed(m.agentKind),
+            hasTools = m.agentKind!=AgentKind.ACP && (!shared || globalAllowed(m.agentKind)),
             meToken = if (shared) token else null,
             stats = _members.value.filter { it.id != m.id }.mapNotNull { o -> ai.antigem.data.teams.growth.Growth.statsLine(m.id, o.id)?.let { o.id to it } }.toMap()
         ))

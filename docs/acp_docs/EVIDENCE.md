@@ -238,3 +238,43 @@ Go 1.27.5 vet passed, four consecutive race suites passed, and the bridge suite 
 - Eight target builds and Linux smoke passed. Five interleaved `scripts/acp/idle.py` runs with the prior and current builds confirmed no IP listener before activation. Linux sizes 24,998,048 and 25,104,544 bytes. Median startup 18,717 and 10,261 µs. Median RSS 24,912 and 24,636 KiB. Local observations under concurrent load only.
 - Android `:app:compileDebugKotlin :app:testDebugUnitTest --rerun` passed 250 selected tests. Desktop `-p desktop :desktopApp:test --rerun` passed 218. Zero client skips after supplying `DL03_GO_TEST` from `go test -c ./pkg/devicelink` for the existing pairing and HTTP tests. Desktop Compose verified opening a review without accessing the identity store or network. Three disposable installations included one actual Link-only client without a local agent endpoint. Verified both readers, one exclusive message grant, preexisting name conflict, swapping aliases without moving permissions, explicit excerpt, no inheritance on slot reuse and disconnection. The duplicate-name refusal was first seen while constructing the test. Retained it as a negative case and then used distinct approved aliases.
 - **Recovery** · Revoke the individual operation, withdraw the offered resource or stop the link. Check unsettled effects at the source. The legacy reader remains read-only and no installation, live account, real remote endpoint or physical device was used. Android Keystore, desktop OS vaults, actual Termux and chroot routes, LAN reachability, long-lived renewal and mixed hardware remain external evidence.
+
+<a id="acp19"></a>
+
+## ACP19 · 29 December 2026 · Partial checkpoint
+
+**ACP19.3 and part of T19.** Base `cb5c6d2c`, Linux x86_64, Go 1.27.5, temporary local bridge and scripted peers. [Resume here](PROGRESS.md#resume-acp19). ACP19.1, ACP19.2, T19 as a whole and the exit review remain open. These results predate the handoff and do not qualify the final Android adapters.
+
+- The focused race-enabled Go check for `./pkg/acp` returned `ok` in 16.416 seconds. The saved summary has no per-test count. The host and test executable were also built for the desktop fixtures. Full Go regression, vet, cross-builds and smoke are pending for ACP19.
+- Desktop `-p desktop :desktopApp:test` passed **3 tests, 0 skipped, 0 failures** in the combined run. The initial compile lacked the serialization import for `encodeToString`. After adding it, both [AcpThreadTest](../../app/src/test/java/ai/antigem/data/agent/acp/AcpThreadTest.kt) cases passed. The combined run repeated those two and [AcpIntegrationsTest](../../app/src/test/java/ai/antigem/data/agent/acp/AcpIntegrationsTest.kt). No additional passes counted for the repeat.
+- A scripted v2 original and v1 specialist covered direct send with no parent message, explicit primary switch, return with missing messages, attribution, a held queue, an unavailable specialist and a read-only reopen. Projection checked gaps, edits and exclusion of synthetic sensitive data. The fake service client exercised all four caller identities, disabled access, wrong owner, project or route, loops, duplicate delivery, changed review, revocation and a simulated quota block. Each accepted example returned one public answer to its caller. The parent's message list stayed empty. This does not measure provider billing or exercise the Android Teams and Jarvis adapters.
+- Android `:i18n-core:compileDebugKotlin` passed. The separate `:app:compileDebugKotlin :app:testDebugUnitTest` run emitted Kotlin warnings and a Gradle metaspace warning. Its log ended during resource processing without a final build result or current unit test XML. Mark this run **interrupted**. Repeat on the receiving PC. No new app checks ran during the checkpoint request.
+- Recovery still needs an interrupted caller, revocation after report creation, unavailable original and safe departure from an exhausted account. Retain pending receipts and original ownership. Do not replay unconfirmed work. No live provider, hardware or installation evidence for this phase.
+
+### Resume checks on a Linux development PC
+
+Use the app root and the same shell. Check the two pinned Termux submodules with `git submodule status`. Use JDK 21, the Android SDK, Go 1.27.5 and prepared dependency caches. The version file under `pkg/buildinfo` is generated and ignored. Regenerate it before running Go directly. The binaries below are disposable. A fresh checkout does not carry the previous machine's test paths.
+
+```sh
+set -e
+export GOTOOLCHAIN=go1.27.5 GOPROXY=off
+fixtures=$(mktemp -d)
+export ANTIGEM_ACP_TEST_BRIDGE="$fixtures/bridge"
+export ANTIGEM_ACP_TEST_PEER="$fixtures/acp-peer"
+export DL03_GO_TEST="$fixtures/link-peer"
+cp version.json agy_ide_bridge/pkg/buildinfo/version.json
+(
+    cd agy_ide_bridge
+    CGO_ENABLED=0 go build -ldflags="-s -w -checklinkname=0" -o "$ANTIGEM_ACP_TEST_BRIDGE" main.go
+    go test -c -o "$ANTIGEM_ACP_TEST_PEER" ./pkg/acp
+    go test -c -o "$DL03_GO_TEST" ./pkg/devicelink
+)
+./gradlew --offline :app:compileDebugKotlin :app:testDebugUnitTest --rerun \
+    --tests '*Acp*Test' --tests '*Team*Test' --tests '*Jarvis*Test' \
+    --tests '*Home*Test' --tests '*Widget*Test' --tests '*ChatAlertDeliveryTest' \
+    --tests '*MessageQueueManagerTest' --tests '*QueueFilesTest' --tests '*Project*Test'
+./gradlew --offline -p desktop :desktopApp:test --rerun \
+    --tests '*Acp*Test' --tests '*MessageQueueManagerTest' --tests '*QueueFilesTest'
+```
+
+Inspect `app/build/test-results/testDebugUnitTest` and `desktop/desktopApp/build/test-results/test` for skipped process tests. Run Gradle builds sequentially on memory-constrained hosts. The commands above are a starting selection. Before acceptance, include the [common regressions](ACCEPTANCE.md#common), native agents, navigation, Settings, Device Link, workspace and history plus [bridge qualification](../../scripts/acp/README.md). Keep unavailable or skipped checks explicit.

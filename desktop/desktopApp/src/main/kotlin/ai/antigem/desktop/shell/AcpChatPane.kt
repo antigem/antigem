@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 internal fun AcpChatPane(owner: DesktopAcp) {
     val backend = owner.chat
     val current by backend.currentConversation.collectAsState()
-    val messages by backend.messages.collectAsState()
+    val messages by backend.screenMessages.collectAsState()
     val pending by backend.pendingMedia.collectAsState()
     val controls by backend.controls.collectAsState()
     val example by backend.example.collectAsState()

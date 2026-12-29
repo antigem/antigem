@@ -22,6 +22,7 @@ enum class HomeAction(
     NEW_CLAUDE("new_claude", { L.homescreen.homeAction.claudeChat }, { L.homescreen.homeAction.aNewClaudeCodeChat }, 0xFFD97757, R.drawable.ic_home_add_chat, AgentKind.CLAUDE),
     NEW_OPENCODE("new_opencode", { L.homescreen.homeAction.opencodeChat }, { L.homescreen.homeAction.aNewOpencodeChat }, 0xFF10B981, R.drawable.ic_home_add_chat, AgentKind.OPENCODE),
     NEW_CODEX("new_codex", { L.homescreen.homeAction.codexChat }, { L.homescreen.homeAction.aNewCodexChat }, 0xFF8B5CF6, R.drawable.ic_home_add_chat, AgentKind.CODEX),
+    NEW_ACP("new_acp", { L.acp.homeNew }, { L.acp.homeChoose }, 0xFF0D9488, R.drawable.ic_home_add_chat, AgentKind.ACP),
     NEW_DSH("new_dsh", { L.homescreen.homeAction.dshChat }, { L.homescreen.homeAction.aNewDshChat }, 0xFF4D6BFE, R.drawable.ic_home_add_chat, AgentKind.DSH),
     TERMINAL("terminal", { L.homescreen.homeAction.terminal }, { L.homescreen.homeAction.theTerminalPage }, 0xFF334155, R.drawable.ic_home_terminal),
     TERMINAL_WINDOW("terminal_window", { "AntiTerm" }, { L.homescreen.homeAction.theTerminalInAWindowOf }, 0xFF1E293B, R.drawable.ic_home_window),
@@ -40,7 +41,7 @@ enum class HomeAction(
 
     val target: HomeLinks.Target get() = when (this) {
         NEW_CHAT -> HomeLinks.Target.NewChat(null)
-        NEW_AGY, NEW_CLAUDE, NEW_OPENCODE, NEW_CODEX, NEW_DSH -> HomeLinks.Target.NewChat(agent)
+        NEW_AGY, NEW_CLAUDE, NEW_OPENCODE, NEW_CODEX, NEW_DSH, NEW_ACP -> HomeLinks.Target.NewChat(agent)
         TERMINAL -> HomeLinks.Target.OpenPage(HomeLinks.Page.TERMINAL)
         TERMINAL_WINDOW -> HomeLinks.Target.TerminalWindow
         BROWSER -> HomeLinks.Target.OpenPage(HomeLinks.Page.BROWSER)
@@ -56,7 +57,7 @@ enum class HomeAction(
     }
 
     /** Shown for these enabled agents (the agent-specific new chats only while their agent is on). */
-    fun availableFor(enabled: Collection<AgentKind>): Boolean = agent == null || agent in enabled
+    fun availableFor(enabled: Collection<AgentKind>): Boolean = this==NEW_ACP || agent == null || agent in enabled
 
     companion object {
         fun byId(id: String): HomeAction? = entries.firstOrNull { it.id == id }

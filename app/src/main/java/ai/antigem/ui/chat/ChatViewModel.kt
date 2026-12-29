@@ -135,7 +135,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     AuthPreferences.currentFramedHeader == header
             }
         }
-    ).also { it.link.vault=ai.antigem.data.devicelink.AndroidIdentity }
+    ).also {
+        it.link.vault=ai.antigem.data.devicelink.AndroidIdentity
+        it.integrations.installed=setOf(ai.antigem.data.agent.acp.AcpCaller.TEAMS,ai.antigem.data.agent.acp.AcpCaller.JARVIS)
+    }
 
     /** Agent of the conversation on screen; chat actions go to that agent's backend. */
     val activeAgent: StateFlow<AgentKind> = store.activeAgent(viewModelScope, AgentKind.AGY)
@@ -676,7 +679,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * agent is used, so a Claude chat never goes to Antigravity just because its list was not there yet.
      */
     fun openChatFromOutside(id: String, agent: AgentKind) {
-        if (agent == AgentKind.ACP) { selectConversation(id, agent); acp.openDecisions(id); return }
+        if (agent == AgentKind.ACP) {
+            outsideOpenJob?.cancel()
+            outsideOpenJob=viewModelScope.launch {
+                if(runCatching{acp.outside(id)}.getOrDefault(false)){
+                    selectConversation(id,agent)
+                    acp.openDecisions(id)
+                }else ai.antigem.ui.components.AppToastHelper.showToast(L.acp.homeMissing)
+            }
+            return
+        }
         if (agent !in enabledAgents.value) {
             ai.antigem.ui.components.AppToastHelper.showToast(
                 L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.homescreen.HomeIcons.agentLabel(agent)),
@@ -704,6 +716,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** A home-screen "New chat": with [agent] (null or turned off: the new-chat default), after the start-up chat. */
     fun startNewChatFromOutside(agent: AgentKind?) {
         outsideOpenJob?.cancel()
+        if(agent==AgentKind.ACP){acp.browse();return}
         outsideOpenJob = viewModelScope.launch {
             // right after a cold start Antigravity opens its start-up chat first; a new chat made before could be replaced
             withTimeoutOrNull(4_000L) { currentConversation.first { it != null } }
@@ -861,6 +874,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (currentConversation.value?.agent == AgentKind.ACP) {
             if (acp.linkedWriter.value || acp.mediaBusy.value || content.isBlank() && acp.pendingMedia.value.items.isEmpty()) return false
+            if (acp.redirectDraft(content)) return false
             return sendNow(content)
         }
         if (content.isBlank() && _attachments.value.isEmpty()) return false
@@ -1717,7 +1731,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Antigravity's chat state (shared store); Claude Code keeps its own, see [messages]. */
     private val _messages = store.messages
-    private val agentMessages = byAgent(_messages, claudeBackend.messages, openCodeBackend.messages, codexBackend.messages, localBackend.messages, dshBackend.messages, emptyList(), acp.messages)
+    private val agentMessages = byAgent(_messages, claudeBackend.messages, openCodeBackend.messages, codexBackend.messages, localBackend.messages, dshBackend.messages, emptyList(), acp.screenMessages)
 
     internal fun messagesForChat(chat: Conversation?, messages: List<ChatMessage>): List<ChatMessage> {
         val otherId = chat?.takeIf { it.agent == AgentKind.CODEX }?.let { codexBackend.otherIdForDraft(it.id) }
@@ -2689,6 +2703,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         store.onSendCancelled = { id -> viewModelScope.launch { finishSend(id, restore = true) } }
+        acp.queueHeld={messageQueue.view.value?.queue?.items?.isNotEmpty()==true}
         store.onSendQueued = { id -> viewModelScope.launch { finishSend(id, restore = false) } }
         store.bindQueue(viewModelScope, { agent, chat, failed, stopped ->
             startingSends.remove(queueKey(agent, chat))?.let {

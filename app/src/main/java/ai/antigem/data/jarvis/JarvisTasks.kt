@@ -21,7 +21,10 @@ import exa.language_server_pb.MessageDeliveryStrategy
 import exa.language_server_pb.Slice
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import ai.antigem.data.agent.acp.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +104,8 @@ object JarvisTasks {
     val anyActive: StateFlow<Boolean> = _anyActive.asStateFlow()
 
     /** Claude task chats → their own backend, attached to that chat. */
+    private val acpCalls=ConcurrentHashMap<String,AcpCall>()
+    private val acpRoutes=ConcurrentHashMap<String,AcpRoute>()
     private val claudeBackends = ConcurrentHashMap<String, ClaudeChatBackend>()
     /** OpenCode task chats → their own backend (follows that chat's events), like the Claude ones. */
     private val openCodeBackends = ConcurrentHashMap<String, ai.antigem.data.agent.opencode.OpenCodeChatBackend>()
@@ -139,7 +144,7 @@ object JarvisTasks {
     fun isTask(id: String?): Boolean = id != null && _tasks.value.any { it.id == id }
     fun activeTasks(): List<Task> = _tasks.value.filter { it.active }
     /** The tasks of one Jarvis manager (newest first); a task whose Jarvis chat is gone belongs to the voice chat. */
-    fun ownedBy(owner: String): List<Task> = _tasks.value.filter { JarvisManagers.ownerOrVoice(it.owner) == owner }
+    fun ownedBy(owner: String): List<Task> = _tasks.value.filter { (if(it.agent==AgentKind.ACP)it.owner else JarvisManagers.ownerOrVoice(it.owner)) == owner }
 
     /** Task backends Jarvis can read approvals and questions from. */
     fun claudeTaskBackends(): List<Pair<Task, ClaudeChatBackend>> =
@@ -193,12 +198,17 @@ object JarvisTasks {
     ): Task {
         val text = goal.trim()
         require(text.isNotEmpty()) { "The task needs a goal." }
+        if(agent==AgentKind.ACP){
+            val route=vm.acp.integrations.route(AcpCaller.JARVIS)?:throw AcpFailure("denied")
+            require(modelId.isNullOrBlank()||modelId==route.key)
+            return startAcp(text,title,owner,route,projectPath,team,brief.orEmpty())
+        }
         // the task chat gets Jarvis' brief and the app's global context (with the user's entries allowed for Jarvis)
         val hiddenNote = listOfNotNull(brief?.takeIf { it.isNotBlank() }, ai.antigem.data.context.GlobalContext.taskBody()).joinToString("\n\n")
         val prompt = (if (hiddenNote.isNotBlank()) PromptExpansion.hidden(hiddenNote) else "") + PromptExpansion.expand(text)
         var agyTurn: AgyTaskTurn? = null
         val id = when (agent) {
-            AgentKind.ACP -> error("An ACP profile and workspace are required")
+            AgentKind.ACP -> throw AcpFailure("stale")
             AgentKind.LOCAL -> error("Jarvis can't run tasks in the on-device chat.")
             AgentKind.DSH -> {
                 val b = newDshBackend()
@@ -306,6 +316,39 @@ object JarvisTasks {
         return task
     }
 
+    /** Jarvis owns the task record. The ACP receipt supplies its only
+     * completion. Neither the polling loop nor spoken approval can settle it. */
+    private suspend fun startAcp(goal:String,title:String?,owner:String,route:AcpRoute,project:String?,team:String,
+        context:String,previous:Task?=null):Task=withContext(Dispatchers.Main.immediate){
+        val service=vm.acp.integrations
+        require(JarvisManagers.ownerOrVoice(owner)==owner && service.route(AcpCaller.JARVIS)==route&&
+            (project.isNullOrBlank()||project==route.project))
+        val id=previous?.id?:"jarvis-acp-"+UUID.randomUUID()
+        if(acpCalls[id]!=null)throw AcpFailure("conflict")
+        val call=service.request(AcpCallRequest(AcpCaller.JARVIS,owner,route.key,goal,route.project,context))
+        val task=Task(id=id,agent=AgentKind.ACP,title=title?.trim()?.takeIf{it.isNotEmpty()}?.take(60)?:shortTitle(goal),
+            goal=goal.take(600),project=route.project,state=State.NEEDS_APPROVAL,owner=owner,team=team,
+            followUps=if(previous==null)0 else previous.followUps+1,note=ai.antigem.i18n.L.acp.callerWaiting)
+        acpCalls[id]=call
+        acpRoutes[id]=route
+        put(task)
+        scope.launch(Dispatchers.Main.immediate){
+            val response=try{service.receive(call,AcpCaller.JARVIS,owner)}
+                catch(e:CancellationException){throw e}catch(_:Exception){null}
+            if(!acpCalls.remove(id,call))return@launch
+            val current=find(id)?:return@launch
+            if(current.turnAt!=task.turnAt||current.owner!=owner||JarvisManagers.ownerOrVoice(owner)!=owner)return@launch
+            val ok=response!=null&&response.outcome=="end_turn"&&!response.partial&&!response.uncertain
+            val body=if(ok)requireNotNull(response).text else ai.antigem.i18n.L.acp.callerStale
+            val done=current.copy(state=if(ok)State.DONE else State.FAILED,reported=true,updatedAt=System.currentTimeMillis(),
+                note=if(ok)ai.antigem.i18n.L.acp.callerSent else ai.antigem.i18n.L.acp.callerStale,
+                result=cutEnd(body,RESULT_MAX),resultChars=body.length)
+            put(done)
+            JarvisController.onTaskEvent(done,if(ok)"done" else "failed",body)
+        }
+        task
+    }
+
     /** Only publish an adopted task once the send succeeds. */
     suspend fun adoptAndReply(id: String, agent: AgentKind, message: String, owner: String): String {
         val conv = vm.allConversations.value.find { it.id == id }
@@ -336,6 +379,14 @@ object JarvisTasks {
     private suspend fun sendReply(t: Task, message: String, interrupt: Boolean): String {
         val text = message.trim()
         if (text.isEmpty()) return "The message is empty."
+        if(t.agent==AgentKind.ACP){
+            val route=acpRoutes[t.id]?:return ai.antigem.i18n.L.acp.callerUnavailable
+            if(t.active){if(!interrupt)return ai.antigem.i18n.L.acp.callerBusy;stopError(t)?.let{return it}}
+            return try{
+                startAcp(text,t.title,t.owner,route,t.project,t.team,"",t)
+                ai.antigem.i18n.L.acp.callerWaiting
+            }catch(e:CancellationException){throw e}catch(_:Exception){ai.antigem.i18n.L.acp.callerUnavailable}
+        }
         val awaitingAgy = t.agyTurn != null && t.active && t.state != State.STALLED
         if (awaitingAgy || isRunningNow(t)) {
             if (!interrupt) return "The task is still working. Pass interrupt=true to stop it and send this instead, or wait for it to finish."
@@ -348,7 +399,7 @@ object JarvisTasks {
         var agyTurn: AgyTaskTurn? = null
         val outgoing = ai.antigem.data.context.GlobalContext.taskFollowUp(PromptExpansion.expand(text))
         when (t.agent) {
-            AgentKind.ACP -> return "ACP profile unavailable."
+            AgentKind.ACP -> return ai.antigem.i18n.L.acp.callerUnavailable
             AgentKind.LOCAL -> return "Jarvis can't run tasks in the on-device chat."
             AgentKind.DSH -> {
                 if (vm.currentConversation.value?.id == t.id) {
@@ -417,7 +468,12 @@ object JarvisTasks {
 
     private suspend fun stopError(t: Task): String? {
         when (t.agent) {
-            AgentKind.ACP -> return "ACP profile unavailable."
+            AgentKind.ACP -> {
+                val call=acpCalls.remove(t.id)?:return ai.antigem.i18n.L.acp.callerStale
+                withContext(Dispatchers.Main.immediate){
+                    runCatching{vm.acp.integrations.interrupt(call,AcpCaller.JARVIS,t.owner)}
+                }
+            }
             AgentKind.LOCAL -> {}
             AgentKind.DSH -> (dshBackends[t.id] ?: vm.dshBackend).interrupt(t.id).onFailure { return "Could not stop: ${it.message}" }
             AgentKind.CLAUDE -> {
@@ -460,7 +516,7 @@ object JarvisTasks {
     /** The task's last reply text, whole (its thinking and tool markers out, an error as one closing line). */
     private suspend fun fullReply(t: Task): String {
         val msgs = when (t.agent) {
-            AgentKind.ACP -> emptyList()
+            AgentKind.ACP -> return t.result
             AgentKind.LOCAL -> emptyList()
             AgentKind.DSH -> dshBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
             AgentKind.CLAUDE -> claudeBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
@@ -556,6 +612,8 @@ object JarvisTasks {
     }
 
     private fun release(id: String) {
+        acpRoutes.remove(id)
+        acpCalls.remove(id)?.let{vm.acp.integrations.decline(it)}
         claudeBackends.remove(id)?.let { runCatching { it.detach() } }
         openCodeBackends.remove(id)?.let { runCatching { it.stop() } }
         codexBackends.remove(id)?.let { runCatching { it.stop() } }
@@ -566,7 +624,7 @@ object JarvisTasks {
     }
 
     private fun isRunningNow(t: Task): Boolean = when (t.agent) {
-        AgentKind.ACP -> false
+        AgentKind.ACP -> acpCalls.containsKey(t.id)
         AgentKind.LOCAL -> false
         AgentKind.DSH -> dshBackends[t.id]?.isCurrentChatActivelyRunning?.value == true ||
             (vm.currentConversation.value?.id == t.id && vm.dshBackend.isCurrentChatActivelyRunning.value) ||
@@ -641,6 +699,7 @@ object JarvisTasks {
             try {
                 if (!JarvisController.isAttached || !JarvisPreferences.enabled.value) continue
                 for (t in activeTasks()) {
+                    if(t.agent==AgentKind.ACP)continue
                     if (t.agent == AgentKind.AGY) {
                         // A sleeping VM must not block another task's approvals or completion.
                         if (tick % 3 == 0 && checkingAgy.add(t.id)) scope.launch {
@@ -855,11 +914,11 @@ object JarvisTasks {
                     id = o.getString("id"), agent = agent, title = o.optString("title"), goal = o.optString("goal"),
                     project = o.optString("project"),
                     // a task that was working when the app closed is checked again (the chat may still be running)
-                    state = if (state.active) State.STARTING else state,
+                    state = if(state.active&&agent==AgentKind.ACP)State.FAILED else if (state.active) State.STARTING else state,
                     createdAt = o.optLong("created", now), turnAt = if (state.active && agent != AgentKind.AGY) now else o.optLong("turn", now),
                     updatedAt = o.optLong("updated", now), progressAt = now,
                     seenRunning = agent == AgentKind.AGY && o.has("client") && o.optBoolean("seen"),
-                    followUps = o.optInt("follow"), note = o.optString("note"), result = o.optString("result"), resultChars = o.optInt("chars"),
+                    followUps = o.optInt("follow"), note = if(state.active&&agent==AgentKind.ACP)ai.antigem.i18n.L.acp.callerStale else o.optString("note"), result = o.optString("result"), resultChars = o.optInt("chars"),
                     reported = true, adopted = o.optBoolean("adopted"),
                     owner = o.optString("owner").ifBlank { JarvisManagers.VOICE }, team = o.optString("team"),
                     agyTurn = o.optString("client").takeIf { it.isNotBlank() }?.let {

@@ -75,7 +75,10 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
             AgentKind.OPENCODE -> vm.openCodeBackend.previewPage(id, cursor, detail)
             AgentKind.DSH -> vm.dshBackend.previewPage(id, cursor, detail)
             AgentKind.AGY -> return hubPage(id, cursor)
-            AgentKind.ACP -> error("An ACP profile and workspace are required")
+            AgentKind.ACP -> {
+                val live=ai.antigem.data.teams.TeamCore.live[session.id] as? AcpTeamSession
+                return WorkPage(live?.messages().orEmpty(),null)
+            }
             AgentKind.LOCAL -> error("Unsupported Teams agent")
         }
         return WorkPage(messages, older?.takeUnless { it == cursor })
@@ -107,7 +110,10 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
                 val steps = hub.getCascadeTrajectorySteps(id).getOrThrow()
                 consume(TrajectoryEngine().ingestStepsDirect(steps, id))
             }
-            AgentKind.ACP -> error("An ACP profile and workspace are required")
+            AgentKind.ACP -> {
+                val live=ai.antigem.data.teams.TeamCore.live[session.id] as? AcpTeamSession
+                consume(live?.messages().orEmpty())
+            }
             AgentKind.LOCAL -> error("Unsupported Teams agent")
             else -> vm.memoryPages(Conversation(id = id, agent = session.agent), false, consume)
         }
@@ -180,7 +186,7 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
             vm.agyBackend.rememberChatModel(id, chosen)
             AgySession(vm, hub, id, enum).apply { appliedModel = chosen; appliedEffort = s.effort; appliedPersonaKey = s.personaKey }
         }
-        AgentKind.ACP -> error("An ACP profile and workspace are required")
+        AgentKind.ACP -> AcpTeamSession(vm.acp.integrations,s)
         AgentKind.LOCAL -> error("On-device chats can't be team members")
     }
 
@@ -222,7 +228,7 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
                 appliedModel = chosen; appliedEffort = s.effort; appliedPersonaKey = s.personaKey
             }
         }
-        AgentKind.ACP -> error("An ACP profile and workspace are required")
+        AgentKind.ACP -> AcpTeamSession(vm.acp.integrations,s,nativeId)
         AgentKind.LOCAL -> error("On-device chats can't be team members")
     }
 
@@ -234,6 +240,7 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
         val personaChanged = session.appliedPersonaKey != s.personaKey ||
             (session.appliedPersonaKey.isEmpty() && storedSetupHash.isNotBlank() && storedSetupHash != s.key)
         when (session) {
+            is AcpTeamSession -> session.sync(s)
             is ClaudeSession -> {
                 if (personaChanged) session.b.updateTeamSetup(claudeSetup(s))
                 val targetModel = s.model.ifBlank { "default" }

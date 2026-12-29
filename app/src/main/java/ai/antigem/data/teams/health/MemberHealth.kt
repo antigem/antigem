@@ -32,7 +32,7 @@ object MemberHealth {
         val agent = m.agentKind
         val name = agentName(agent)
         if (agent == AgentKind.LOCAL) return Status(false, "On-device chats can't be team members", Fix.NONE)
-        if (agent !in vm.enabledAgents.value) return Status(false, "$name is turned off", Fix.TURN_ON_AGENT)
+        if (agent!=AgentKind.ACP&&agent !in vm.enabledAgents.value) return Status(false, "$name is turned off", Fix.TURN_ON_AGENT)
         if (!dm) ai.antigem.data.teams.TeamCore.blockedReason(m.id)?.let { why -> return Status(false, why, Fix.PICK_MODEL) }
         when (agent) {
             AgentKind.CLAUDE -> {
@@ -45,7 +45,13 @@ object MemberHealth {
             AgentKind.OPENCODE -> vm.openCodeBackend.state.value.let { if (it.isBlocking) return Status(false, "OpenCode: ${it.label}", fixOf(it.label)) }
             AgentKind.DSH -> vm.dshBackend.state.value.let { if (it.isBlocking) return Status(false, "DeepSeek Harness: ${it.label}", fixOf(it.label)) }
             AgentKind.AGY -> if (!vm.systemConnectionState.value.isHubOnline) return Status(false, "Antigravity is not reachable", Fix.OPEN_TROUBLESHOOT)
-            AgentKind.ACP -> return Status(false, "Choose a supported team member", Fix.NONE)
+            AgentKind.ACP -> {
+                val route=vm.acp.integrations.route(ai.antigem.data.agent.acp.AcpCaller.TEAMS)
+                if(dm)return Status(false,ai.antigem.i18n.L.acp.callerTeamUnsupported,Fix.NONE)
+                if(route==null||route.key!=m.talk.model||route.project!=m.folder||m.access!=ai.antigem.data.teams.Access.TALK)
+                    return Status(false,ai.antigem.i18n.L.acp.callerBlocked,Fix.NONE)
+                return Status(true,model=route.key)
+            }
             AgentKind.LOCAL -> {}
         }
         // The normal DM picker can also select provider models outside the curated member list.
