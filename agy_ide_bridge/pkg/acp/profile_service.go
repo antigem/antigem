@@ -159,6 +159,7 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		}
 	}
 	if op == "profile_preflight" {
+		out.BridgeVersion = m.cfg.Version
 		return out, nil
 	}
 	if len(out.Issues) > 0 || out.Fingerprint == "" || q.Fingerprint != out.Fingerprint {

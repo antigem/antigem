@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP20 accepted for scripted clients.** 21/24 phases accepted, 63/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp20)
+**29 December 2026 · ACP21 active, live evidence pending.** 21/24 phases accepted, 65/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Evidence](EVIDENCE.md#acp21)
 
 **Next step** — [ACP21 · Daily use and self-service recovery](ROADMAP.md#acp21).
 
@@ -33,7 +33,7 @@ This app track has independent identifiers. Record any actual cross-platform or 
 | <a id="acp18"></a>[ACP18](ROADMAP.md#acp18) | Operate across devices and headless hosts | Accepted | 3/3 | [T18 passed](EVIDENCE.md#acp18) | Reviewed |
 | <a id="acp19"></a>[ACP19](ROADMAP.md#acp19) | Use ACP everywhere in the app | Accepted | 3/3 | [T19 passed](EVIDENCE.md#acp19-resumed-on-intel-macos) | Reviewed |
 | <a id="acp20"></a>[ACP20](ROADMAP.md#acp20) | Handle extensions and future releases | Accepted | 3/3 | [T20 passed](EVIDENCE.md#acp20) | Reviewed |
-| <a id="acp21"></a>[ACP21](ROADMAP.md#acp21) | Finish daily use and self-service recovery | Planned | 0/3 | T21 pending | Pending |
+| <a id="acp21"></a>[ACP21](ROADMAP.md#acp21) | Finish daily use and self-service recovery | Evidence pending | 2/3 | [T21 partial](EVIDENCE.md#acp21) | Pending |
 | <a id="acp22"></a>[ACP22](ROADMAP.md#acp22) | Prove interoperability and performance | Planned | 0/3 | T22 pending | Pending |
 | <a id="acp23"></a>[ACP23](ROADMAP.md#acp23) | Release, maintain and roll back | Planned | 0/3 | T23 pending | Pending |
 
@@ -55,6 +55,10 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 29 December 2026 · ACP21 · Live evidence pending
+
+Android and desktop have ACP Settings entry points, private display controls, local storage management and searchable help. Diagnostics use local observations and optional bounded stage recording. Copying requires a preview and explicit action. The [repair evidence map](REPAIR_TESTS.md) names automation, remaining real-host cases and the first-time and expert study. Keep the study, actual screen reader output and installed upgrade checks open. [Results](EVIDENCE.md#acp21).
 
 ### 29 December 2026 · ACP20
 

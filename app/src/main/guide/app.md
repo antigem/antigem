@@ -95,6 +95,18 @@ Turn on **Show agent icons on chats** to add an icon beside each title. Turn on 
 ## Preview math and diagrams
 Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
+## Find ACP setup and recovery
+
+Open **Settings → Agents → ACP**. Choose **Browse ACP agents** to review an agent or create a profile. For a first trial without a provider, choose **ACP offline example**. **Test connection** can run the reviewed program. Reading **Help and recovery** never starts one.
+
+Use **Session display** to hide tool cards, activity details or agent-provided thoughts in the current app session. Hiding content does not erase it.
+
+Open **Manage local history** for storage use and saved chats. Use **Show hidden** to find a hidden chat. **Clear local transcript** removes the selected local copy, activity and thread links after confirmation. Unsent drafts and pending attachments stay on this device. If a message may have arrived, return to the original chat and use **History → Check last request** before trying again.
+
+In a chat or the agent browser, choose **Help and recovery**. Review the last stage and delivery status. Choose **Find a problem** to search by symptom or repair code. With a live chat, you can record up to five minutes of local stage changes. Use **Clear stage record** to stop and erase them.
+
+Choose **Support summary** to preview what you can copy. Version details, event counts and recorded stages are optional. **Copy safe summary** puts the preview on the clipboard. Nothing is posted or uploaded automatically.
+
 ## Browse ACP agents
 
 From a new chat, open the agent picker and choose **ACP**. Search names, IDs, authors and packages locally. **All** includes incompatible agents. **Directory** lists manual setup guides. Open an entry to see its source, terms, target, arguments and integrity information. Choose **Save agent** for a private favorite or **Compare** on up to four entries. Use **Filters** to narrow results. An unknown runtime or test result needs separate verification on the execution host.

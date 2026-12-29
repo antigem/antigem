@@ -92,7 +92,6 @@ internal class JarvisAcp(
         routes.remove(id)
         if(expected!=null)try { service.interrupt(expected,AcpCaller.JARVIS,expected.input.owner) }
         catch (_:Exception) { /* Already withdrawn. */ }
-        Unit
     }
 
     companion object {

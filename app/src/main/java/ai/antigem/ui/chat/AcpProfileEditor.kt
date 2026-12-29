@@ -38,6 +38,7 @@ internal class AcpEditor(
     var once by mutableStateOf("")
     var inputs by mutableStateOf("")
     var busy by mutableStateOf(false)
+    var repair by mutableStateOf<AcpRepair?>(null)
     var error by mutableStateOf<String?>(null)
     var info by mutableStateOf<String?>(null)
     var installer by mutableStateOf<AcpInstallSession?>(null)
@@ -58,6 +59,7 @@ internal class AcpEditor(
     fun run(scope: CoroutineScope, action: suspend () -> Unit) {
         if (busy) return
         busy = true
+        repair = null
         error = null
         info = null
         scope.launch {
@@ -65,6 +67,7 @@ internal class AcpEditor(
             catch (e: CancellationException) { throw e }
             catch (e: AcpConflict) { conflict = e.latest }
             catch (e: AcpFailure) {
+                repair=AcpRepair.forCode(e.reason)
                 error = when (e.reason) {
                     "stale","conflict","review_required" -> L.acp.reviewChanged
                     "settings" -> L.acp.unsupportedOptions
@@ -79,6 +82,7 @@ internal class AcpEditor(
                 }
             }
             catch (e: AcpFieldError) {
+                repair=AcpRepair.forCode(e.reason,e.field)
                 error = (if (e.reason == "sensitive") L.acp.sensitive else L.acp.badConfig) + " · " + e.field.take(80)
             }
             catch (_: java.io.IOException) { error = L.acp.storeError }
@@ -195,7 +199,10 @@ internal class AcpEditor(
                     TextButton(onClick = ::back, enabled = !e.busy) { Text(L.acp.backToList) }
                 }
                 if (e.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                e.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                e.error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                    AcpRecoveryButton(null,e.repair?:AcpRepair.R50)
+                }
                 e.info?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 when {
                     e.choosing -> DistributionChoices(e, requireNotNull(e.listing))
@@ -462,6 +469,9 @@ private fun AcpSection.title() = when (this) {
         Text(issue.field("field") + " · " + reason +
             issue.list("chain").joinToString(" → ", prefix = " ") { it.jsonPrimitive.content },
             color = MaterialTheme.colorScheme.error)
+    }
+    report.list("issues").firstOrNull()?.jsonObject?.let{
+        AcpRecoveryButton(null,AcpRepair.forCode(it.field("code"),it.field("field")))
     }
     if (check.passed) {
         ProfileLabel(L.acp.program, report.field("program"))

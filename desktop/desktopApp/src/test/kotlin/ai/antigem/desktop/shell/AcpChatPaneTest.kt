@@ -382,6 +382,53 @@ class AcpChatPaneTest {
         }
     }
 
+    @Test fun narrowRecoverySupportsKeyboardSearchAndExplicitRedactedCopy(){
+        var copy:String?=null
+        val clipboard=object:ai.antigem.ui.foundation.UiSelectionHost{
+            override fun copyText(label:String,text:String,sensitive:Boolean):Boolean {
+                copy=text
+                return sensitive.also{if(it)check(label==L.acp.recoveryDiagnostic)}
+            }
+        }
+        var open by mutableStateOf(true)
+        compose.setContent{
+            DesktopTheme(DesktopAppearancePrefs()){
+                CompositionLocalProvider(
+                    ai.antigem.ui.foundation.LocalUiSelectionHost provides clipboard,
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f,1.45f)
+                ){
+                    Box(Modifier.size(340.dp,560.dp)){
+                        if(open)ai.antigem.ui.chat.AcpRecoverySheet(null){open=false}
+                    }
+                }
+            }
+        }
+        try{
+            waitFor(L.acp.recoveryMore)
+            compose.onNodeWithText(L.acp.recoveryMore).performScrollTo().performClick()
+            compose.onNodeWithTag("acp-repair-search").performTextInput("R27")
+            val row=compose.onNodeWithTag("repair-R27")
+            row.assertHasClickAction().assertIsDisplayed()
+            row.performSemanticsAction(SemanticsActions.RequestFocus)
+            row.performKeyInput{pressKey(Key.Enter)}
+            waitFor(L.acp.problem27)
+            compose.onNodeWithText(L.acp.repair27).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("acp-support").performClick()
+            waitFor(L.acp.recoveryCopy)
+            check(copy==null)
+            compose.onNodeWithTag("acp-safe-preview").performScrollTo().assertTextContains("selected=R27",substring=true)
+            compose.onNodeWithText(L.acp.recoveryCopy).performClick()
+            waitFor(L.acp.recoveryCopied)
+            check(copy!!.contains("selected=R27") && !copy!!.contains("cursor="))
+            compose.onNodeWithText(L.acp.backToList).performClick()
+            waitFor(L.acp.problem27)
+        }finally{
+            compose.runOnIdle{open=false}
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun compatibilityRequiresExplicitDisplayApproval(){
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

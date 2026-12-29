@@ -113,29 +113,30 @@ type environmentView struct {
 }
 
 type ProfileReport struct {
-	Context      []ContextBlock      `json:"context,omitempty"`
-	Instructions *SystemInstructions `json:"systemPrompt,omitzero"`
-	Managed      string              `json:"managed,omitempty"`
-	Host         string              `json:"host"`
-	Platform     string              `json:"platform"`
-	Account      string              `json:"account"`
-	Revision     uint64              `json:"revision"`
-	Runtime      string              `json:"runtime"`
-	Program      string              `json:"program"`
-	Cwd          string              `json:"cwd"`
-	Args         []string            `json:"args"`
-	Environment  []environmentView   `json:"environment"`
-	Roots        []string            `json:"roots"`
-	Protocol     ProfileProtocol     `json:"protocol"`
-	Options      []OptionDefault     `json:"options"`
-	Model        string              `json:"model,omitempty"`
-	ConfigFile   string              `json:"configFile,omitempty"`
-	Policies     map[string]bool     `json:"policies"`
-	Timeouts     map[string]int      `json:"timeouts"`
-	Origins      map[string]string   `json:"origins"`
-	Issues       []profileIssue      `json:"issues"`
-	Illustration string              `json:"illustration,omitempty"`
-	Fingerprint  string              `json:"fingerprint,omitempty"`
+	BridgeVersion string              `json:"bridgeVersion,omitempty"`
+	Context       []ContextBlock      `json:"context,omitempty"`
+	Instructions  *SystemInstructions `json:"systemPrompt,omitzero"`
+	Managed       string              `json:"managed,omitempty"`
+	Host          string              `json:"host"`
+	Platform      string              `json:"platform"`
+	Account       string              `json:"account"`
+	Revision      uint64              `json:"revision"`
+	Runtime       string              `json:"runtime"`
+	Program       string              `json:"program"`
+	Cwd           string              `json:"cwd"`
+	Args          []string            `json:"args"`
+	Environment   []environmentView   `json:"environment"`
+	Roots         []string            `json:"roots"`
+	Protocol      ProfileProtocol     `json:"protocol"`
+	Options       []OptionDefault     `json:"options"`
+	Model         string              `json:"model,omitempty"`
+	ConfigFile    string              `json:"configFile,omitempty"`
+	Policies      map[string]bool     `json:"policies"`
+	Timeouts      map[string]int      `json:"timeouts"`
+	Origins       map[string]string   `json:"origins"`
+	Issues        []profileIssue      `json:"issues"`
+	Illustration  string              `json:"illustration,omitempty"`
+	Fingerprint   string              `json:"fingerprint,omitempty"`
 }
 
 type reference struct{ text, origin, mode string }

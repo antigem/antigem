@@ -83,6 +83,52 @@ internal class AcpChatBackend(
     val connecting = MutableStateFlow(false)
     val launchError = MutableStateFlow<String?>(null)
     val outcome = MutableStateFlow<String?>(null)
+    val trace=AcpTrace(scope)
+    var appVersion:String=parentBackend?.appVersion?:"?"
+    private var bridgeVersion="?"
+    private var lastIssue:AcpRepair?=null
+
+    /** Read existing state only. Opening diagnostics cannot contact a host. */
+    fun health():AcpHealth {
+        val session=live
+        val chat=currentConversation.value
+        val saved=localItems.value.firstOrNull{it.binding.chat==chat?.id}
+        val stage=when {
+            connecting.value || login.value!=null || mcpSetup.value!=null -> AcpStage.SETUP
+            conversationError.value!=null || controls.value.held || quotaBlocked.value -> AcpStage.HELD
+            alerts.value!=null -> AcpStage.DECISION
+            isStreaming.value -> AcpStage.WORKING
+            session!=null -> AcpStage.LIVE
+            chat!=null -> AcpStage.LOCAL
+            else -> AcpStage.IDLE
+        }
+        val delivery=when {
+            outcome.value=="unconfirmed" || session==null && saved?.interrupted==true -> AcpSubmission.UNKNOWN
+            isStreaming.value -> if(session?.submitted==true)AcpSubmission.ACKNOWLEDGED else AcpSubmission.UNKNOWN
+            outcome.value in setOf("end_turn","cancelled","refusal","max_tokens","max_turn_requests") -> AcpSubmission.SETTLED
+            else -> AcpSubmission.NONE
+        }
+        val issue=when {
+            quotaBlocked.value -> AcpRepair.R33
+            session?.pendingStop==true && isStreaming.value -> AcpRepair.R29
+            delivery==AcpSubmission.UNKNOWN && !isStreaming.value -> AcpRepair.R27
+            conversationError.value!=null -> lastIssue?:AcpRepair.R50
+            launchError.value!=null -> lastIssue?:AcpRepair.R15
+            controls.value.held -> AcpRepair.R23
+            linkedWriter.value || queueHeld() -> AcpRepair.R30
+            mediaError.value!=null -> AcpRepair.R24
+            outcome.value=="refusal" -> AcpRepair.R45
+            activity.value.truncated -> AcpRepair.R34
+            assignments.value?.rows?.value?.any{it.ready}==true -> AcpRepair.R44
+            isStreaming.value -> AcpRepair.R28
+            else -> null
+        }
+        return AcpHealth(stage,delivery,issue,session?.binding?.target?.protocol?:saved?.binding?.target?.protocol,
+            session?.seq,alerts.value?.pending?.size?:0,activity.value.background.size,safeAcpRelease(appVersion),bridgeVersion)
+    }
+
+    suspend fun localSpace()=withContext(io){acpSpace(directory)}
+
 
     private class Proposal(val api: AcpBridge, val data: JsonObject, val scope: AcpAccess, val target: AcpTarget)
     private class Session(val api: AcpBridge, var viewer: JsonObject, val binding: AcpBinding, val access: AcpAccess) {
@@ -121,11 +167,15 @@ internal class AcpChatBackend(
         return index ?: AcpIdentityStore.open(directory).also { index = it }
     }
 
-    private fun errorText(error: Exception): String = when ((error as? AcpFailure)?.reason) {
+    private fun errorText(error: Exception): String {
+        val reason=(error as? AcpFailure)?.reason
+        lastIssue=AcpRepair.forCode(reason.orEmpty())
+        return when (reason) {
         "stale", "conflict", "review_required", "snapshot_required" -> L.acp.unconfirmed
         "account_changed" -> L.acp.authChanged
         "storage", "limit" -> L.acp.storage
         else -> L.acp.unavailable
+        }
     }
 
     override fun startNewChat(draft: Conversation?) = reviewExample(1)
@@ -312,6 +362,7 @@ internal class AcpChatBackend(
         canCloseSession.value = setup.obj("capabilities")["close"] == JsonPrimitive(true) && !warning
         profiles.sessionReady(state.check,state.dialect)
         val conversation = binding.conversation(state.check.draft.label, AcpAvailability.READY).copy(readOnly = warning)
+        bridgeVersion=safeAcpRelease(state.check.report.field("bridgeVersion"))
         session.workspace=state.check.report.text("cwd")
         session.children=state.dialect==2||state.check.report.obj("policies")["children"]==JsonPrimitive(true)
         session.delegate=parentBackend==null && state.check.report.obj("policies")["delegate"]==JsonPrimitive(true)
@@ -587,9 +638,11 @@ internal class AcpChatBackend(
         require(!activeParticipant(chat) && item.binding.parent == null)
         withContext(io) {
             require(db().binding(chat)==item.binding)
+            // A local transcript is independent of unsent text, queued
+            // attachments and a potentially committed submission.
+            if(localIndex.nonce(chat)!=null)throw AcpFailure("unconfirmed")
             history.clear(chat)
             threads.clear(chat)
-            drafts.change(chat,AcpTextDraft(""))
             localIndex.hidden(chat,true)
         }
         val displayed=thread.value
@@ -727,7 +780,7 @@ internal class AcpChatBackend(
                     thread.value?.publish()
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (epoch == token) conversationError.value = L.acp.storage }
+            catch (e: Exception) { if (epoch == token) {lastIssue=AcpRepair.R46;conversationError.value = L.acp.storage} }
             finally { if (epoch == token) isLoadingConversation.value = false }
         }
     }
@@ -849,6 +902,7 @@ internal class AcpChatBackend(
 
     private fun running(value: Boolean) {
         isStreaming.value = value
+        trace.add(if(value)AcpStage.WORKING else AcpStage.LIVE)
         val old = currentConversation.value ?: return
         val c = old.copy(isRunning = value, updatedAt = System.currentTimeMillis(),
             title = if (messages.value.isEmpty()) old.title else messages.value.first().content.take(60))
@@ -923,6 +977,7 @@ internal class AcpChatBackend(
         decisions.value=AcpDecisions(s.api,{s.viewer}) { inbox ->
             if (live===s) {
                 alerts.value=inbox.takeIf { it.pending.isNotEmpty() }
+                trace.add(when{alerts.value!=null->AcpStage.DECISION;isStreaming.value->AcpStage.WORKING;else->AcpStage.LIVE})
                 question.value=inbox.pending.firstOrNull()?.let { AcpQuestion(it.ticket,it.title) }
             }
         }
@@ -1087,6 +1142,8 @@ internal class AcpChatBackend(
             controls.value = AcpControlsState()
             settingsOpen.value=false
             profiles.observations.value = emptyMap()
+            trace.clear()
+            lastIssue=AcpRepair.R22
             fail(s, L.acp.authChanged)
             persist(s,messages.value)
             return
@@ -1199,6 +1256,7 @@ internal class AcpChatBackend(
             running(false)
             store.onTurnEnded(kind, s.binding.chat, true, false)
         }
+        trace.add(AcpStage.HELD)
     }
 
     override fun retryConnections() {
@@ -1236,6 +1294,9 @@ internal class AcpChatBackend(
     }
 
     private fun release() {
+        trace.clear()
+        lastIssue=null
+        bridgeVersion="?"
         link.open.value=false
         thread.value?.close();thread.value=null;threadAuthors.value=emptyMap();overlay.value=null;acceptedDraft.value=null
         watcher?.cancel()

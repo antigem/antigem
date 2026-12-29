@@ -111,3 +111,15 @@ Use a per-profile timeline of stage, monotonic duration, host class, app and bri
 Keep trace collection off by default. A locally requested diagnostic window has an expiry, byte cap, delete action and independent access controls. Redact before writing. Never record a raw auth exchange. Avoid including any raw peer payload whose sensitivity cannot be established. Clear old traces on revocation as policy permits. No automatic uploads, public links or issue posting.
 
 If a support case remains unresolved, let the user copy a safe summary containing the failing phase, platform, relevant version pair, expected result, observed result and reproduction with dummy inputs. A repair offered to a real user must have the same authorization, review and rollback rules as the normal action.
+
+## ACP21 local support
+
+[Repair evidence and remaining journeys](REPAIR_TESTS.md) · [Shared recovery policy](../../app/src/main/java/ai/antigem/data/agent/acp/AcpRecovery.kt) · [Support UI](../../app/src/main/java/ai/antigem/ui/chat/AcpRecoveryUi.kt)
+
+**Help and recovery** reads a local snapshot. It never probes the connection or invokes a provider. The selected problem is distinct from an observed status. A user can refresh the snapshot or look up any code from R01 to R50. Failed preflight and profile actions use the same trusted repair messages. The original editor keeps its pending fields. Manual instructions in the sheet carry no execution authority.
+
+The support summary uses a fixed vocabulary. Its default fields are stage, delivery class, observed and selected problem codes, protocol and an omissions list. Optional client and bridge releases accept only numeric release formats with recognized prerelease suffixes. The platform is restricted to known OS names. Event and job counts and recorded stages are separate choices. No account, agent name, project, path, message, tool, command or ticket is used to construct the preview. Copying uses the app's sensitive clipboard operation. The app does not submit a report. A clipboard controlled by the OS or another application has its own privacy rules.
+
+Stage recording starts only when requested in a live chat. It keeps up to 32 transitions for at most five minutes in memory using elapsed time. It stops on owner replacement, account invalidation, expiry or explicit deletion. A saved transcript never reactivates recording. Support for hosts that do not report a version is shown as unknown. This is a session snapshot, not a persistent history of profile performance.
+
+Storage management counts the current installation's selected ACP data root and skips symbolic links. It does not include externally installed programs or the host account. Clearing one inactive transcript requires confirmation. A pending local send receipt prevents clearing. The app keeps unsent drafts, queued attachment annotations and pending files, and drops cached thread presentation. Inspect an unresolved receipt through the originating chat. Preserve the data when that chat is unavailable.

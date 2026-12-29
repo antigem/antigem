@@ -12,7 +12,7 @@ internal val AgentKind.settingsSection: SettingsSection
         AgentKind.OPENCODE -> SettingsSection.OPENCODE
         AgentKind.CODEX -> SettingsSection.CODEX
         AgentKind.DSH -> SettingsSection.DSH
-        AgentKind.ACP -> SettingsSection.AGENTS
+        AgentKind.ACP -> SettingsSection.ACP_AGENTS
         AgentKind.LOCAL -> SettingsSection.LOCAL
     }
 
@@ -54,6 +54,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     ANALYTICS({ L.analytics.title }, { L.analytics.hint }),
     DATA_RECOVERY({ L.settings.home.data }, { L.settings.home.dataHint }),
     ABOUT_HELP({ L.settings.home.about }, { L.settings.home.aboutHint }),
+    ACP_AGENTS({ L.acp.settingsTitle }, { L.acp.settingsHint }),
     AGENT_SELECTION({ L.settings.home.selection }, { L.settings.home.selectionHint }),
     CHAT_WALLPAPER({ L.settings.chatWallpaper.title }, { L.settings.chatWallpaper.hint }),
     GLASS_MOTION({ L.settings.alpha.glass }, { L.settings.alpha.glassHint }),
@@ -277,7 +278,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         HOME_WIDGETS, HOME_LOOK, HOME_CHATS, HOME_MENU, HOME_SCRIPTS, HOME_TERMINAL, HOME_SECURITY -> HOME_SCREEN
         STEM_BUNDLE, STEM_INSTRUCTIONS -> STEM_RENDERING
         MESSAGE_QUEUE, STEM_RENDERING, FLOATING_PILLS, BOTTOM_NAVIGATION -> CHAT_NAVIGATION
-        ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, AGENT_SELECTION -> AGENTS
+        ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, ACP_AGENTS, AGENT_SELECTION -> AGENTS
         SERVERS, CONNECT_PC, GITHUB, GITLAB -> CONNECTIONS
         ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS
         WEBVIEW_EXTENSIONS, SLASH_COMMANDS, AGENT_TOOLS -> EXTENSIONS

@@ -16,6 +16,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason) {
+    "unconfirmed" -> L.acp.repair27
     "cursor" -> L.acp.cursorError
     "replay_incomplete" -> L.acp.replayLost
     "missing_session" -> L.acp.agentMissing
@@ -57,7 +58,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     },dismissButton={TextButton(onClick=dismiss){Text(L.common.cancel)}})
 }
 
-@Composable internal fun AcpLocalHistory(backend:AcpChatBackend, select:(String)->Unit, fresh:(AcpDraft,String,AcpPending)->Unit, exit:()->Unit) {
+@Composable internal fun AcpLocalHistory(backend:AcpChatBackend, select:(String)->Unit, fresh:(AcpDraft,String,AcpPending)->Unit, manageOnly:Boolean=false, exit:()->Unit) {
     val scope = rememberCoroutineScope()
     val list by backend.localItems.collectAsState()
     val active by backend.currentConversation.collectAsState()
@@ -84,7 +85,15 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
         list.filter { item -> item.hidden==hidden && listOf(item.title,item.profile,item.binding.peer.orEmpty()).any { it.contains(query,true) } }
     }
     HistorySheet(L.acp.onDevice,busy,failure,exit) {
-        Text(L.acp.localRecovery,style=MaterialTheme.typography.bodySmall)
+        if(manageOnly){
+            val space by produceState<AcpSpace?>(null,backend,list){
+                value=try{backend.localSpace()}catch(e:CancellationException){throw e}catch(_:Exception){AcpSpace(0,true)}
+            }
+            space?.let{
+                Text(L.acp.recoveryBytes+" · "+it.bytes)
+                if(it.partial)Text(L.acp.recoveryPartial)
+            }
+        }else Text(L.acp.localRecovery,style=MaterialTheme.typography.bodySmall)
         ProfileField(L.acp.searchHistory,query,limit=256){query=it;limit=40}
         ProfileRow {
             FilterChip(hidden,{hidden=!hidden;limit=40},label={Text(L.acp.showHidden)})
@@ -99,21 +108,21 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
                     style=MaterialTheme.typography.bodySmall)
                 if (item.interrupted) Text(L.acp.interrupted,color=MaterialTheme.colorScheme.error)
                 ProfileRow {
-                    if (!hidden) TextButton(enabled=!busy&&!streaming,onClick={
+                    if (!manageOnly && !hidden) TextButton(enabled=!busy&&!streaming,onClick={
                         backend.dismiss(); select(chat)
                     }) { Text(if (active?.id==chat) L.acp.activeChat else L.acp.history) }
-                    TextButton(enabled=!busy&&!streaming,onClick={run{
+                    if(!manageOnly)TextButton(enabled=!busy&&!streaming,onClick={run{
                         val (profile,excerpt)=backend.freshContext(item)
                         fresh(profile,excerpt,backend.savedMedia(item.binding.chat))
                     }}) { Text(L.acp.fresh) }
                     TextButton(enabled=!busy,onClick={rename=item}) { Text(L.acp.localTitle) }
-                    if (active?.id!=chat) {
+                    if (active?.id!=chat || active?.readOnly==true) {
                         TextButton(enabled=!busy,onClick={run{backend.editLocal(item,hidden=!hidden)}}) {
                             Text(if (hidden) L.acp.unhide else L.acp.hide)
                         }
                         TextButton(enabled=!busy,onClick={remove=item}) { Text(L.acp.localDelete) }
                     }
-                    if (item.interrupted) TextButton(enabled=!busy,onClick={run{failure=backend.receipt(item)}}) {
+                    if (!manageOnly && item.interrupted) TextButton(enabled=!busy,onClick={run{failure=backend.receipt(item)}}) {
                         Text(L.acp.inspectReceipt)
                     }
                 }

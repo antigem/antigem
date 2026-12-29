@@ -113,6 +113,7 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 | `ANALYTICS` | [Telemetry](../telemetry/README.md) | Officially signed Android stable and beta, standard package. Non-alpha debug gets a local preview with the dashboard offline. Alpha and other releases hide this page. All rows LOCAL in every connection mode. No login or agent required. Offline stop available. Live deletion requires service confirmation. No Jarvis or MCP consent setter. | Deferred pending desktop identity, storage and UI |
 | `DATA_RECOVERY` | [38](38.md) | Pending | Pending |
 | `ABOUT_HELP` | [38](38.md) | Pending | Pending |
+| `ACP_AGENTS` | [ACP21](../acp_docs/ROADMAP.md#acp21) | Android and desktop · `LOCAL` | Help requires no connection, credentials or enabled native agents. Android catalog and local storage remain local in all modes. Desktop profile storage, display controls and browsing require the selected attached local workspace owner. Display choices last for that owner’s app session. Profiles, executable launch and login keep their separate `PROFILE`, `HOST`, `WORKSPACE` and `ACCOUNT` checks. A linked viewer never acquires these operations. Jarvis may open the Android page but gains no row or report grant. |
 | `AGENT_SELECTION` | [23](23.md) | Pending | Pending |
 | `GLASS_MOTION` | [24](24.md) | Pending | Pending |
 | `THEMES` | [24](24.md) | Pending | Pending |

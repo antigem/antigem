@@ -21,9 +21,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
+import ai.antigem.ui.chat.AcpRecoverySheet
+import ai.antigem.ui.chat.AcpStorageSheet
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,6 +77,7 @@ internal fun DesktopSettingsPane(
         val title = when (section) {
             DesktopNavigationController.SETTINGS_APPEARANCE -> L.desktopNav.settingsAppearance
             DesktopNavigationController.SETTINGS_CONNECTIONS -> L.desktopNav.settingsConnections
+            DesktopNavigationController.SETTINGS_ACP -> L.acp.settingsTitle
             DesktopNavigationController.SETTINGS_CODEX -> L.desktopNav.settingsCodex
             else -> L.desktopNav.settingsTitle
         }
@@ -125,28 +134,29 @@ internal fun DesktopSettingsPane(
                 ) {
                     when (section) {
                         DesktopNavigationController.SETTINGS_MAIN -> {
+                            var query by remember(visitId){mutableStateOf("")}
                             SettingsCard {
-                                SettingsLinkRow(
-                                    icon = Icons.Outlined.Palette,
-                                    title = L.desktopNav.settingsAppearance,
-                                    tag = "settings-link-appearance",
-                                    onClick = { onNavigateSection(DesktopNavigationController.SETTINGS_APPEARANCE) },
-                                )
-                                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
-                                SettingsLinkRow(
-                                    icon = Icons.Outlined.Hub,
-                                    title = L.desktopNav.settingsConnections,
-                                    tag = "settings-link-connections",
-                                    onClick = { onNavigateSection(DesktopNavigationController.SETTINGS_CONNECTIONS) },
-                                )
-                                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
-                                SettingsLinkRow(
-                                    icon = Icons.Outlined.SmartToy,
-                                    title = L.desktopNav.settingsCodex,
-                                    tag = "settings-link-codex",
-                                    onClick = { onNavigateSection(DesktopNavigationController.SETTINGS_CODEX) },
-                                )
+                                OutlinedTextField(query,{query=it.take(128)},singleLine=true,
+                                    label={Text(L.common.search)},modifier=Modifier.fillMaxWidth().padding(12.dp).testTag("settings-filter"))
                             }
+                            val links=listOf(
+                                DesktopSettingLink(DesktopNavigationController.SETTINGS_APPEARANCE,L.desktopNav.settingsAppearance,Icons.Outlined.Palette,"appearance"),
+                                DesktopSettingLink(DesktopNavigationController.SETTINGS_CONNECTIONS,L.desktopNav.settingsConnections,Icons.Outlined.Hub,"connections"),
+                                DesktopSettingLink(DesktopNavigationController.SETTINGS_CODEX,L.desktopNav.settingsCodex,Icons.Outlined.SmartToy,"codex"),
+                                DesktopSettingLink(DesktopNavigationController.SETTINGS_ACP,L.acp.settingsTitle,Icons.Outlined.Hub,"acp",
+                                    listOf(L.acp.settingsHint,L.acp.recoveryHint,L.acp.recoveryTitle,L.acp.catalog,L.acp.settingsStorage,
+                                        L.acp.showThoughts,L.acp.showActivity,L.acp.showTools))
+                            ).filter{row->(row.hints+row.title).any{it.contains(query.trim(),true)}}
+                            SettingsCard {
+                                if(links.isEmpty())Text(L.acp.noResults,Modifier.padding(16.dp))
+                                links.forEachIndexed { index,row ->
+                                    if(index!=0)HorizontalDivider(Modifier.padding(start=56.dp,end=16.dp),0.5.dp,colors.onSurface.copy(alpha=0.2f))
+                                    SettingsLinkRow(row.icon,row.title,"settings-link-"+row.tag){onNavigateSection(row.section)}
+                                }
+                            }
+                        }
+                        DesktopNavigationController.SETTINGS_ACP -> {
+                            DesktopAcpSettings(workspace)
                         }
 
                         DesktopNavigationController.SETTINGS_APPEARANCE -> {
@@ -201,7 +211,7 @@ private fun SettingsLinkRow(
             .padding(horizontal = 16.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onSurfaceVariant)
         Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface, modifier = Modifier.weight(1f))
@@ -351,4 +361,49 @@ private fun DesktopCodexSettingsContent(workspace: WorkspaceController) {
             }
         }
     }
+}
+
+private data class DesktopSettingLink(val section:String,val title:String,val icon:ImageVector,val tag:String,
+    val hints:List<String> = emptyList())
+
+@Composable private fun DesktopAcpSettings(workspace:WorkspaceController){
+    val state by workspace.state.collectAsState()
+    val owner by workspace.acp.collectAsState()
+    val enabled=state.attached && state.peer==null
+    val backend=owner?.chat?.takeIf{enabled}
+    var help by remember(backend){mutableStateOf(false)}
+    var storage by remember(backend){mutableStateOf(false)}
+    SettingsCard {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(L.acp.settingsStart,style=MaterialTheme.typography.titleMedium)
+            Text(if(enabled)L.acp.settingsLocal else L.acp.settingsNeedsHost)
+        }
+    }
+    if(enabled)SettingsCard{
+        SettingsLinkRow(Icons.Outlined.Hub,L.acp.catalog,"settings-acp-browse",workspace::browseAcp)
+    }
+    if(backend!=null)SettingsCard {
+        Column(Modifier.padding(16.dp)){
+            Text(L.acp.settingsPrivacy,style=MaterialTheme.typography.titleMedium)
+            Text(L.acp.settingsPrivacyHint)
+            listOf(L.acp.showTools to backend.showTools,L.acp.showActivity to backend.showActivity,
+                L.acp.showThoughts to backend.showThoughts).forEach { (label,value) ->
+                val checked by value.collectAsState()
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(checked,role=Role.Switch,onValueChange={value.value=it}),
+                    verticalAlignment=Alignment.CenterVertically){
+                    Text(label,Modifier.weight(1f))
+                    Switch(checked,onCheckedChange=null)
+                }
+            }
+        }
+    }
+    SettingsCard {
+        if(backend!=null){
+            SettingsLinkRow(Icons.Outlined.History,L.acp.settingsStorage,"settings-acp-storage"){storage=true}
+            HorizontalDivider(Modifier.padding(start=56.dp,end=16.dp),0.5.dp,MaterialTheme.colorScheme.onSurface.copy(alpha=0.2f))
+        }
+        SettingsLinkRow(Icons.AutoMirrored.Outlined.HelpOutline,L.acp.recoveryTitle,"settings-acp-support"){help=true}
+    }
+    if(storage && backend!=null)AcpStorageSheet(backend){storage=false}
+    if(help)AcpRecoverySheet(backend){help=false}
 }

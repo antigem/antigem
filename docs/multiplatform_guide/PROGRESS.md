@@ -110,6 +110,10 @@ Copy a dated entry below per session. Use one entry per substep for 33, 34, 38 a
 
 ## Session history
 
+### 29 December 2026 · ACP21 · Settings and recovery
+
+Android Settings → Agents → ACP and desktop Settings → ACP share private diagnostics, storage and manual repair instructions. [Settings ownership](SETTINGS.md) remains local and profiles keep their launch requirements. Final selections passed 389 Android and 495 desktop cases, with 149 Go race passes and one Linux-only skip. See [prior failures and live evidence gaps](../acp_docs/EVIDENCE.md#acp21). No installed upgrade, physical accessibility or migration acceptance.
+
 ### 29 December 2026 · ACP20 · Protocol compatibility
 
 Shared Android and desktop session inspection now distinguishes launch flags from negotiated features. The Go host owns per-session scalar display approval and preview withdrawal. [Automated evidence](../acp_docs/EVIDENCE.md#acp20) covers 382 selected Android JVM tests, 488 desktop tests, 474 Go passes with three skips and 149 race passes with one skip. No new transport, hardware claim or migration acceptance.

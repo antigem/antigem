@@ -104,20 +104,23 @@ internal class AcpMediaStore(private val base:File) {
         return data
     }
 
-    @Synchronized fun clear(chat:String) {
+    @Synchronized fun clear(chat:String,keepDraft:Boolean=false) {
         val dir=folder(chat)
         if(!dir.exists())return
         // No recursive deletion through arbitrary entries in a damaged cache.
+        val retained=if(keepDraft)pending(chat).items.mapNotNull{it.localUri?.removePrefix("acp-inline:")}.toSet() else emptySet()
         val blobs=dir.resolve("bytes")
         require(blobs.canonicalFile==blobs)
         blobs.listFiles()?.forEach {
-            require(it.isFile&&it.canonicalFile==it&&it.name.matches(Regex("[0-9a-f]{64}"))&&it.delete())
+            require(it.isFile&&it.canonicalFile==it&&it.name.matches(Regex("[0-9a-f]{64}")))
+            if(it.name !in retained)require(it.delete())
         }
-        require(!blobs.exists()||blobs.delete())
+        if(retained.isEmpty())require(!blobs.exists()||blobs.delete())
         for(name in listOf("pending.json","activity.json")){
+            if(keepDraft && name=="pending.json")continue
             val target=dir.resolve(name)
             require(!target.exists()||target.delete())
         }
-        require(dir.delete())
+        if(!keepDraft || !dir.resolve("pending.json").exists())require(dir.delete())
     }
 }

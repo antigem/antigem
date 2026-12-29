@@ -136,7 +136,9 @@ internal class WorkspaceController(
         }
     }
 
-    fun openAcp() {
+    fun openAcp() = openAcp(false)
+    fun browseAcp() = openAcp(true)
+    private fun openAcp(browse:Boolean) {
         val transport = slot ?: return
         val attached = transport.state.value as? Connection.Attached ?: return
         val bridge = attached.service as? BridgeGeneration ?: return
@@ -153,7 +155,7 @@ internal class WorkspaceController(
                 it.chat.link.vault=profiles.deviceIdentity(roots,bridge.owner.host.installation,false)
                 acp.value=it
             }
-            if (owner.chat.currentConversation.value != null) owner.visible.value = true
+            if (!browse && owner.chat.currentConversation.value != null) owner.visible.value = true
             else owner.chat.browse()
         }
     }

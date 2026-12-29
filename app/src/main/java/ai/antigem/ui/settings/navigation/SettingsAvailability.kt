@@ -18,6 +18,7 @@ internal data class SettingsAvailability(
     val analyticsAvailable: Boolean = false,
 ) {
     fun allows(section: SettingsSection): Boolean = when (section) {
+        SettingsSection.ACP_AGENTS -> true // Local catalog, display and recovery need no host grant.
         SettingsSection.CLAUDE, SettingsSection.CLAUDE_PAGE -> AgentKind.CLAUDE in agents
         SettingsSection.OPENCODE, SettingsSection.OPENCODE_PAGE -> AgentKind.OPENCODE in agents
         SettingsSection.CODEX, SettingsSection.CODEX_PAGE -> AgentKind.CODEX in agents

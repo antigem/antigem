@@ -271,7 +271,11 @@ internal class AcpIntegrations(private val scope:CoroutineScope,directory:File):
             call.work.close()
             if(call.delivery!=null) {
                 val key=AcpReturnKey(caller,owner,call.input.id,call.route.chat,call.route.key,result.assignment)
-                scope.launch { runCatching { forget(key) } }
+                scope.launch {
+                    // The host already committed delivery. A failed local
+                    // cleanup leaves a lookup for inspection, never a retry.
+                    try { forget(key) } catch(e:CancellationException){throw e} catch(_:Exception){}
+                }
             }
             return result
         }catch(e:Exception){

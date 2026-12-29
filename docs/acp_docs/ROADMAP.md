@@ -327,8 +327,8 @@ After ACP02, 05, 11–19 · [Design](PROTOCOL.md) · [Evidence](ACCEPTANCE.md) �
 
 After ACP06–20 · [Design](RECOVERY.md) · [Evidence](ACCEPTANCE.md) · [Record](PROGRESS.md#acp21)
 
-- [ ] **ACP21.1** Complete Settings ownership, search, localized help, generated guide, onboarding, keyboard use, accessibility, privacy controls, storage management and user-friendly explanations of unsupported features.
-- [ ] **ACP21.2** Add a phase-aware diagnostic view, safe support export and category-specific fixes. Keep read-only inspection separate from a costly or effectful retry. Include release and host compatibility information.
+- [x] **ACP21.1** Complete Settings ownership, search, localized help, generated guide, onboarding, keyboard use, accessibility, privacy controls, storage management and user-friendly explanations of unsupported features.
+- [x] **ACP21.2** Add a phase-aware diagnostic view, safe support export and category-specific fixes. Keep read-only inspection separate from a costly or effectful retry. Include release and host compatibility information.
 - [ ] **ACP21.3** Connect every proposed repair to a tested reversible action or precise manual instruction. Rerun the guided route with first-time and expert users. Cover app upgrades and narrow screen layouts.
 - [ ] **ACP21.T** T21 · Execute the entire repair matrix and verify retained drafts, stale-link refusal, no leaked secrets, screen reader output and recovery without editing configuration files for ordinary cases.
 - [ ] **ACP21.E** Apply the [exit review](#exit), record target-specific evidence and review the recovery below.

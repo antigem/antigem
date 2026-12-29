@@ -14,6 +14,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsNavigationTest {
+    @Test fun acpLocalSupportKeepsItsCallerWithoutEnablingNativeAgents(){
+        access=access.copy(agents=setOf(AgentKind.LOCAL),remote=true,pcActive=true,localInstalled=false)
+        assertTrue(access.allows(ACP_AGENTS))
+        assertEquals(AGENTS,ACP_AGENTS.parent)
+        assertFalse(access.allows(CODEX))
+        val nav=navigation()
+        nav.open(AGENTS)
+        nav.open(ACP_AGENTS)
+        assertEquals(ACP_AGENTS,nav.current.section)
+        nav.back()
+        assertEquals(AGENTS,nav.current.section)
+    }
+
     private var access = SettingsAvailability(
         agents = AgentKind.entries.toSet(),
         developer = false,

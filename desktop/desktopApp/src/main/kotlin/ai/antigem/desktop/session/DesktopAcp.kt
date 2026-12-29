@@ -43,7 +43,8 @@ internal class DesktopAcp(parent: CoroutineScope, directory: File, endpoint: () 
     }, storageError = { chat.conversationError.value = ai.antigem.i18n.L.acp.storage })
 
     init {
-        chat.queueHeld={queue.view.value?.queue?.items?.isNotEmpty()==true}
+        chat.appVersion=ai.antigem.desktop.compatibleVersion()
+        chat.queueHeld={chat.currentConversation.value?.id?.let(chat::key)?.let(queue::hasQueue)==true}
         scope.launch{chat.acceptedDraft.collect{sent->
             val current=store.currentConversation.value
             if(sent!=null&&current!=null){

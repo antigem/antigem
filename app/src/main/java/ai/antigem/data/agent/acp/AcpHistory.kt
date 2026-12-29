@@ -39,7 +39,7 @@ internal class AcpHistory(private val root: File) {
 
     fun clear(chat: String) {
         val target=file(chat)
-        media.clear(chat)
+        media.clear(chat,keepDraft=true)
         if (target.exists() && !target.delete()) throw IOException("Cannot clear ACP history")
     }
 

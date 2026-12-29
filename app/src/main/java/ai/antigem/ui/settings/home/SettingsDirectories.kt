@@ -79,7 +79,7 @@ internal fun SettingsDirectory(
                 link(AGENT_SELECTION, Icons.Outlined.Tune),
                 link(UPDATES, Icons.Outlined.SystemUpdateAlt, L.settings.agentUpdates.title)
             ),
-            null to agentLinks(),
+            null to (agentLinks()+link(ACP_AGENTS, Icons.Outlined.Hub)),
             L.settings.home.shared to listOf(
                 link(GLOBAL_CONTEXT, Icons.Outlined.Subject), link(ENVIRONMENT, Icons.Outlined.DataObject),
                 link(AGENT_MEMORY, Icons.Outlined.History),

@@ -181,6 +181,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                         }
                         CatalogRow {
                             TextButton(onClick = { navigate(CatalogPage.FILTERS) }) { Text(L.acp.filters + " · " + found.size) }
+                            AcpRecoveryButton(backend)
                             TextButton(onClick = { navigate(CatalogPage.SOURCES) }) { Text(L.acp.sources) }
                             if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
                             filters.target?.takeIf { it.isNotBlank() }?.let { target ->

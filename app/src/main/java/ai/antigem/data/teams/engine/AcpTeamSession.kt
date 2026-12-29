@@ -85,6 +85,6 @@ internal class AcpTeamSession(
     override fun release(){
         val task=pending?:return
         pending=null
-        runCatching{service.interrupt(task,AcpCaller.TEAMS,owner)}
+        try{service.interrupt(task,AcpCaller.TEAMS,owner)}catch(_:AcpFailure){ /* Already withdrawn. */ }
     }
 }

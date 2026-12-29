@@ -451,6 +451,7 @@ internal class DesktopNavigationController(
         const val SETTINGS_MAIN = "MAIN"
         const val SETTINGS_APPEARANCE = "APPEARANCE"
         const val SETTINGS_CONNECTIONS = "CONNECTIONS"
+        const val SETTINGS_ACP = "ACP_AGENTS"
         const val SETTINGS_CODEX = "CODEX"
 
         val DEFAULT_ENABLED_MODES: Set<AppViewMode> = setOf(AppViewMode.CHAT)
@@ -459,7 +460,7 @@ internal class DesktopNavigationController(
             SETTINGS_MAIN,
             SETTINGS_APPEARANCE,
             SETTINGS_CONNECTIONS,
-            SETTINGS_CODEX,
+            SETTINGS_CODEX, SETTINGS_ACP,
         )
     }
 }

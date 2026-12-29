@@ -136,6 +136,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     ).also {
+        it.appVersion=ai.antigem.BuildConfig.VERSION_NAME
         it.link.vault=ai.antigem.data.devicelink.AndroidIdentity
         it.integrations.installed=setOf(ai.antigem.data.agent.acp.AcpCaller.TEAMS,ai.antigem.data.agent.acp.AcpCaller.JARVIS)
     }
@@ -2703,7 +2704,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         store.onSendCancelled = { id -> viewModelScope.launch { finishSend(id, restore = true) } }
-        acp.queueHeld={messageQueue.view.value?.queue?.items?.isNotEmpty()==true}
+        acp.queueHeld={acp.currentConversation.value?.id?.let(acp::key)?.let(messageQueue::hasQueue)==true}
         store.onSendQueued = { id -> viewModelScope.launch { finishSend(id, restore = false) } }
         store.bindQueue(viewModelScope, { agent, chat, failed, stopped ->
             startingSends.remove(queueKey(agent, chat))?.let {

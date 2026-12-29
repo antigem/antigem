@@ -28,6 +28,7 @@ internal fun AgentDestination(
     val owner = remember(visit.id, nav) { AgentEditor(visit.id, nav) }
     CompositionLocalProvider(LocalAgentEditor provides owner) {
         when (section) {
+            ACP_AGENTS -> AcpSettingsPage(vm,nav)
             AGENT_SELECTION -> AgentsSettingsPage(vm.enabledAgents.homeValue(), vm.isApplyingAgents.homeValue(), vm::applyAgents)
             GLOBAL_CONTEXT -> GlobalContextScreen()
             ENVIRONMENT -> EnvironmentPage(nav::open)
