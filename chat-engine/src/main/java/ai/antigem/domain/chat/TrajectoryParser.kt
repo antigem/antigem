@@ -394,10 +394,17 @@ open class JsonTrajectoryParser(
 
         // 0. Explicit Confirmation / Permission Request
         if (isWaitingPermission) {
-            val isMcpWaiting = reqInteraction?.has("mcp") == true ||
+            // A permission ask (requestedInteraction.permission / step.permission) must be answered
+            // with a PermissionInteraction — even when the step is an MCP tool call (the permission
+            // resource.action is "mcp"). Classifying it as an mcp confirm makes the engine's
+            // permission check fail with "unexpected user interaction type: not permission".
+            val isPermissionAsk = reqInteraction?.has("permission") == true ||
+                step.optJSONObject("permission") != null ||
+                meta?.optJSONObject("permission") != null
+            val isMcpWaiting = !isPermissionAsk && (reqInteraction?.has("mcp") == true ||
                 reqInteraction?.optString("type")?.contains("MCP", ignoreCase = true) == true ||
                 step.has("mcpTool") || step.has("callMcpTool") || stepType.contains("MCP") ||
-                genericArgs?.has("ServerName") == true || tcArgs?.has("ServerName") == true
+                genericArgs?.has("ServerName") == true || tcArgs?.has("ServerName") == true)
 
             if (isMcpWaiting) {
                 val mcp = step.optJSONObject("mcpTool")
@@ -456,7 +463,8 @@ open class JsonTrajectoryParser(
                 name = normName,
                 command = cmd.ifBlank { "Command execution" },
                 output = toolAction.ifBlank { "[Awaiting confirmation]" },
-                status = "PENDING_APPROVAL"
+                status = "PENDING_APPROVAL",
+                interactionType = "permission"
             )
         }
 

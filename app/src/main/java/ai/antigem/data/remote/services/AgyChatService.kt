@@ -364,11 +364,22 @@ class AgyChatService {
             else -> PermissionScope.PERMISSION_SCOPE_ONCE
         }
 
+        val permissionInteraction = PermissionInteraction(
+            allow = allow,
+            scope = if (allow) permScope else PermissionScope.PERMISSION_SCOPE_ONCE,
+            user_deny_instruction = if (!allow) userDenyInstruction.ifBlank { "User rejected this command." } else ""
+        )
         val interaction = when (interactionType.lowercase()) {
+            // MCP tool approvals: the engine may run its permission check on this step, and that
+            // check only passes when the response carries a PermissionInteraction (error otherwise:
+            // "permission check failed for mcp ...: unexpected user interaction type: not permission").
+            // CascadeUserInteraction fields are independent (no oneof), so send both: the mcp confirm
+            // for confirm flows and the permission resolution for permission checks.
             "mcp" -> CascadeUserInteraction(
                 trajectory_id = trajectoryId,
                 step_index = stepIndex,
-                mcp = CascadeMcpInteraction(confirm = allow)
+                mcp = CascadeMcpInteraction(confirm = allow),
+                permission = permissionInteraction
             )
             "approvalinteraction", "approval_interaction" -> CascadeUserInteraction(
                 trajectory_id = trajectoryId,
