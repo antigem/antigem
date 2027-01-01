@@ -60,6 +60,7 @@ internal fun GlassMotionPage() {
             SearchableSetting(SettingsSection.GLASS_MOTION, L.settings.alpha.preview, keywords = "glass compare") {
                 // A drag updates only this sample. Commit the real surfaces once on release.
                 CompositionLocalProvider(LocalUiSurfaceConfig provides config.copy(
+                    effects = enabled && blurPercent > 0,
                     blurPercent = blurPercent,
                     liquid = if (liquid != null) draft else null
                 )) {
@@ -106,6 +107,21 @@ internal fun GlassMotionPage() {
                         enabled = blurPercent != GlassStrength.STANDARD.percent || draft != LiquidGlass()) {
                         Text(L.settings.glass.reset)
                     }
+                }
+            }
+        }
+        part("chatSurfaces", "switch", "settings.eta.translucentHeader", "settings.eta.translucentComposer") {
+            SettingsCardRow {
+                SearchableSetting(SettingsSection.GLASS_MOTION, L.settings.eta.translucentHeader,
+                    hint = L.settings.eta.translucentHeaderHint, keywords = "chat wallpaper opacity transparent solid top bar title") {
+                    SettingsSwitch(L.settings.eta.translucentHeader, ModernUi.translucentHeader,
+                        ModernUi::setHeaderTransparency, hint = L.settings.eta.translucentHeaderHint)
+                }
+                SettingsRule()
+                SearchableSetting(SettingsSection.GLASS_MOTION, L.settings.eta.translucentComposer,
+                    hint = L.settings.eta.translucentComposerHint, keywords = "chat wallpaper opacity transparent solid input composer") {
+                    SettingsSwitch(L.settings.eta.translucentComposer, ModernUi.translucentComposer,
+                        ModernUi::setComposerTransparency, hint = L.settings.eta.translucentComposerHint)
                 }
             }
         }

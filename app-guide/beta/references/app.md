@@ -65,6 +65,8 @@ Open the image and pinch or double-tap to zoom. Drag to inspect details. Tap onc
 Chat starts with no wallpaper. Open Settings → Appearance → Chat wallpaper and scroll below Fade. Tap a scene to apply it immediately. The selected scene has a checkmark. Choose None for a plain chat or Follow light and dark mode for Mountain Mist in light mode and Nebula in dark mode.
 Use Choose picture to pick a photo. AntiGem keeps a local copy that you can select again with My picture. Adjust Fade below the preview to make text easier to read. Photos and built-in scenes have separate fade settings. Soften the picture blurs the whole photo. For blur behind the chat controls, use Settings → Appearance → Glass & motion → Glass effects on a supported device.
 
+In **Glass & motion**, set **Blur strength** to 0% to turn **Glass effects** off. Turning it back on restores a nonzero strength. **Translucent chat header** and **Translucent message box** let the wallpaper show through independently, even with glass off. Turn either off for a solid background. The expanded editor is always solid.
+
 ## Menu expansion
 
 Open Settings → Appearance → Glass & motion. Turn off **Menu expansion** for a lighter fade and zoom, then tap **Try menu** to preview it. Devices without full expansion support use the lighter effect automatically. Turning off animations in Android skips both effects.
@@ -92,13 +94,48 @@ Open Settings → Chat & navigation → Sidebar. Turn on **Show agent filter row
 
 Turn on **Show agent icons on chats** to add an icon beside each title. Turn on **Use color for chat icons** to show agent colors independently of the new-chat picker. Agent names, project names and time since last activity have separate switches. Project names are omitted when the workspace is already selected or chats are grouped by workspace. **Icons in the All chats menu** affects only the dropdown.
 
+## Organize chats in folders
+
+Open the sidebar, tap the folder icon next to **All projects** and choose **Manage folders**. You can also find it in **All chats**. Tap **New folder**, enter a name, choose an icon and color, then save. Use the arrows in **Manage folders** to reorder folders. Long-press a folder heading in **By folder** to edit or delete it, or to open **Manage folders**.
+
+From an open chat’s ⋮ menu or a long press on a sidebar chat, choose **Move to folder**. Choose **General** to remove the assignment. You can do this while a reply runs. A folder only organizes the list. The agent, files, host and project stay the same. Subagents follow their parent. Pinned chats remain at the top and keep their folder membership.
+
+For several chats, long-press a chat, choose **Select chats**, select more titles and tap **Move to folder**. In **By folder**, hold the drag handle beside a chat and drop it on a visible folder heading. Tap the handle for the full picker. Tap **Undo** while the notice is visible to reverse a move or deletion. Another folder edit ends the undo period. Deleting a folder returns its chats to **General**.
+
+## Filter by project and folder
+
+Use **All projects** to choose a working directory. Tap the folder icon or the selected folder name to filter by folder. Choose **All folders** to reset it. Both filters apply together, including in search. Reset each independently. Choose **By date**, **By project** or **By folder** to change how matching chats are grouped. Tap a folder heading to collapse or expand it.
+
+Choose **New chat** in **Manage folders** to start a draft inside a folder. The sidebar’s top **+** uses the selected folder filter. Choose the actual project from the new chat header before sending. The project filter only limits the list. Use **Folder** in the new chat’s ⋮ menu to change the draft’s folder.
+
+## Folder appearance and backup
+
+Open **Settings → Chat & navigation → Sidebar**. **Group chats by** sets the normal sidebar view. You can hide the folder filter, icons, colors, counts, running indicators and drag handles, or show folder names under titles. When the filter is hidden, open **All chats → Folder filter**.
+
+Folders stay on this Android device. Assignments match the agent and host, plus the account when available. Reconnect to the original host and account if a chat is missing. **Back up chat folders** saves folder names, icons, order and assignments to a file. Keep the file private. **Restore chat folders** replaces this device’s folder organization for all hosts and accounts. It does not restore deleted chats, messages or files.
+
+## Export a chat
+Open the chat’s ⋮ menu or long-press it in the sidebar. Choose **Export Markdown (.md)** or **Export Standalone HTML**. When the export finishes, tap **Open** or find the file in **Downloads/AntiGem/Exports**.
+
+For large chats, stay connected to the same host and leave enough free space for a temporary copy and the saved file. Very long replies can span several assistant blocks. In HTML, very large text blocks keep their original text and line breaks. If a single history record exceeds the transfer limit, the export stops without saving a partial file.
+
 ## Preview math and diagrams
 Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
 ## Find Codex subagents
-Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats** and **All projects**.
+Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats**, **All projects** and **All folders**.
 
 In the parent chat, a tool card that identifies one spawned thread also offers **Open subagent chat**. If you missed a live update, reopen the parent chat to load its saved subagent activity.
+
+## Ask a side question with /btw
+
+In an existing chat, type **/btw** followed by a question and send it, even while the agent works. You can also choose **/btw** from the slash menu. The answer uses the chat context without joining the main queue or adding a turn to the main chat. Model usage still counts. Remove attachments before asking.
+
+On supported Codex versions, the side chat starts from a copy of the current conversation. Follow-ups use the same temporary thread. Codex can run tools and change files under the current permissions. Review requests in the side panel. Clearing the panel does not undo changes.
+
+Use **Copy answer** to keep a reply. **Stop side question** stops only the side request. Dismiss the sheet and send **/btw** alone to reopen it. **Clear side questions** or switching chats clears the temporary panel.
+
+Available for supported Antigravity hub chats, OpenCode sessions and active Claude Code sessions with a compatible bridge. In a new chat, send a regular message first. Claude can refer to recent side answers. OpenCode and Antigravity start each question from the main chat. If the command is missing, check the connected host’s agent and bridge versions. Antigravity cloud chats do not offer it.
 
 ## Quick chat controls
 Open Settings → Chat & navigation → Agent picker and turn on **Show control chips above the message box**. Swipe the chips sideways to see more. Tap a level to choose another, a switch such as Thinking to toggle it, or Context to inspect usage. Available chips depend on the agent and model. The sliders beside the model still open the full menu.
@@ -109,6 +146,10 @@ Open **Settings → Notifications & alerts** and turn on **Chat notifications**.
 An approval, question, completed reply or error in another chat can play a short chime. With **Banner while AntiGem is open** enabled, you hear it with the banner. In the background, Android handles the notification. Opening a chat or moving an existing request to the notification shade does not play it again.
 
 If alerts stay silent, check notification volume, silent mode and Do Not Disturb. Tap **Android notification settings** on the same page to check the sound assigned to each channel. AntiGem keeps your existing channel choices.
+
+## Copy part of a thinking block
+
+Once a thinking step finishes, tap its heading to expand it. Long-press a word and drag the handles to include paragraphs or code. **Select all** stays inside that step. Selecting the surrounding reply skips thinking and tool cards. Live previews become selectable after the step finishes and you expand it.
 
 ## Model, thinking, permissions and context
 Tap the model name in the composer to search models, filter providers and see usage when the provider reports it. A missing model can mean the wrong agent, provider, account or an unfinished download. If an agent is busy, it may require waiting for the reply to finish before switching.
@@ -132,6 +173,9 @@ In a non-cloud Antigravity chat, open the sliders and tap **Browser**. Turn on a
 Open Settings → Agents → Global context. Under Your context, tap Add or open an entry. Place the cursor in the title or instructions, then tap Insert variable to see built-in examples and saved variables. Tap a name to insert it or replace selected text. You can also type `{{` and start a name for suggestions.
 Choose Add variable in the picker to create text or a Bash script reference. Save and insert saves the variable for all entries, even if you later discard the draft. Edit or delete saved variables under Context variables.
 Fill context variables applies to all regular chats. With it off, placeholders stay as written. Jarvis keeps placeholders. Tap Preview draft to see current values before saving the entry. Scripts run on send when enabled. To include a script’s output in the preview, tap Run script preview only for a script you trust. Tap Close, then Save to keep the entry.
+
+## Switch Antigravity accounts
+Open Settings → Agents → Antigravity → Saved accounts. The checkmark and **Signed in now** identify the active account. Tap **Switch** beside another account to use it immediately. On narrow screens the account switch icon replaces the label. The trash icon deletes the saved copy. Deleting the active copy leaves you signed in.
 
 ## Which agent to configure
 Antigravity uses the agy hub. Check the account, CLI and connection. Its cloud chats run on a separate machine. A phone file path alone cannot give that machine a file.
@@ -162,6 +206,13 @@ Changing, deleting or making the original variable private leaves saved MCP copi
 Running processes keep their old values. Open a new terminal, start a new run or restart the affected agent. For an MCP server, first update the copied value in its configuration and save. Restart the MCP server if it still uses the old value.
 If old values persist, finish active work first. In the chat sidebar, tap Options → Exit App. If shown, select Also stop the Ubuntu chroot so its agents stop too. Confirm Exit App and reopen AntiGem. Switching apps leaves background processes running.
 
+## Support AntiGem
+Open Settings → About & help → Support AntiGem. The same donation options appear after you tap **Love it** in the feedback prompt.
+
+For Nepal and international donations, tap **Buy Me a Momo**. In India, tap **UPI (India)** to show the QR code. Tap **Open UPI app** to pay on this phone. Check the recipient and enter the amount in your UPI app before confirming.
+
+If the app won’t open the link, scan the code from another device or tap **Save QR code** and choose where to save it. If your UPI app can scan saved images, select the saved picture there. In the prompt, **Back** returns to the choices and **Done** closes the prompt. AntiGem cannot confirm payment status.
+
 ## Check for app updates
 Open Settings → About & help → Updates and tap **Check for Updates**. AntiGem reads the published release list. Tap **Update** to download the APK for your installed build. AntiGem checks its size and checksum before opening the Android installer.
 
@@ -189,9 +240,16 @@ After Send, the outgoing message and Stop can appear while the app is still prep
 
 To see an image Codex inspected, expand the group of steps and then the file tool. Close either to hide the preview. Generated images remain visible on their own.
 
-Tap + and choose Camera to take a picture or Photo to pick one. Document copies a file from your phone to the agent’s machine. Wait for the upload to finish. From Files shares a reference to the original file, which the agent can read or change if it has access. You can also type @ to find a project file.
-While an answer is running, queue controls can hold a follow-up. Sending now can interrupt the current turn depending on the agent. Stop affects the running work. Review the queue separately. Use the prompt list to revisit earlier questions.
+Tap **+** to open **Add to chat**. Choose **Camera** to take a picture or **Photos** to pick one. **Files** copies a file from your phone to the agent’s machine. Wait for the upload to finish. **From workspace** shares a reference to the original file, which the agent can read or change if it has access. You can also type @ to find a project file.
+While an answer is running, queue controls can hold a follow-up. Stop affects the running work. Review the queue separately. Use the prompt list to revisit earlier questions.
 Conversation history, model context, agent memory and project files are separate. For persistent instructions look under Settings → Agents → Global context. Agent memory and Teams member knowledge have their own scopes. Project checkpoints concern files. Before restoring one, review the affected files and preserve later work.
+
+## Send a queued message early
+Tap **↑** beside the message you want to send. In an active Antigravity chat, a regular follow-up goes to the agent’s next step. A running tool may finish first. You can also tap **↑** on a message already waiting in Antigravity’s own queue. If delivery has started, check the chat before trying again.
+
+Codex can take a regular follow-up during its current reply. If **Stop and send** appears, confirm only if you want to interrupt the current work. The other messages stay queued.
+
+If the message can’t go yet, tap **↑** for the reason. **Review request** shows a pending approval or question. **Show agent queue** takes you to messages the agent already has. **Check again** checks the active reply and **Retry** reloads a failed chat read. Neither resends your message.
 
 ## Browse Codex plugins
 Open Settings → Agents → Codex → Plugins. Installed shows your installed plugins. In Discover, type a name to search local and remote plugins. With the search box empty, browsing starts with local marketplaces. Turn on Include remote catalog when browsing to request the full remote list from Codex. This can take longer than searching.
@@ -267,8 +325,9 @@ For phone storage, reconnect removable drives to access their items. The phone b
 Open Settings → Device tools for ADB Connect, Android Automation, Android Development, Network Interceptor and REA. Availability depends on the build and device. ADB Connect concerns shell access. Android Automation has its own permission and setup steps. Prefer the least access required for the task.
 Android Development concerns building apps. REA handles inspection of app packages. Network Interceptor concerns traffic inspection. Captures can contain private data. Avoid asking for unredacted captures, tokens or logs.
 
-## REA reports a missing JADX installation
+## REA reports a missing JADX installation or a possible zip bomb
 Open Settings → Device tools → REA → Setup files. Tap Check for update and install the offered update, or tap Download again. This refreshes installed launchers and can reuse an existing JADX download. In an Ubuntu chroot, tap Check Ubuntu environment to refresh the list.
+If the log says “overlapped components (possible zip bomb)”, use setup files 1.1.4 or later and retry JADX decompiler. These versions check the download against the release SHA-256. If that check fails, leave the existing JAR in place and retry the download.
 If JADX decompiler still shows Install, install it and make sure MCP launcher is installed. Open Check it works → Run health check. If verification fails, review the installation log before retrying.
 
 ## Virtual screen and phone sleep
@@ -289,11 +348,19 @@ Notes and to-dos are for everyday material. Private Space has separate protectio
 Read aloud plays an answer. Dictation turns speech into a draft. Live calls depend on agent and account support. Jarvis has separate voice, listening, wake and task preferences. When audio is missing check the relevant voice profile, quiet mode, microphone permission and playback route.
 Teams groups AI members with roles, tasks and their own conversations. Member preferences and knowledge can differ from an ordinary chat. Jarvis can coordinate tasks when its tools are configured. Never assume a task finished without a result.
 
+## Reopen an Antigravity cloud chat
+Open the saved chat and let the cloud agent wake up. The last saved messages can appear before the live history arrives. If you already sent a follow-up, wait for the reply or an approval. If the chat shows **Retry**, tap it to reload the conversation without sending the message again.
+
 ## Follow an Antigravity cloud task with Jarvis
 Ask Jarvis to send a follow-up to the existing cloud chat. While the cloud agent wakes up, the task can stay in **starting**. Open the chat to check for an approval before sending the same request again. A **no progress** alert leaves the watcher active. Jarvis can still report the result when the reply arrives.
 
 ## Wake Jarvis with earbuds
 In **Settings → Jarvis → Wake Jarvis**, enable **Hands-free mode** and **Headset button**. Press once to talk or send. Double-tap to wake an idle Jarvis or stop an active one. Jarvis also recognizes earbuds that send **Next** for a double-tap. Another media app can receive these controls instead.
+
+## Repeated microphone beeps in Jarvis
+On Android 13 and later, Jarvis asks compatible speech services to keep listening across pauses for the wake phrase and follow-up replies. Some services still beep each time they restart. To stop listening for the wake phrase, go to **Settings → Jarvis → Wake Jarvis → Trigger** and choose **Button / tile / headset**.
+
+Under **Jarvis → Listening & sending → Follow-up**, set **After Jarvis speaks, listen for your reply** to **Never** to stop automatic follow-ups. **Tones when the microphone opens and closes** controls only Jarvis’s own sounds. Android’s speech service can still play its own tone.
 
 ## When dictation stops
 If Android can’t recognize your language, check the languages installed in your phone’s speech service. Check microphone permission and your connection, then start **Live Dictation** again. Text already visible in the draft stays there. For Jarvis, check **Listening & sending → Recognition → Language**. Turn **Hands-free mode** off and back on to retry a failed wake phrase.
@@ -310,6 +377,70 @@ First identify the agent, model, connection and exact message. Check whether the
 For display issues check Appearance for themes, fonts, text size and glass effects. Chat & navigation controls message details, shortcuts and layout. A solid menu can be a device fallback.
 For recovery, open Settings → Data & recovery. Project checkpoints help restore project files. Backups concern the supported environment. Protection contains safeguards against accidental data loss. Confirm which data and which host are involved before choosing a recovery method.
 For connection problems distinguish the IDE bridge, the agent process and the provider. A working terminal does not establish that the model is authenticated. Check About & help for app information, updates and troubleshooting. Avoid recommending a reset or reinstall as a first step. Check what a backup includes before removing any data.
+
+## Read a PDF and ask about a page
+
+Open a PDF attachment or choose **View in AntiGem** in Files. Scroll vertically across page breaks. Tap the page counter, type a page number or drag the slider and tap **Go**. You can also use **Previous** and **Next**. AntiGem remembers your page on this phone.
+
+Tap the sliders at the top to open **Reading mode**. Choose **Continuous vertical** or **Single page** for horizontal swipes. Choose **Original**, **Sepia** or **Night** under **Page color**. These choices apply to future PDFs on this device.
+
+On Android 15 or later, tap the search icon, enter text and tap **Find next**. Search highlights the results on one page at a time and wraps at the end.
+
+Tap **Ask about page** to share an image of a page. Pinch to zoom and pan to use **Ask about visible area**. Tap the crop icon (**Select area**) and drag over one page for a precise region. Drag again to adjust, then tap **Ask about selection**. Review the image before sending. Page colors and search highlights stay out of the export.
+
+Use the external reader button for password-protected files, unsupported documents or files larger than 256 MB.
+
+## Share into a chat
+
+From Gallery, Files or another app, share text, links or files to AntiGem. Choose **Add to chat**. Edit the message, choose the current conversation, search by chat or project, or pick an agent for a new chat. Choosing a chat starts copying attachments to its host. Review the chips and message in the composer, then send. Existing draft text stays above the shared text.
+
+## Listen to an audio file
+
+Tap a voice attachment or choose **Play in AntiGem** for an audio file in Files. Tap the player title to expand it. Drag it vertically to move it. Scrub, skip ten seconds or change speed during playback. Use the notification to pause or close background playback. A paused player closes after five minutes.
+
+For a local file, **Ask AI** and **Transcribe** prepare a share for review. Transcribe asks your chosen agent and requires a model or tool that can read audio. For streamed audio, open the file through Files for those actions.
+
+## Record and recover voice notes
+
+Open **+ → Voice notes → Record** and allow microphone access. Recording continues with the screen locked. Pause, resume, save or discard from the notification or Voice notes. The voice attachment mic also uses this recorder. Dictation and live calls stay separate. Each recording stops at 8 MB.
+
+Saved and attached recordings stay in Voice notes on this device until deleted. Choose **Attach or save** to pick a chat or folder. Play a note to request transcription from an agent. After interruption, check Voice notes for recovered AAC audio. Only frames already written can be recovered. Keep the original until drafts and queued messages have been delivered.
+
+## Review a Mini App chat request
+
+**Prepare chat drafts** lets a Mini App propose text and files. Review the request, choose a conversation and check the composer. **Request an agent reply** separately allows an approved question in your current supported chat. Check the agent, conversation and question before tapping **Ask once**. This can use paid tokens. Review the answer for private information before tapping **Share reply**. Cancel to keep the answer out of the Mini App. Change permissions in the Mini App’s App info.
+
+## Quick actions and Screenshot & ask
+
+Add AntiGem’s **Quick actions** tile in Android Quick Settings. Open it, then choose what the tile opens. To change it later, use **+ → Quick actions** in chat or long-press the Jarvis orb and choose **Quick actions**. Voice notes opens the recorder without starting the microphone.
+
+Use **Screenshot & ask** on an unlocked phone with Android 11 or later and the AntiGem Android Automation accessibility service already active. Check the preview before choosing **Add to chat**. Protected windows may be blank or unavailable. Without that service, take an Android screenshot and share it to AntiGem.
+
+## Add a Mini App or voice shortcut to a widget
+
+Add the **Quick actions** widget from the launcher. Choose individual Mini Apps, **Voice notes** or **Quick actions** in its setup. Move frequent buttons to the front. Resize the widget to fit more buttons. Reconfigure after renaming or removing a Mini App. Buttons open the selected destination and never grant permissions.
+
+## Start a chat from a preset
+
+In a non-cloud chat, select the intended model, project and agent permissions. Tap **+ → Chat presets → Create from current chat**. Name it, add instructions and optional tool preferences, and save. Remove a model, project or permission requirement with its × to follow the current choice. Tool preferences are visible instructions. They do not grant or revoke tool access.
+
+Choose **Use → Open draft** or **Add to chat → Use a chat preset** when sharing. This selects the saved project and model for a new chat. Check the draft and send it yourself. If the host or required permissions differ, reconnect or review the controls first. Presets stay on this device. Choose **Pin** for a launcher shortcut or add a preset to the Quick actions widget.
+
+## Queue a message while disconnected
+
+With the message queue and persistence enabled, type a regular message in an offline chat and tap the queue button. **Notify when ready** is selected initially. Choose **Manual** for no notification or **Send automatically** to allow delivery when this chat is ready. Automatic delivery can use model credits and tools. Slash commands require a connection.
+
+The queue uses the original chat, host, project, model and permission mode. Keep AntiGem running and the chat selected for automatic delivery or notification. Open **+ → Offline messages** to find pending messages. After a restart, review the queue and use the arrow beside a message to send. Check the transcript before retrying an unconfirmed delivery. Return to the original project and model if they have changed. A queued copy of a file not yet uploaded must fit the queue’s 8 MB encoded media limit. Keep original voice notes and project files available.
+
+If a new chat disappeared before its first send, open an idle chat with the same agent, host and project and an empty queue. In **+ → Offline messages**, choose **Recover here**. This moves the message to that chat’s queue with its current model and permission mode. Review and send manually. An unconfirmed send must be resolved in its original chat.
+
+Tap an incoming screenshot to inspect it at full size. In **Add to chat**, uncheck any files you want to leave out before selecting a destination. The same selection applies to chat presets.
+
+For a Mini App question in Codex, close any open side conversation first. The temporary question runs read-only and stops if it needs an approval. Use a reviewed draft for tasks that need tools or changes. Stay on the Mini App page while waiting for the reply.
+
+When adding many images, AntiGem keeps up to 16 MB of encoded previews in a draft. It copies additional resized images as file attachments to the chosen host. For a model that needs images directly, send smaller batches. If the destination changes while files are waiting, return to the intended host and retry any failed chips.
+
+Search Settings for **Pin Quick actions** or **Pin Voice notes** to add a single launcher shortcut. Pinning does not start the microphone or take a screenshot.
 
 ## Default slash commands
 Users can edit or delete these presets. Some require an MCP server for the active agent.

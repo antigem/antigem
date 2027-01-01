@@ -309,3 +309,9 @@ hidden; back leaves full screen.
 
 - `toast`, `statusBar`, `haptic` and `nav.*` return nothing; their errors only reach the console log.
 - `onBack` handlers and `resume`/`pause` events are per page: register them in every page that needs them.
+
+### Local document preview
+
+Call `await AntiGem.ui.viewFile("data/report.pdf")` directly from a tap. The native reader opens a local PDF with the app's existing read permissions. The promise resolves on launch. It does not return document content. Network URLs are not supported.
+
+`AntiGem.ui.viewFile("data/note.m4a")` also starts the system-backed AntiGem audio player. Playback may continue after leaving the Mini App. The user controls playback and any sharing.

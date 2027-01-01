@@ -45,17 +45,28 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 181,
-    "version_name": "3.0.0-beta.10",
+    "version_code": 182,
+    "version_name": "3.0.0-beta.11",
     "changelog": [
-      "Type /btw followed by a question to ask about the current chat while the agent keeps working. Answers appear in a separate panel in supported Antigravity hub, Claude Code, OpenCode and Codex chats",
-      "In Codex, /btw follow-ups stay in the same temporary side chat. Codex can use tools and change files with your current permissions. Review approval requests in the side panel",
-      "Tap ↑ beside a queued message to see what’s holding it up and how to proceed. In local and cloud Antigravity chats, you can now send one follow-up at the agent’s next step",
-      "Fixed a bug that could send a queued Codex message twice if you tapped ↑ quickly",
-      "Antigravity cloud chats keep saved messages and pending follow-ups visible while history loads. You can retry loading a chat without resending your message",
-      "Jarvis now tracks long Antigravity cloud tasks more reliably across restarts and recognizes final answers followed by tool or status updates",
-      "Markdown and standalone HTML exports use less memory for long chats. If an export fails, AntiGem won’t leave a partial file in Downloads",
-      "The built-in guide now explains how to recover from a missing JADX installation or a “possible zip bomb” warning in REA"
+      "Organize chats in folders on your phone. Move several chats at once, drag a chat to a folder, or undo a move. Filter by folder and project together without changing where your agent works",
+      "In Settings → Chat & navigation → Sidebar, choose how to group chats, customize folder icons and counts, or back up and restore your folder organization",
+      "Open PDFs from chat or Files. Scroll continuously or swipe one page at a time, switch to Sepia or Night, and pick up where you left off. On Android 15 and later, search for text and see matches highlighted",
+      "Ask about a whole PDF page, zoom in to share the visible area, or tap Select area and drag over a detail. Review the image before sending",
+      "Tap + to open the redesigned Add to chat menu. Choose Files to upload a copy from your phone or From workspace to reference the original file",
+      "Share text, links and files from other Android apps into a new or existing chat. Preview screenshots at full size, leave out individual files and edit the draft before sending",
+      "Use + → Chat presets to save a model, project, permission requirements and instructions from a non-cloud chat. Start a new draft from a preset when sharing or pin one to your home screen",
+      "With queue persistence enabled, queue messages while offline. Choose Notify when ready, Manual or Send automatically. Keep AntiGem open on the original chat for notifications or automatic delivery",
+      "Find pending messages in + → Offline messages. If a new chat disappeared before its first send, use Recover here in a matching chat to review and send the draft manually",
+      "Record voice notes with the screen locked and pause, resume or save from the notification. Open + → Voice notes to attach a recording or recover audio after an interruption",
+      "Play audio from chats, Files and Mini Apps in the background. Skip ten seconds, change speed or tap Transcribe to request a transcript of a local recording from a compatible agent",
+      "Open Quick actions from Android Quick Settings or the Jarvis orb. Add a home screen widget for your favorite Mini Apps, voice notes and chat presets",
+      "On Android 11 and later with Android Automation enabled, use Screenshot & ask to capture your screen and review the image before adding it to a chat",
+      "Mini Apps can now propose chat drafts or ask for a one-time agent reply with your approval. You choose whether to share the answer. Codex handles these questions in a separate read-only chat",
+      "Expand a completed thinking step and long-press to copy just the text or code you want. Select all stays within that step",
+      "Set Blur strength to 0% to turn off glass effects. Control the transparency of the chat header and message box separately",
+      "Antigravity’s Saved accounts list now marks the active account as Signed in now and makes it easier to switch accounts on narrow screens",
+      "Reduced repeated microphone beeps during hands-free Jarvis conversations on Android 13 and later with compatible speech services",
+      "Fixed Antigravity MCP approvals that could fail in Teams, notifications and the floating pet while the agent worked in the background"
     ]
   },
   "alpha": {

@@ -2,6 +2,7 @@ package ai.antigem.ui.components
 
 import ai.antigem.data.clipboard.SafeClipboard
 import ai.antigem.theme.ChatType
+import ai.antigem.ui.components.feedselect.FeedBlock
 import ai.antigem.ui.components.feedselect.isInFeedSelection
 import ai.antigem.ui.components.feedselect.rememberFeedText
 import android.content.Context
@@ -142,11 +143,14 @@ fun MessageBubble(
         // Thinking block (for assistant responses)
         val thoughtText = message.thoughtText
         if (!isUser && !thoughtText.isNullOrEmpty()) {
-            ThinkingAccordion(
-                thoughtText = thoughtText,
-                durationMs = message.thoughtDurationMs,
-                isStreaming = message.isStreaming && !hasActiveRunningTool
-            )
+            // The standalone thought precedes MarkdownContent's zero-based body blocks.
+            FeedBlock(index = -1, island = true) {
+                ThinkingAccordion(
+                    thoughtText = thoughtText,
+                    durationMs = message.thoughtDurationMs,
+                    isStreaming = message.isStreaming && message.content.isBlank() && !hasActiveRunningTool
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
         }
 
@@ -1279,6 +1283,7 @@ private fun UserMessageDocumentItem(
                     fileLinkHandler.onOpenFile(java.net.URLEncoder.encode(attachment.path, "UTF-8"))
                     return@clickable
                 }
+                val pdf = attachment.mimeType == "application/pdf" || attachment.name.endsWith(".pdf", true)
                 val bridgeUrl = attachment.url?.takeIf { HubMediaResolver.isBridgeFileUrl(it) }
                 if (bridgeUrl != null && attachment.localUri.isNullOrBlank()) {
                     // saved on the bridge (Claude chat): fetch it, then open like a local file
@@ -1291,6 +1296,10 @@ private fun UserMessageDocumentItem(
                         } else {
                             try {
                                 val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                if (pdf) {
+                                    ai.antigem.ui.reader.PdfActivity.open(context, uri, attachment.name)
+                                    return@launch
+                                }
                                 val intent = Intent(Intent.ACTION_VIEW).apply {
                                     setDataAndType(uri, attachment.mimeType ?: "*/*")
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1326,6 +1335,10 @@ private fun UserMessageDocumentItem(
                             else -> null
                         }
                         if (uri != null) {
+                            if (pdf) {
+                                ai.antigem.ui.reader.PdfActivity.open(context, uri, attachment.name)
+                                return@clickable
+                            }
                             val intent = Intent(Intent.ACTION_VIEW).apply {
                                 setDataAndType(uri, attachment.mimeType ?: "*/*")
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

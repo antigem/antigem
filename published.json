@@ -60,34 +60,42 @@
     }
   },
   "beta": {
-    "version_code": 180,
-    "version_name": "3.0.0-beta.9",
+    "version_code": 182,
+    "version_name": "3.0.0-beta.11",
     "changelog": [
-      "Long-press your floating pet over another app and tap Talk to start Jarvis. For a shortcut, set Double-tap to “Talk to Jarvis” in Settings → Appearance → Pets → Outside the app",
-      "Scroll wide chat tables sideways in Grid. For tables with three or more columns that don’t fit the screen, switch to Cards to expand one row or all rows at once",
-      "Zoomed images look sharper in chat and Mini Apps. Tap a full-screen chat image to hide or show the controls, or tap Reset Zoom to fit it to the screen",
-      "Set a separate startup timeout for each Codex MCP server. After saving, check the connection, view error details or retry a failed reload without re-entering your settings",
-      "Jarvis no longer marks Antigravity cloud tasks as finished too early. It keeps watching after a “no progress” alert so it can report the result when it arrives",
-      "Improved Antigravity cloud chat recovery after a connection drops. Fixed out-of-order messages and missing approval alerts",
-      "Jarvis quick settings now let you choose how long to wait for a follow-up, from 2 to 30 seconds. Starting Jarvis from the pet won’t interrupt an active voice call",
-      "Try the bottom bar in Settings without switching away from floating pills. Preview math and diagram formats without changing which ones are enabled",
-      "Improved Settings layouts in narrow windows and with large text. You can now use TalkBack actions or arrow keys to position a Jarvis picture or shortcut icon while cropping",
-      "Fixed the Connect to PC switch ignoring taps. You can now tap anywhere on the row to turn it on or off",
-      "REA now detects older JADX installations and checks that each component is installed before reporting success"
+      "Organize chats in folders on your phone. Move several chats at once, drag a chat to a folder, or undo a move. Filter by folder and project together without changing where your agent works",
+      "In Settings → Chat & navigation → Sidebar, choose how to group chats, customize folder icons and counts, or back up and restore your folder organization",
+      "Open PDFs from chat or Files. Scroll continuously or swipe one page at a time, switch to Sepia or Night, and pick up where you left off. On Android 15 and later, search for text and see matches highlighted",
+      "Ask about a whole PDF page, zoom in to share the visible area, or tap Select area and drag over a detail. Review the image before sending",
+      "Tap + to open the redesigned Add to chat menu. Choose Files to upload a copy from your phone or From workspace to reference the original file",
+      "Share text, links and files from other Android apps into a new or existing chat. Preview screenshots at full size, leave out individual files and edit the draft before sending",
+      "Use + → Chat presets to save a model, project, permission requirements and instructions from a non-cloud chat. Start a new draft from a preset when sharing or pin one to your home screen",
+      "With queue persistence enabled, queue messages while offline. Choose Notify when ready, Manual or Send automatically. Keep AntiGem open on the original chat for notifications or automatic delivery",
+      "Find pending messages in + → Offline messages. If a new chat disappeared before its first send, use Recover here in a matching chat to review and send the draft manually",
+      "Record voice notes with the screen locked and pause, resume or save from the notification. Open + → Voice notes to attach a recording or recover audio after an interruption",
+      "Play audio from chats, Files and Mini Apps in the background. Skip ten seconds, change speed or tap Transcribe to request a transcript of a local recording from a compatible agent",
+      "Open Quick actions from Android Quick Settings or the Jarvis orb. Add a home screen widget for your favorite Mini Apps, voice notes and chat presets",
+      "On Android 11 and later with Android Automation enabled, use Screenshot & ask to capture your screen and review the image before adding it to a chat",
+      "Mini Apps can now propose chat drafts or ask for a one-time agent reply with your approval. You choose whether to share the answer. Codex handles these questions in a separate read-only chat",
+      "Expand a completed thinking step and long-press to copy just the text or code you want. Select all stays within that step",
+      "Set Blur strength to 0% to turn off glass effects. Control the transparency of the chat header and message box separately",
+      "Antigravity’s Saved accounts list now marks the active account as Signed in now and makes it easier to switch accounts on narrow screens",
+      "Reduced repeated microphone beeps during hands-free Jarvis conversations on Android 13 and later with compatible speech services",
+      "Fixed Antigravity MCP approvals that could fail in Teams, notifications and the floating pet while the agent worked in the background"
     ],
-    "published_at": "2026-12-28T13:59:29Z",
+    "published_at": "2026-12-30T15:29:43Z",
     "assets": {
-      "AntiGem-v3.0.0-beta.9.apk": {
-        "size": 26589907,
-        "sha256": "0a6be24059f4957ad3c7313344be31af528b1b8e5de73840e4f5511cec0b09f9"
+      "AntiGem-v3.0.0-beta.11.apk": {
+        "size": 26922885,
+        "sha256": "143c71c9d73201c18b613878b544f6e0e6e8a4b995cefe701cde220f8d7f084d"
       },
-      "AntiGem-v3.0.0-beta.9-chroot.apk": {
-        "size": 32802715,
-        "sha256": "69d7817630f2288fb586ca2e1ebd161a3af5928cfca32efc4ff0f8b64ae8620b"
+      "AntiGem-v3.0.0-beta.11-chroot.apk": {
+        "size": 33138473,
+        "sha256": "9ef7c6774fd1f2b41236bc08f1a5f3ba5ad6ad37569c40beffc5ebd95291dd09"
       },
-      "AntiGem-v3.0.0-beta.9-x86_64.apk": {
-        "size": 34812235,
-        "sha256": "120583a40c527f781069f0b7ae766ca4ea0b9aaf9c83c21ecf95f1d7110d82a0"
+      "AntiGem-v3.0.0-beta.11-x86_64.apk": {
+        "size": 35146213,
+        "sha256": "1d5c6b48edcf59fe9a3740a88a43e76b6026951e47312e18367c8178adcb25af"
       }
     }
   },

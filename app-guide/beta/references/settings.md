@@ -1,4 +1,4 @@
-# AntiGem 3.0.0-beta.9 (beta, build 180) · Settings
+# AntiGem 3.0.0-beta.11 (beta, build 182) · Settings
 English labels follow Settings search. Some controls depend on the device, provider, enabled agents or connection.
 Choose a language or pet before opening its editor. With Ubuntu chroot active, X11 Desktop is directly under Linux integrations.
 
@@ -23,12 +23,15 @@ App version, package details, and bridge export
 
 ## Settings → About & help → Support AntiGem
 Support AntiGem and the people behind it
-- Buy Me a Momo
+- Buy Me a Momo — Nepal and international donations (search terms: nepal international)
 - Free ways to help
 - Keep AntiGem cooking (search terms: donate sponsor support momo money tip buymemomo)
 - Made with help from 💛 — Everyone who contributed to AntiGem (search terms: contributors credits thanks github)
 - Report a bug — Help make it better (search terms: issue github problem)
 - Tell a friend — Share AntiGem (search terms: share recommend)
+- Open UPI app (search terms: india pay donation phonepe gpay paytm)
+- Save QR code (search terms: upi india download donation image)
+- UPI (India) — Scan this code or open a UPI app on this phone. Check the recipient and choose the amount in your UPI app. (search terms: donate india upi qr code scan payment)
 
 ## Settings → About & help → Troubleshoot
 Check the bridge, agents, ports and logs; share a report
@@ -576,9 +579,11 @@ App, chat, terminal and code editor
 Blur strength and menu animations
 - Menu expansion — Expand menus from the button. Turn off for a lighter fade and zoom. (search terms: menu animations dropdown popup transitions miuix)
 - Preview (search terms: glass compare)
-- Blur strength — 100% is the default. Lower the blur to see sharper mountain ridges. (search terms: glass blur radius percent)
+- Blur strength — 100% is the default. Set to 0% to turn off Glass effects. (search terms: glass blur radius percent)
 - Try menu
 - Glass effects — Blur content behind headers, chat controls and menus. Turn off for smoother scrolling. (search terms: glass blur liquid frosted solid)
+- Translucent message box — Show the background behind the message box when it is collapsed. (search terms: chat wallpaper opacity transparent solid input composer)
+- Translucent chat header — Show the background behind the chat title and project. (search terms: chat wallpaper opacity transparent solid top bar title)
 - Liquid glass — Bends the background around glass edges. May cause severe lag. (search terms: pure liquid glass lens refraction)
 - Edge refraction — Refraction bends the sun’s rings at the edge of the glass. (search terms: glass bend lens distortion)
 - Reset glass adjustments (search terms: blur liquid glass defaults)
@@ -866,7 +871,17 @@ Voice, language and text-to-speech services for replies and selected text
 - Sample text
 
 ## Settings → Chat & navigation → Sidebar
-Agent filters, chat icons, names, projects and times
+Agent filters, custom folders, grouping, chat icons, names, projects and times
+- Back up chat folders — Contains folder names and chat IDs from this device. Chat messages and files are excluded. (search terms: export categories json)
+- Folder filter (search terms: custom categories projects organizer sidebar filter row)
+- Group chats by (search terms: group sidebar history date project workspace custom folders)
+- Restore chat folders — This replaces all folder names and assignments on this device, including those for other accounts and hosts. Chats and projects stay unchanged. Only restore a backup you trust. (search terms: import categories json)
+- Folder icon colors (search terms: custom categories tint monochrome)
+- Chat counts in folders (search terms: folder size totals sidebar)
+- Drag handles in folder view (search terms: drag drop move chats between folders grip)
+- Folder icons (search terms: custom categories symbol sidebar)
+- Folder names under chat titles (search terms: folder subtitle category name)
+- Running counts in folders (search terms: folder active tasks agent progress)
 - Use color for chat icons — Turn on Show agent icons on chats first. (search terms: sidebar chat list history agent logos color monochrome grayscale black white)
 - Show agent icons on chats (search terms: sessions history markers logos monochrome black white agent labels)
 - Show agent names (search terms: sessions history markers short names agent labels)
@@ -1364,6 +1379,8 @@ Recent chats and pinned scripts
 
 ## Settings → Home screen → Chat shortcuts
 Pin a chat or an action to the launcher
+- Pin Quick actions (search terms: launcher shortcut screenshot ask chat presets)
+- Pin Voice notes (search terms: launcher shortcut microphone record audio)
 - A chat on the home screen — An icon that opens one chat right away, like the ChatGPT and Claude apps. It has the agent's color and the chat's initials, follows renames, and greys out if the chat is deleted. (search terms: pin shortcut icon conversation)
 - Shortcuts — An icon that opens one thing in one tap. Android asks before adding each one. (search terms: launcher icon pin quick)
 

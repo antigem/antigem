@@ -184,6 +184,8 @@ object MiniAppPermissions {
             }
             name == "notifications" -> Info(L.miniapps.miniAppPermissions.notifications, L.miniapps.miniAppPermissions.showNotificationsAndReminders, false)
             name == "background" -> Info(L.miniapps.miniAppPermissions.runInTheBackground, L.miniapps.miniAppPermissions.doTasksWhileClosedUpTo(MiniAppScheduler.MAX_RUNS_PER_DAY), false)
+            name == "chat.draft" -> Info(L.capture.draftPermission, L.capture.draftDetail, false)
+            name == "chat.ask" -> Info(L.capture.askPermission, L.capture.askDetail, true)
             name == "clipboard" -> Info(L.miniapps.miniAppPermissions.clipboard, L.miniapps.miniAppPermissions.readWhatYouCopied, false)
             name == "camera" -> Info(L.miniapps.miniAppPermissions.camera, L.miniapps.miniAppPermissions.takePicturesAndVideo, true)
             name == "microphone" -> Info(L.miniapps.miniAppPermissions.microphone, L.miniapps.miniAppPermissions.recordAudio, true)

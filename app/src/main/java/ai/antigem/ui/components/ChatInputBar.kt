@@ -1,7 +1,7 @@
 package ai.antigem.ui.components
 
 import android.Manifest
-import android.media.MediaRecorder
+import ai.antigem.data.audio.VoiceNotes
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
@@ -173,6 +173,7 @@ fun ChatInputBar(
     isBackgroundActive: Boolean = false,
     /** Handles the send request and clears [textFieldState] when the draft is consumed. */
     onSendMessage: (String) -> Unit,
+    onQueueOffline: (suspend (String, ai.antigem.data.agent.queue.ReconnectMode) -> Unit)? = null,
     onStopStreaming: () -> Unit,
     attachments: List<ChatAttachment> = emptyList(),
     isUploadingAttachment: Boolean = false,
@@ -249,14 +250,13 @@ fun ChatInputBar(
     var isRecordingAudio by remember { mutableStateOf(false) }
     var isRecordingPaused by remember { mutableStateOf(false) }
     var recordingDurationSeconds by remember { mutableIntStateOf(0) }
-    var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
-    var currentRecordingFile by remember { mutableStateOf<File?>(null) }
+    val noteOwner = "chat:${agent.name}:$cascadeId"
     var recordingJob by remember { mutableStateOf<Job?>(null) }
     val waveformAmplitudes = remember { mutableStateListOf<Float>() }
 
     // Stream live waveform amplitudes from AGY speech manager when active
     LaunchedEffect(isRecordingAudio, isLiveDictating, recordMode, speechManager) {
-        if ((isRecordingAudio || isLiveDictating) && speechManager != null) {
+        if ((isRecordingAudio && recordMode == AudioRecordMode.TRANSCRIBE || isLiveDictating) && speechManager != null) {
             speechManager.latestAmplitude.collect { amp ->
                 if (waveformAmplitudes.size >= 24) {
                     waveformAmplitudes.removeAt(0)
@@ -271,98 +271,32 @@ fun ChatInputBar(
             speechSession++
             recordingJob?.cancel()
             pendingActionAfterPermission = null
-            mediaRecorder?.let {
-                runCatching { it.stop() }
-                runCatching { it.release() }
-            }
-            mediaRecorder = null
-            currentRecordingFile?.delete()
-            currentRecordingFile = null
-            if (isRecordingAudio || isLiveDictating) speechManager?.cancelTranscriptionSession()
+            if ((isRecordingAudio && recordMode == AudioRecordMode.TRANSCRIBE) || isLiveDictating) speechManager?.cancelTranscriptionSession()
+            recordMode = AudioRecordMode.VOICE_NOTE
             isRecordingAudio = false
             isLiveDictating = false
             originalDraft = null
         }
     }
 
-    fun startAudioRecording() {
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (!hasPermission) {
-            return
-        }
-
-        // set until the recorder has started, so a failed prepare()/start() releases it
-        var unstartedRecorder: MediaRecorder? = null
-        try {
-            val audioFile = File(context.cacheDir, "voice_note_${System.currentTimeMillis()}.m4a")
-            currentRecordingFile = audioFile
-
-            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                MediaRecorder(context)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
+    LaunchedEffect(noteOwner, speechManager, recordMode) {
+        VoiceNotes.active.collect { note ->
+            if (recordMode != AudioRecordMode.VOICE_NOTE) return@collect
+            if (note?.owner == noteOwner) {
+                isRecordingAudio = true
+                isRecordingPaused = note.paused
+                recordingDurationSeconds = note.seconds
+                if (waveformAmplitudes.size >= 24) waveformAmplitudes.removeAt(0)
+                waveformAmplitudes.add(note.amplitude)
+            } else if (isRecordingAudio) {
+                isRecordingAudio = false
+                isRecordingPaused = false
+                waveformAmplitudes.clear()
             }
-            unstartedRecorder = recorder
-
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioEncodingBitRate(128000)
-            recorder.setAudioSamplingRate(44100)
-            recorder.setOutputFile(audioFile.absolutePath)
-            recorder.prepare()
-            recorder.start()
-            unstartedRecorder = null
-
-            mediaRecorder = recorder
-            isRecordingAudio = true
-            isRecordingPaused = false
-            recordingDurationSeconds = 0
-            waveformAmplitudes.clear()
-            repeat(24) { waveformAmplitudes.add(0.08f) }
-
-            recordingJob = coroutineScope.launch {
-                var msElapsed = 0L
-                while (isRecordingAudio && isActive) {
-                    delay(50)
-                    if (!isRecordingPaused) {
-                        msElapsed += 50
-                        if (msElapsed >= 1000) {
-                            msElapsed -= 1000
-                            recordingDurationSeconds++
-                        }
-
-                        val maxAmp = try {
-                            recorder.maxAmplitude
-                        } catch (_: Exception) { 0 }
-
-                        val normalized = (maxAmp.toFloat() / 22000f).coerceIn(0f, 1f)
-                        val target = (normalized * 0.92f + 0.08f).coerceIn(0.08f, 1f)
-
-                        if (waveformAmplitudes.size >= 24) {
-                            waveformAmplitudes.removeAt(0)
-                        }
-                        waveformAmplitudes.add(target)
-                    } else {
-                        if (waveformAmplitudes.size >= 24) {
-                            waveformAmplitudes.removeAt(0)
-                        }
-                        val last = waveformAmplitudes.lastOrNull() ?: 0.08f
-                        waveformAmplitudes.add((last * 0.85f).coerceAtLeast(0.08f))
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("ChatInputBar", "Failed to start recording: ${e.message}")
-            unstartedRecorder?.let { runCatching { it.release() } }
-            Toast.makeText(context, L.components.chatInputBar.couldNotStartAudioRecording, Toast.LENGTH_SHORT).show()
         }
     }
+
+    fun startAudioRecording() = VoiceNotes.start(context, noteOwner)
 
     fun togglePauseAudioRecording() {
         if (recordMode == AudioRecordMode.TRANSCRIBE) {
@@ -370,22 +304,7 @@ fun ChatInputBar(
             isRecordingPaused = !isRecordingPaused
             return
         }
-        val rec = mediaRecorder ?: return
-        try {
-            if (isRecordingPaused) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    rec.resume()
-                }
-                isRecordingPaused = false
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    rec.pause()
-                }
-                isRecordingPaused = true
-            }
-        } catch (e: Exception) {
-            Log.w("ChatInputBar", "Error toggling pause: ${e.message}")
-        }
+        if (VoiceNotes.active.value?.owner == noteOwner) VoiceNotes.toggle()
     }
 
     var startLiveDictationAction by remember { mutableStateOf<() -> Unit>({}) }
@@ -435,18 +354,13 @@ fun ChatInputBar(
             isDictationPaused = false
         }
         originalDraft = null
-        val file = currentRecordingFile
+        if (recordMode == AudioRecordMode.VOICE_NOTE && VoiceNotes.active.value?.owner == noteOwner) VoiceNotes.stop(true)
         recordingJob?.cancel()
-        runCatching { mediaRecorder?.stop() }
-        runCatching { mediaRecorder?.release() }
-        mediaRecorder = null
         isRecordingAudio = false
         isRecordingPaused = false
-        currentRecordingFile = null
         recordingDurationSeconds = 0
         waveformAmplitudes.clear()
         recordMode = AudioRecordMode.VOICE_NOTE
-        file?.delete()
     }
 
     fun startLiveDictation() {
@@ -594,9 +508,22 @@ fun ChatInputBar(
         !isOnline -> offlineMessage
         else -> null
     }
+    val queuePrefs = messageQueue?.settings?.collectAsState()?.value
+    val offlineCommand by remember(textFieldState) { derivedStateOf {
+        textFieldState.text.firstOrNull { !it.isWhitespace() } == '/'
+    } }
+    val offerOffline = !isOnline && onQueueOffline != null && !attachmentsBusy && !isTranscribingAudio &&
+        queuePrefs?.enabled == true && queuePrefs.persist && !offlineCommand
+    var offlineDialog by remember(cascadeId) { mutableStateOf(false) }
+    if (offlineDialog && onQueueOffline != null) {
+        OfflineQueueDialog(offlineMessage, { offlineDialog = false }) { mode ->
+            onQueueOffline(textFieldState.text.toString(), mode)
+        }
+    }
     val currentBlock by rememberUpdatedState(blocked)
     val submit by rememberUpdatedState(onSendMessage)
     fun sendDraft() {
+        if (offerOffline) { offlineDialog = true; return }
         val reason = currentBlock
         if (reason != null) {
             Toast.makeText(context, reason, Toast.LENGTH_SHORT).show()
@@ -608,7 +535,6 @@ fun ChatInputBar(
 
     fun stopAudioRecording(andSend: Boolean) {
         val currentMode = recordMode
-        val dur = recordingDurationSeconds
         recordingJob?.cancel()
 
         if (currentMode == AudioRecordMode.TRANSCRIBE) {
@@ -634,40 +560,19 @@ fun ChatInputBar(
             return
         }
 
-        val file = currentRecordingFile
-        val stopped = try {
-            mediaRecorder?.stop()
-            true
-        } catch (e: Exception) {
-            Log.w("ChatInputBar", "Error stopping recorder: ${e.message}")
-            false
-        } finally {
-            runCatching { mediaRecorder?.release() }
-            mediaRecorder = null
-            isRecordingAudio = false
-            isRecordingPaused = false
-            currentRecordingFile = null
-            recordingDurationSeconds = 0
-            waveformAmplitudes.clear()
-            recordMode = AudioRecordMode.VOICE_NOTE
-        }
-
-        if (stopped && file != null && file.exists() && file.length() > 0) {
-            val att = ChatAttachment(
-                id = UUID.randomUUID().toString(),
-                name = "Voice Note (${formatAudioDuration(dur)})",
-                path = file.absolutePath,
-                isAudio = true,
-                durationSeconds = dur,
-                size = file.length(),
-                mimeType = "audio/mp4"
-            )
-
-            onAddAttachment(att)
-            if (andSend) sendDraft()
-        } else {
-            file?.delete()
-            Toast.makeText(context, L.components.chatInputBar.recordVoiceNote + " · " + L.common.failed, Toast.LENGTH_SHORT).show()
+        if (VoiceNotes.active.value?.owner != noteOwner) return
+        val session = speechSession
+        val draftBeforeStop = textFieldState.text.toString()
+        VoiceNotes.stop { file, duration ->
+            // Leaving the original composer while the encoder finishes keeps the note in the library.
+            if (session == speechSession) {
+                onAddAttachment(ChatAttachment(
+                    name = file.name, path = file.absolutePath, isAudio = true,
+                    durationSeconds = duration, size = file.length(),
+                    mimeType = if (file.extension == "aac") "audio/aac" else "audio/mp4"
+                ))
+                if (andSend && textFieldState.text.toString() == draftBeforeStop) sendDraft()
+            }
         }
     }
 
@@ -688,7 +593,7 @@ fun ChatInputBar(
     val cancelling by cancelPress.collectIsPressedAsState()
     val paste = remember(onPasteUris) { onPasteUris?.let { Modifier.pastedFilesReceiver(it) } ?: Modifier }
     val action = when {
-        canSend && addingToQueue -> ComposerAction.Queue
+        canSend && (addingToQueue || offerOffline) -> ComposerAction.Queue
         canSend -> ComposerAction.Send
         isStreaming -> ComposerAction.Stop
         !voiceEnabled || !voiceNotesEnabled || voice -> ComposerAction.Inactive
@@ -833,7 +738,7 @@ fun ChatInputBar(
                         onCall = onStartVoiceCall.takeUnless { isLiveDictating }, callActive = voiceCallActive,
                         onDictate = if (voiceEnabled && !isStreaming && !voice) ::startLiveDictation else null,
                         action = action,
-                        blocked = if (!sending) null else blocked ?: L.chat.screen.chooseApiModel.takeIf { needsApiModel },
+                        blocked = if (!sending || offerOffline) null else blocked ?: L.chat.screen.chooseApiModel.takeIf { needsApiModel },
                         warning = sending && !sideQuestion && (isBackgroundActive || (isStreaming && !addingToQueue && !steering)),
                         separateStop = isStreaming && canSend, onStop = onStopStreaming,
                         onPrimary = {

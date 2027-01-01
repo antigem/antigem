@@ -1,5 +1,35 @@
 # Eta UI progress
 
+### 2026-12-30 · Android side question answers
+
+[Issue #524](https://github.com/antigem/antigem/issues/524) · Phase 4. Compared [Mangi-11/Eta `0fbbd4b`](https://github.com/Mangi-11/Eta/tree/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/markdown) (GPL-3.0), `MarkdownStyle.kt` and `MarkdownContent.kt`. The Android `/btw` sheet uses the chat’s answer typography, spacing, tables and horizontally scrolling code. AntiGem keeps syntax highlighting, expansion and snippet copying. **Copy answer** keeps the original Markdown.
+
+Web and file links open on tap by design. The sheet renders special fences as code and skips embedded media, previews, Run and tool cards in answers. Codex requests still use their separate approval panel. Added parser and sheet tests. Compilation, tests and phone review are pending. Check selection, long tables, link routing, follow-ups and reopening the sheet.
+
+### 2026-12-30 · Android reader, drawer, attachments and chat backdrop
+
+Phases 2, 3, 5, 6 and 8.alpha. Compared the pinned [Mangi-11/Eta](https://github.com/Mangi-11/Eta/tree/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui) (GPL-3.0) AgentAppShell, TopBarBackdrop, AgentModelPicker, GlassBackdrop, AgentChatBody, AgentChatInputBar and ConversationPanePanel. Keep AntiGem’s taller editor, project and agent controls and Material drawer. The user requested one filter row, long-press folder actions and an attachment sheet like the Claude reference on their phone. The sheet separates device pickers from workspace references. The drawer owns drag coordinates and the undo notice expires with its edit.
+
+At the user’s request, 0% switches off sampling. Header and composer transparency are separate local choices. Reuse the wallpaper under both control bands before capture so the underlying text fades out without losing the scene. The Android reader follows the on-device Xodo comparison for continuous vertical page boundaries and offers horizontal paging. It keeps the existing isolated renderer, reviewed image exports and local settings.
+
+**Device review.** Compiled and ran the debug app on a OnePlus CPH2487, Android 16. Checked the attachment sheet, singular queued attachment count, one-row filters, heading menu, dragging a chat between visible groups, delete and Undo, and notice expiry. Compared glass off, live glass, opaque controls and a built-in wallpaper over a scrolling conversation. A 12-page test PDF and a mixed-orientation PDF exercised both modes, page restoration, jump, search wrapping, zoom, pan and cropped sharing. Screen colors stayed out of exported images. No emulator or automated suite was run.
+
+### 2026-12-30 · Sidebar folders and independent project filter
+
+Compared [Eta’s pinned ConversationPanePanel](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/pane/ConversationPanePanel.kt) folder, move and multi-select actions. Phase 6 keeps AntiGem’s Material drawer, header, search dock, project selector, pin lane, active chat and subagent tree. User folders add independent filter and grouping choices, native drag handles and a menu alternative. Sidebar Settings uses local preview data, grouped controls and searchable labels. Device review pending for small widths, TalkBack, keyboard focus, grouping during streaming, collapse state and drag/drop.
+
+### 2026-12-30 · Chat fades and saved Antigravity accounts
+
+[Issue #510](https://github.com/antigem/antigem/issues/510) · Phases 2, 3, 5 and 8.8. Compared Mangi-11/Eta [0fbbd4b](https://github.com/Mangi-11/Eta/tree/0fbbd4b0b1a3559815bbc3f2cb830db529775e95) (GPL-3.0), AgentAppShell, TopBarBackdrop, AgentModelPicker, GlassBackdrop, AgentChatBody and AgentChatInputBar. Android conversations use a translucent gradient without progressive blur. The empty chat gets a lighter wash. Keep the wallpaper mask behind the taller composer and soften the flat editor fill and plain footer. Other headers retain their opaque fallback. Live blur, project and agent controls are unchanged.
+
+The Android dialog and Settings share one account row layout with aligned Switch, active check and Delete slots. The icon replaces Switch when the translated label crowds the identity. Retain separate TalkBack actions, busy state and existing confirmations. Compare with the earlier AntiGem row before `77f47736`.
+
+Compilation, Android tests and phone review pending. Check wallpaper and plain chat with glass off, 0% and live blur, scrolling under the project line, keyboard and expanded input. Check both account entry points with large text, RTL and long addresses.
+
+### 2026-12-30 · Selection inside completed thinking steps
+
+Phase 4 adaptation. Compared the pinned [Eta ChatMessageItem](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/ChatMessageItem.kt) streaming tail and expanded static Markdown. Keep the existing heading, animation, clipped preview and manual expansion state. AntiGem uses its tool-card selection behavior for each finished, fully expanded thought. Reuse the existing background parse and register the displayed paragraphs, code or plain fallback only once the final text matches. A selection in the reply continues to skip the thought. Compilation, the new Android interaction case and device performance checks are pending.
+
 ### 2026-12-29 · Android side questions
 
 Phase 5 adaptation. Compared the pinned [Eta input](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt), AgentChatBody and GlassBackdrop. Keep AntiGem’s taller main composer, project and agent controls, footer and separate main Stop. A leading `/btw` uses the ordinary send glyph even while busy. The independent sheet uses AntiGem’s existing IME handling, agent header and a rounded editor. Plain selectable answers avoid executing embedded content. Codex uses the current permission mode and its own approval and question cards. The other three integrations use their native text answers.
@@ -2015,3 +2045,7 @@ Both beta opt-in dialogs now explain the mandatory update rule for installed bet
 Compared the grouped About actions in Mangi-11’s [Eta SettingsScreen.kt at 0fbbd4b](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt#L693-L721) (GPLv3). AntiGem keeps its animated Momo card for Nepal and international donations. A title-only UPI (India) row and the feedback prompt open the same Android dialog. Search can reveal the app and save buttons without launching either action.
 
 Source changes only. Compilation and device review remain pending, including large text, picker cancellation, missing UPI handlers and returning from a payment app.
+
+### 2026-12-30 · Attachment previews and handoff
+
+Compared the pinned Eta AgentChatInputBar in the local reference and [AgentChatFileAttachments](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatFileAttachments.kt), ChatMessageItem, AgentChatBody and GlassBackdrop at the same revision. Keep the existing document cards, project and agent controls, glass footer and taller editor. Android opens a separate native PDF reader to keep rendering out of feed rows. Compilation and device review pending.

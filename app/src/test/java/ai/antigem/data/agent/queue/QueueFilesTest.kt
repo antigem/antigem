@@ -19,6 +19,17 @@ class QueueFilesTest {
     }
     private fun media() = temp.root.listFiles()!!.filter { it.extension == "b64" }
 
+    @Test fun pendingUriCopyRetainsDestinationAndSpoolsItsBytes() = runTest {
+        val file = ChatAttachment(name = "data.csv", path = "", reference = true, base64 = "YWJj")
+        val dest = OfflineDestination("owner", "PC", "file:///work", "model", "ask", ReconnectMode.NOTIFY, 1, "Review")
+        val item = PendingMessage("review", listOf(file), offline = dest)
+        files().save(listOf(ChatQueue(key, listOf(item))), true)
+        val restored = files().load().single().items.single()
+        assertEquals(dest, restored.offline)
+        assertNull(restored.attachments.single().base64)
+        assertEquals(listOf(file), files().read(restored).attachments)
+    }
+
     @Test fun existingIndexKeepsAgentAndAttachmentIds() = runTest {
         val index = temp.root.resolve("index.json")
         index.writeText("""

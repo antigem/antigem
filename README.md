@@ -22,11 +22,21 @@
 
 **Get help, share what you build and hear about new releases first.**
 
-<br>
+</div>
 
-<img src="docs/readme/hero.webp" alt="AntiGem on a phone: code editor, live browser preview, Claude Code chat, Linux terminal and model picker" width="100%">
+## See it in action
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=byfWozxPh7w"><img src="docs/readme/showcase.webp" alt="Watch the two-minute AntiGem Android showcase on YouTube" width="100%"></a>
+
+**[Watch on YouTube · 2:00](https://www.youtube.com/watch?v=byfWozxPh7w)**
 
 </div>
+
+Follow two Codex subagents as they investigate duplicate messages in a sample Kotlin project. Ask a side question with `/btw`, inspect the diff in chat, then review the same change in the editor and Linux terminal.
+
+*Recorded on Android with AntiGem 3.0.0-beta.10. Some actions are sped up.*
 
 ---
 
@@ -37,18 +47,6 @@
 > Starting with the next release, I’m taking my design cues from [Eta](https://github.com/Mangi-11/Eta). [Mangi-11](https://github.com/Mangi-11) has a much better eye for the little things, right down to how a menu opens. I’m using Eta as the reference for the whole UI, starting with [chat and the sidebar](docs/eta_ui_guide/README.md). Thanks for making such a lovely app and sharing how it works.
 
 AI contributors working on the redesign should update the [progress tracker](docs/eta_ui_guide/PROGRESS.md) after each phase and follow the [phone testing workflow](docs/eta_ui_guide/README.md#ai-workflow-and-phone-testing) before moving on.
-
-## See it in action
-
-<div align="center">
-
-A full tour on a real phone: launch, chats, settings and themes, then Claude Code builds an animated solar system from one prompt, and it runs in the app's own terminal and browser. Real recording, sped up.
-
-<video src="https://github.com/user-attachments/assets/821731b9-9713-4988-b358-09dc62aef006" width="360" controls autoplay loop muted playsinline></video>
-
-</div>
-
----
 
 ## Screenshots
 

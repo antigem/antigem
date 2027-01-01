@@ -60,6 +60,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.AppShortcut
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
@@ -235,7 +236,7 @@ internal fun HomeScreenSettingsCard(
                     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
                     val columns = ((maxWidth + 6.dp) / (76.dp * scale + 6.dp)).toInt().coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeAction.entries.filter { it.availableFor(enabled) }.chunked(columns).forEach { actions ->
+                        HomeAction.entries.filter { it != HomeAction.VOICE_NOTES && it != HomeAction.QUICK && it.availableFor(enabled) }.chunked(columns).forEach { actions ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 actions.forEach { a ->
                                     Column(
@@ -252,6 +253,20 @@ internal fun HomeScreenSettingsCard(
                                 repeat(columns - actions.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (section == SettingsSection.HOME_CHATS) {
+            SettingsCardRow {
+                Column(Modifier.fillMaxWidth()) {
+                    SearchableSetting(SettingsSection.HOME_CHATS, L.capture.pinQuick, keywords = "launcher shortcut screenshot ask chat presets") {
+                        CapturePinAction(Icons.Outlined.TouchApp, L.capture.pinQuick) { HomeShortcuts.pinAction(context, HomeAction.QUICK) }
+                    }
+                    SettingsRule()
+                    SearchableSetting(SettingsSection.HOME_CHATS, L.capture.pinVoice, keywords = "launcher shortcut microphone record audio") {
+                        CapturePinAction(Icons.Outlined.Mic, L.capture.pinVoice) { HomeShortcuts.pinAction(context, HomeAction.VOICE_NOTES) }
                     }
                 }
             }
@@ -854,3 +869,15 @@ private fun Hint(text: String) {
 
 @Composable
 private fun subtle() = MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
+private fun CapturePinAction(icon: ImageVector, title: String, onPin: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().settingsFocusRing().clickable(role = Role.Button, onClick = onPin)
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}

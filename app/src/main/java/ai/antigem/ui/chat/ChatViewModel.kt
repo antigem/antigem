@@ -51,6 +51,8 @@ import java.io.File
 import okio.buffer
 import okio.source
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -72,6 +74,8 @@ data class PendingToolApproval(
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     val authPreferences = AuthPreferences(application)
+    private val folderState = lazy { ai.antigem.data.folders.FolderController(this, viewModelScope) }
+    internal val chatFolders by folderState
     private val authPrefs get() = authPreferences
     private val store = ai.antigem.data.agent.ChatSessionStore()
     val agyBackend: ai.antigem.data.agent.agy.AgyChatBackend = ai.antigem.data.agent.agy.AgyChatBackend(
@@ -284,6 +288,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val isFreshChat = cur == null || cur.isEmptyDraft(messages.value, dmHandoff.value)
         if (isFreshChat && cur?.agent != agent) {
             startNewChat(useSharedDraft = cur == null || cur.id == store.newChatDraftId.value)
+            if (cur != null && folderState.isInitialized()) {
+                store.currentConversation.value?.takeIf { it.agent == agent }?.let {
+                    chatFolders.adopted(cur.agent, cur.id, it.id, agent)
+                }
+            }
             if (linked != null) {
                 teams.unlinkEmptyChat(cur.id)
                 store.currentConversation.value?.takeIf { it.agent == agent }?.let { teams.linkEmptyChat(it.id, linked) }
@@ -1208,6 +1217,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var contextSendJob: Job? = null
     private var discardContextSend: ContextSend? = null
 
+    internal class SharedDraft(val key: QueueKey, val items: List<ai.antigem.data.files.IncomingItem>, val text: String)
+    internal val sharedDraft = MutableStateFlow<SharedDraft?>(null)
+
+    internal fun stageShare(agent: AgentKind, id: String, items: List<ai.antigem.data.files.IncomingItem>, text: String) {
+        val draft = SharedDraft(queueKey(agent, id), items, text)
+        sharedDraft.value = draft
+        viewModelScope.launch {
+            delay(25_000L)
+            if (sharedDraft.compareAndSet(draft, null)) {
+                AppToastHelper.showToast(L.capture.chatOpenFailed, ChatToastType.ERROR)
+                val incoming = ai.antigem.data.files.IncomingShare
+                val restored = if (text.isNotBlank()) items + incoming.textItem(text, null) else items
+                if (restored.isNotEmpty()) incoming.restore(restored)
+            }
+        }
+    }
+
+    internal fun consumeShare(draft: SharedDraft): Boolean {
+        if (draft.key != selectedContextKey() || !sharedDraft.compareAndSet(draft, null)) return false
+        addAttachmentsFromUris(draft.items.mapNotNull { it.uri }, getApplication<Application>())
+        return true
+    }
+
     private fun selectedContextKey(): QueueKey? = store.currentConversation.value?.let { queueKey(it.agent, it.id) }
 
     internal fun ownsContextSend(send: ContextSend) = send.key == selectedContextKey()
@@ -1962,6 +1994,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Files being copied to the bridge machine: attachment id → 0..1, shown on their chips. Sending waits for them. */
     private val _attachmentProgress = store.attachmentProgress
     val attachmentProgress: StateFlow<Map<String, Float>> = _attachmentProgress.asStateFlow()
+    private val attachmentTransfers = Semaphore(2)
+    private val attachmentDecodes = Semaphore(1)
     private val uploadJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     /** The copy folder made for each attachment picked here (deleted if the chip is removed before sending). */
     private val uploadFolders = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -2048,9 +2082,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 ?: "application/octet-stream"
 
             if (mimeType.startsWith("image/")) {
-                val shrunk = withContext(Dispatchers.IO) { ai.antigem.data.files.ImageShrinker.fromUri(context, uri, mimeType, fileSize) }
+                val shrunk = attachmentDecodes.withPermit {
+                    withContext(Dispatchers.IO) { ai.antigem.data.files.ImageShrinker.fromUri(context, uri, mimeType, fileSize) }
+                }
                 if (deleted) return
                 if (shrunk != null) {
+                    val occupied = items.value.sumOf { it.base64.orEmpty().length.toLong() }
+                    val encodedSize = (shrunk.bytes.size.toLong() + 2L) / 3L * 4L
+                    if (occupied + encodedSize > 16L * 1024 * 1024) {
+                        // Keep using the scaled image. Never fall back to uploading an original photo with EXIF.
+                        val copy = withContext(Dispatchers.IO) {
+                            val dir = File(context.cacheDir, "scaled-images").apply { mkdirs() }
+                            ai.antigem.data.files.CacheJanitor.trim(dir, 96L * 1024 * 1024)
+                            File.createTempFile("scaled-", ".image", dir).apply { writeBytes(shrunk.bytes) }
+                        }
+                        if (!deleted) startCopy(Uri.fromFile(copy), context,
+                            ai.antigem.data.files.ImageShrinker.nameFor(fileName, shrunk),
+                            shrunk.bytes.size.toLong(), shrunk.mimeType)
+                        return
+                    }
                     items.value = items.value + ChatAttachment(
                         id = newAttachmentId(),
                         name = ai.antigem.data.files.ImageShrinker.nameFor(fileName, shrunk),
@@ -2092,7 +2142,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val id = retryId ?: newAttachmentId()
         val folder = "${ai.antigem.data.files.AttachedFiles.UPLOADS_DIR}/${UUID.randomUUID().toString().replace("-", "").take(16)}"
-        val safeName = fileName.replace('/', '_').replace('\u0000', '_').trim().ifBlank { "attachment" }.take(200)
+        val safeName = fileName.replace('/', '_').replace('\\', '_').replace('\u0000', '_').trim().take(200)
+            .takeUnless { it.isBlank() || it == "." || it == ".." } ?: "attachment"
         if (retryId == null) items.value = items.value + ChatAttachment(
             id = id,
             name = fileName,
@@ -2104,22 +2155,39 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
         uploadFolders[id] = folder
         _attachmentProgress.update { it + (id to 0f) }
+        val bridge = AuthPreferences.currentBridgeHttpUrl.trimEnd('/')
+        val pc = AuthPreferences.pcOverride?.pcId
+        val place = GlobalContext.runPlace
+        fun sameHost() = bridge == AuthPreferences.currentBridgeHttpUrl.trimEnd('/') &&
+            pc == AuthPreferences.pcOverride?.pcId && place == GlobalContext.runPlace
         val job = viewModelScope.launch {
             var sentTotal = 0L
             var lastPercent = -1
-            val result = ai.antigem.data.files.FileExplorerApi.upload(
-                input = { context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("the file cannot be read") },
-                length = -1,
-                targetPath = "$folder/$safeName"
-            ) { sent ->
-                sentTotal = sent
-                if (fileSize > 0) {
-                    val percent = (sent * 100 / fileSize).toInt().coerceIn(0, 100)
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        _attachmentProgress.update { m -> if (id in m) m + (id to percent / 100f) else m }
+            val result = attachmentTransfers.withPermit {
+                if (!sameHost()) {
+                    uploadFolders.remove(id)
+                    AppToastHelper.showToast(L.capture.originalHost, ChatToastType.ERROR)
+                    return@launch
+                }
+                ai.antigem.data.files.FileExplorerApi.upload(
+                    input = { context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("the file cannot be read") },
+                    length = -1, expectedBridge = bridge,
+                    targetPath = "$folder/$safeName"
+                ) { sent ->
+                    sentTotal = sent
+                    if (fileSize > 0) {
+                        val percent = (sent * 100 / fileSize).toInt().coerceIn(0, 100)
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            _attachmentProgress.update { m -> if (id in m) m + (id to percent / 100f) else m }
+                        }
                     }
                 }
+            }
+            if (!sameHost()) {
+                uploadFolders.remove(id)
+                AppToastHelper.showToast(L.capture.originalHost, ChatToastType.ERROR)
+                return@launch
             }
             val path = result.path
             if (result.ok && !path.isNullOrBlank()) {
@@ -2768,8 +2836,47 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    internal suspend fun recoverOffline(from: QueueKey, item: PendingMessage, expected: Conversation) {
+        val original = checkNotNull(item.offline)
+        val host = ai.antigem.data.agent.agy.AgyAccessTarget.capture(authPreferences)
+        val chat = checkNotNull(currentConversation.value)
+        val target = checkNotNull(queueTarget())
+        check(chat == expected && target.key.agent == from.agent && host.ownerKey("") == original.owner &&
+            chat.workspaceUri == original.project && chat.cloudProjectId == original.cloud) {
+            L.capture.originalChat
+        }
+        val destination = original.copy(title = chat.title.take(100), model = currentModelFor(chat.agent),
+            permission = modeFor(chat.agent), mode = ReconnectMode.MANUAL)
+        check(messageQueue.recoverOffline(from, item.id, target.key, destination)) {
+            L.capture.differentChat
+        }
+        store.newChatDraftId.compareAndSet(chat.id, null)
+    }
+
+    internal suspend fun queueOffline(text: String, mode: ReconnectMode) {
+        val target = checkNotNull(queueTarget()) { L.capture.editableChat }
+        val chat = checkNotNull(currentConversation.value)
+        check(!isSideQuestion(text) && !text.trimStart().startsWith("/")) { L.capture.onlineCommands }
+        check(!isUploadingAttachment.value && attachmentProgress.value.isEmpty()) { L.capture.waitAttachments }
+        val model = currentModelFor(chat.agent)
+        val permission = modeFor(chat.agent)
+        val draft = activeFiles
+        val original = draft.items.value
+        val host = ai.antigem.data.agent.agy.AgyAccessTarget.capture(authPreferences)
+        val dest = OfflineDestination(host.ownerKey(""), host.label, chat.workspaceUri, model, permission,
+            mode, System.currentTimeMillis(), chat.title.take(100), chat.cloudProjectId)
+        val item = PendingMessage(text, offlineFiles(getApplication<Application>(), original), offline = dest)
+        host.requireCurrent(authPreferences)
+        check(activeFiles === draft && draft.items.value == original && currentConversation.value?.id == chat.id &&
+            currentModelFor(chat.agent) == model && modeFor(chat.agent) == permission) { L.capture.draftChanged }
+        check(messageQueue.saveOffline(target.key, item)) { L.capture.cannotSave }
+        store.newChatDraftId.compareAndSet(chat.id, null)
+        rememberCopies(chat.id, ai.antigem.data.files.AttachedFiles.refsOf(original), original)
+        draft.items.update { current -> current.filterNot { a -> original.any { it.id == a.id } } }
+    }
+
     val messageQueue = MessageQueueManager(
-        viewModelScope, AndroidQueueStorage(application), ::queueTarget,
+        viewModelScope, AndroidQueueStorage(application, this::prepareOffline), ::queueTarget,
         deliver = { key, delivery ->
             if (key == queueTarget()?.key) sendNow(delivery.message.text, delivery)
             else if (delivery.steerTurn != null) delivery.defer() else delivery.rejected()
@@ -2783,9 +2890,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
+        viewModelScope.launch { watchOffline(application) }
         store.onSendCancelled = { id -> viewModelScope.launch { finishSend(id, restore = true) } }
         acp.queueHeld={acp.currentConversation.value?.id?.let(acp::key)?.let(messageQueue::hasQueue)==true}
         store.onSendQueued = { id -> viewModelScope.launch { finishSend(id, restore = false) } }
+        store.beforeThreadMoved = { agent, from, to ->
+            if (folderState.isInitialized()) chatFolders.beforePublish(agent, from, to)
+        }
         store.bindQueue(viewModelScope, { agent, chat, failed, stopped ->
             startingSends.remove(queueKey(agent, chat))?.let {
                 if (failed || stopped) promptDisplayed(it)

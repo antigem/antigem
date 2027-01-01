@@ -115,7 +115,7 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 | `ABOUT_HELP` | [38](38.md) | Pending | Pending |
 | `ACP_AGENTS` | [ACP21](../acp_docs/ROADMAP.md#acp21) | Android and desktop · `LOCAL` | Help requires no connection, credentials or enabled native agents. Android catalog and local storage remain local in all modes. Desktop profile storage, display controls and browsing require the selected attached local workspace owner. Display choices last for that owner’s app session. Profiles, executable launch and login keep their separate `PROFILE`, `HOST`, `WORKSPACE` and `ACCOUNT` checks. A linked viewer never acquires these operations. Jarvis may open the Android page but gains no row or report grant. |
 | `AGENT_SELECTION` | [23](23.md) | Pending | Pending |
-| `GLASS_MOTION` | [24](24.md) | Pending | Pending |
+| `GLASS_MOTION` | [24](24.md) | Android · `LOCAL` in every connection mode. Translucent chat header and Translucent message box default on and work offline without shader support. | Zero blur disables glass. Transparency preferences stay independent of glass, wallpaper selection and menu motion. No host changes. |
 | `THEMES` | [24](24.md) | Pending | Pending |
 | `CUSTOM_FONTS` | [24](24.md) | Pending | Pending |
 | `TEXT_SIZE` | [24](24.md) | Pending | Pending |
@@ -179,7 +179,7 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 | `COMMANDS` | [24](24.md) | Global Turbo and its optional MCP rule affect the selected AGY host, environment and active profile. Require a live settings read, explicit choice and confirmed hub write. Each Android installation remembers the decision locally for that owner. Chat has the same choice on non-cloud AGY sessions. [Source](../../app/src/main/java/ai/antigem/data/agent/agy/AgySecuritySettingsManager.kt), checks pending. | Pending |
 | `ANTIGRAVITY` | [23](23.md) | Pending | Pending |
 | `AGY_ACCOUNT` | [23](23.md) | Pending | Pending |
-| `AGY_ACCOUNTS` | [23](23.md) | Pending | Pending |
+| `AGY_ACCOUNTS` | [23](23.md) | Android client. The selected Antigravity host and environment own saved logins. Requires the existing bridge and account storage support. Local custom provider restrictions still apply. | Pending |
 | `AGY_PRIVACY` | [23](23.md) | Pending | Pending |
 | `AGY_RULES` | [23](23.md) | Inherits the AGY host and active profile from `COMMANDS`. Manual edits and removals take priority over the Turbo offer. Project presets and artifact review never create a global MCP grant. [Source](../../app/src/main/java/ai/antigem/data/agent/agy/AgyTurboMcp.kt), checks pending. | Pending |
 | `AGY_PROJECTS` | [23](23.md) | Pending | Pending |
@@ -314,3 +314,13 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 | `BROWSER` | [19](19.md) | Pending | Pending |
 | `PERMISSIONS` | [19](19.md) | Pending | Pending |
 
+
+### Launcher capture actions · 30 December 2026
+
+**Pin Quick actions** and **Pin Voice notes** inherit HOME_CHATS availability, Android client and LOCAL launcher ownership. Both use the existing launcher pin request and signed HomeLinks. Pinning requires no host, assistant, microphone or accessibility grant. The destination checks capture capabilities separately at use time. Neither action changes a host or supplies a Jarvis setting.
+
+### Chat folder display and files · 30 December 2026
+
+Sidebar (CHAT_SIDEBAR) inherits Android client and LOCAL device ownership. Group chats by, folder filter, icon visibility and color, counts, running counts, subtitle names and drag handles are local display choices. The old workspace grouping preference still resolves to Project. The existing Jarvis workspace toggle selects Project or Date. No new MCP grants or host mutations.
+
+Back up chat folders and Restore chat folders use the Android document picker. They affect only this installation’s folder catalog and scoped assignment records. The user chooses the file and confirms replacement. No connection is required. No automatic device sync. A disconnected or incomplete history is never evidence for deleting an assignment.

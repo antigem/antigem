@@ -7,6 +7,39 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
+## 3.0.0-beta.11 (beta) · 2026-12-30
+
+1. Organize chats in folders on your phone. Move several chats at once, drag a chat to a folder, or undo a move. Filter by folder and project together without changing where your agent works
+2. In Settings → Chat & navigation → Sidebar, choose how to group chats, customize folder icons and counts, or back up and restore your folder organization
+3. Open PDFs from chat or Files. Scroll continuously or swipe one page at a time, switch to Sepia or Night, and pick up where you left off. On Android 15 and later, search for text and see matches highlighted
+4. Ask about a whole PDF page, zoom in to share the visible area, or tap Select area and drag over a detail. Review the image before sending
+5. Tap + to open the redesigned Add to chat menu. Choose Files to upload a copy from your phone or From workspace to reference the original file
+6. Share text, links and files from other Android apps into a new or existing chat. Preview screenshots at full size, leave out individual files and edit the draft before sending
+7. Use + → Chat presets to save a model, project, permission requirements and instructions from a non-cloud chat. Start a new draft from a preset when sharing or pin one to your home screen
+8. With queue persistence enabled, queue messages while offline. Choose Notify when ready, Manual or Send automatically. Keep AntiGem open on the original chat for notifications or automatic delivery
+9. Find pending messages in + → Offline messages. If a new chat disappeared before its first send, use Recover here in a matching chat to review and send the draft manually
+10. Record voice notes with the screen locked and pause, resume or save from the notification. Open + → Voice notes to attach a recording or recover audio after an interruption
+11. Play audio from chats, Files and Mini Apps in the background. Skip ten seconds, change speed or tap Transcribe to request a transcript of a local recording from a compatible agent
+12. Open Quick actions from Android Quick Settings or the Jarvis orb. Add a home screen widget for your favorite Mini Apps, voice notes and chat presets
+13. On Android 11 and later with Android Automation enabled, use Screenshot & ask to capture your screen and review the image before adding it to a chat
+14. Mini Apps can now propose chat drafts or ask for a one-time agent reply with your approval. You choose whether to share the answer. Codex handles these questions in a separate read-only chat
+15. Expand a completed thinking step and long-press to copy just the text or code you want. Select all stays within that step
+16. Set Blur strength to 0% to turn off glass effects. Control the transparency of the chat header and message box separately
+17. Antigravity’s Saved accounts list now marks the active account as Signed in now and makes it easier to switch accounts on narrow screens
+18. Reduced repeated microphone beeps during hands-free Jarvis conversations on Android 13 and later with compatible speech services
+19. Fixed Antigravity MCP approvals that could fail in Teams, notifications and the floating pet while the agent worked in the background
+
+## 3.0.0-beta.10 (beta) · 2026-12-29
+
+1. Type /btw followed by a question to ask about the current chat while the agent keeps working. Answers appear in a separate panel in supported Antigravity hub, Claude Code, OpenCode and Codex chats
+2. In Codex, /btw follow-ups stay in the same temporary side chat. Codex can use tools and change files with your current permissions. Review approval requests in the side panel
+3. Tap ↑ beside a queued message to see what’s holding it up and how to proceed. In local and cloud Antigravity chats, you can now send one follow-up at the agent’s next step
+4. Fixed a bug that could send a queued Codex message twice if you tapped ↑ quickly
+5. Antigravity cloud chats keep saved messages and pending follow-ups visible while history loads. You can retry loading a chat without resending your message
+6. Jarvis now tracks long Antigravity cloud tasks more reliably across restarts and recognizes final answers followed by tool or status updates
+7. Markdown and standalone HTML exports use less memory for long chats. If an export fails, AntiGem won’t leave a partial file in Downloads
+8. The built-in guide now explains how to recover from a missing JADX installation or a “possible zip bomb” warning in REA
+
 ## 3.0.0-beta.9 (beta) · 2026-12-28
 
 1. Long-press your floating pet over another app and tap Talk to start Jarvis. For a shortcut, set Double-tap to “Talk to Jarvis” in Settings → Appearance → Pets → Outside the app
@@ -133,7 +166,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 22. Plugins now refresh MCP schemas automatically after updates and show clearer errors when missing approval cancels an install or update
 23. Fixed a UI focus crash when removing focused views in lists, fixed sidebar lag when opening Settings, and fixed floating text selection and navigation pill positioning in right-to-left (Arabic) layouts
 
-## 3.0.0-alpha.2 (alpha) · 2026-12-28
+## 3.0.0-alpha.2 (alpha) · 2026-12-30
 
 1. Added more options to Settings. The update is still in progress.
 
@@ -142,7 +175,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 1. First AntiGem v3 alpha preview (installs side-by-side as Alpha / ai.antialp)
 2. Improved chat screen,sidebar(setting is in partial pending)
 
-## 2.0.9 · 2026-12-28
+## 2.0.9 · 2026-12-30
 
 1. This is the final update for AntiGem v2: development is now shifting to AntiGem v3 (alpha testing starting soon), and the next update will go straight to v3
 2. Queue follow-up messages while any agent is replying. Edit, reorder or remove messages, pause the queue, or send each one manually

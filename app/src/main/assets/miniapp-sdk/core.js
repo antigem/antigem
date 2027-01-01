@@ -325,6 +325,7 @@
     pickDate: function (o) { return call('ui.date', o || {}); },
     pickTime: function (o) { return call('ui.time', o || {}); },
     /** Native full-screen viewer: items = paths / https URLs / {src, type: 'image'|'video', title}. → {index} when closed. */
+    viewFile: function (src) { return call("ui.viewFile", { src: src }); },
     viewMedia: function (o) { return call('ui.viewMedia', Array.isArray(o) ? { items: o } : (o || {})); },
     statusBar: function (o) { send('ui.statusBar', { color: o && o.color ? cssToHex(o.color) : '' }); }
   };
@@ -453,6 +454,10 @@
     onBack: function (fn) {
       backHandlers.push(fn);
       return function () { var i = backHandlers.indexOf(fn); if (i >= 0) backHandlers.splice(i, 1); };
+    },
+    chat: {
+      draft: function (options) { return call('chat.draft', options || {}); },
+      ask: function (prompt) { return call('chat.ask', { prompt: String(prompt) }); }
     },
     mcp: {
       list: function (server) { return call('mcp.list', { server: String(server) }); },

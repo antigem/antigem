@@ -53,6 +53,16 @@ class HomeLaunchActivity : SafeActivity() {
                 else startActivity(Intent(this, JarvisTalkActivity::class.java).setAction(JarvisLauncher.ACTION_TALK))
             HomeLinks.Target.TerminalWindow ->
                 startActivity(Intent(this, TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            is HomeLinks.Target.Quick -> when {
+                !trusted -> openApp(intent)
+                target.action == "preset" -> {
+                    ai.antigem.ui.chat.ChatPresets.request.value = ai.antigem.ui.chat.PresetRequest(target.id)
+                    startActivity(Intent(this, MainActivity::class.java))
+                }
+                target.action == "mini" -> startActivity(ai.antigem.ui.miniapps.MiniAppLaunchActivity.intent(this, target.id))
+                target.action in setOf("voice", "menu") -> startActivity(ai.antigem.ui.homescreen.QuickCapture.intent(this, target.action))
+                else -> openApp(intent)
+            }
             HomeLinks.Target.MiniApps ->
                 startActivity(Intent(this, MiniAppsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             HomeLinks.Target.FloatingChat -> if (trusted && appRunning()) openFloating() else openApp(intent)

@@ -472,7 +472,7 @@ object ChatFeedCache {
                 }
                 val durTag = msg.thoughtDurationMs?.takeIf { it > 0 }?.let { ":$it" }.orEmpty()
                 val contentToParse = if (!msg.thoughtText.isNullOrEmpty() && !msg.content.contains("<!-- thought") && !msg.content.contains("<thought")) {
-                    if (msg.content.isBlank()) {
+                    if (msg.content.isBlank() && !hasActiveRunningTool) {
                         "<!-- thought:streaming$durTag -->\n${msg.thoughtText}"
                     } else {
                         "<!-- thought$durTag -->\n${msg.thoughtText}\n<!-- /thought -->\n${msg.content}"
