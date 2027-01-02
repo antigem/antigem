@@ -121,7 +121,7 @@ internal object AcpContent {
     }
 
     data class Display(val text:String,val files:List<ChatAttachment>,val notes:List<String>,val truncated:Boolean=false)
-    fun display(content:JsonElement?):Display{
+    fun display(content:JsonElement?, renderAttachments: Boolean = false):Display{
         val items=when(content){
             null,JsonNull->emptyList()
             is JsonArray->content
@@ -155,7 +155,12 @@ internal object AcpContent {
                         }else truncated=true
                     }
                     if(type=="resource"&&"text" in value)text.append(value.field("text"))
-                    else text.append("\n[").append(name).append("]\n")
+                    else if (renderAttachments && payload != null && files.size < MAX_ITEMS &&
+                        (type == "image" || type == "audio")) {
+                        // The attachment itself renders in the feed. Separate adjacent text
+                        // chunks without displaying a synthetic [image/png] chat message.
+                        if (text.isNotEmpty() && text.last() != '\n') text.append('\n')
+                    } else text.append("\n[").append(name).append("]\n")
                     if(files.size<MAX_ITEMS) files+=ChatAttachment(name=name,path=uri,isImage=type=="image",isAudio=type=="audio",
                         mimeType=mime,base64=payload,size=size,reference=type=="resource_link")
                     else truncated=true

@@ -1,6 +1,7 @@
 package ai.antigem.data.agent.acp
 
 import ai.antigem.domain.model.ChatMessage
+import ai.antigem.domain.model.MessageRole
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -49,6 +50,14 @@ internal class AcpHistory(private val root: File) {
         require(source.length() in 1..4L*1024*1024)
         return codec.decodeFromString<List<ChatMessage>>(source.readText()).also { messages ->
             require(messages.size <= 512 && messages.all { it.conversationId == chat })
+        }.map { row ->
+            // Old snapshots include one generated label for each inline file.
+            // Only suppress an exact label-only reply with retained media.
+            if (row.role == MessageRole.ASSISTANT && row.content.startsWith("\n[") &&
+                row.attachments.isNotEmpty() && row.attachments.all {
+                    (it.isImage || it.isAudio) && it.localUri?.startsWith("acp-inline:") == true
+                } && row.content == row.attachments.joinToString("") { "\n[${it.name}]\n" }
+            ) row.copy(content = "") else row
         }
     }
 }

@@ -25,6 +25,7 @@ internal class AcpTestReview(val checked: AcpPreflight, val inspection: JsonObje
 internal class AcpProfileActions(
     val storage: AcpProfileStore, private val bridge: () -> AcpBridge,
 ) {
+    var onConnectionTested: ((AcpTestReview) -> Unit)? = null
     val observations = MutableStateFlow<Map<String,AcpObservation>>(emptyMap())
 
     private var observer: AcpBridge? = null
@@ -131,6 +132,7 @@ internal class AcpProfileActions(
         require(response["initialized"] == JsonPrimitive(true))
         return response.getValue("version").jsonPrimitive.int.also {
             require(it in 1..2)
+            onConnectionTested?.invoke(review)
             val item = review.checked.draft
             observe(review.checked.api, item, item.document.obj("source").field("version").ifBlank { null },
                 "managed" !in item.document, true, it)

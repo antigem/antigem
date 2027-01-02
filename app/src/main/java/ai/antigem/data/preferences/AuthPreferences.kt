@@ -33,6 +33,10 @@ private val Context.dataStore by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { e -> AuthPreferences.rebuildSettings(settingsContext, e) },
 )
 
+internal fun readChrootModeSync(context: Context): Boolean =
+    context.getSharedPreferences("anti_gem_sync_prefs", Context.MODE_PRIVATE)
+        .getString("environment_type", "TERMUX") == "UBUNTU_CHROOT"
+
 /** Read mode without constructing the rest of AuthPreferences during theme initialization. */
 internal fun readThemeModeSync(context: Context): String {
     val syncPrefs = context.getSharedPreferences("anti_gem_sync_prefs", Context.MODE_PRIVATE)
@@ -978,7 +982,7 @@ class AuthPreferences(private val context: Context) {
 
     fun isRemoteModeSync(): Boolean = currentRemoteMode
 
-    fun isChrootModeSync(): Boolean = syncPrefs.getString("environment_type", "TERMUX") == "UBUNTU_CHROOT"
+    fun isChrootModeSync(): Boolean = readChrootModeSync(context)
 
     /** Waits until the settings saved with apply() are on disk (an empty commit writes after them), e.g. before exit(). */
     fun flushSync() {

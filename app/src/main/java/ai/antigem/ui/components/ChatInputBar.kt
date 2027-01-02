@@ -192,6 +192,7 @@ fun ChatInputBar(
     isTranscribingAudio: Boolean = false,
     speechManager: ai.antigem.data.audio.SpeechTranscriber? = null,
     cascadeId: String = "",
+    agentDisplayName: String? = null,
     isOnline: Boolean = true,
     isAuth: Boolean = true,
     /** A fresh chat has an available API provider, but its current model requires sign-in. */
@@ -726,7 +727,7 @@ fun ChatInputBar(
                         }
                     }
                     ComposerEditor(
-                        state = textFieldState, hint = L.components.chatInputBar.replyToValue(agent.label()),
+                        state = textFieldState, hint = L.components.chatInputBar.replyToValue(agentDisplayName ?: agent.label()),
                         requester = focusRequester, paste = paste, expanded = expanded, onExpandedChange = onExpandedChange,
                         voice = voice, cancelling = cancelling, pickerVisible = pickerVisible, restoreEditor = restoreEditor,
                         modifier = Modifier.weight(1f, fill = expanded)

@@ -20,13 +20,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Shared review for the bundled, local-only ACP example. No tap in the
- * picker constitutes permission to execute a program. */
+/** Android can open the bundled local example directly. Standalone clients
+ * retain their original launch review and version selector. */
 @Composable
 internal fun AcpLaunchDialog(
     backend: AcpChatBackend, allowLaunch: Boolean = true,
     projectHint: String = "", projects: List<String> = emptyList(),
-    createFolder: (suspend () -> String)? = null, select: (String) -> Unit
+    createFolder: (suspend () -> String)? = null,
+    directExample: Boolean = false, launchFailure: (String) -> Unit = {},
+    select: (String) -> Unit
 ) {
     val link by backend.link.open.collectAsState()
     if(link){
@@ -53,11 +55,25 @@ internal fun AcpLaunchDialog(
         return
     }
     val browsing by backend.browsing.collectAsState()
-    if (browsing) return AcpBrowser(backend, allowLaunch, select,
+    if (browsing) return AcpBrowser(backend, allowLaunch, select, directExample = directExample,
         projectHint = projectHint, projects = projects, createFolder = createFolder)
     val busy by backend.connecting.collectAsState()
     val review by backend.review.collectAsState()
     val failure by backend.launchError.collectAsState()
+    if (directExample) {
+        LaunchedEffect(review, busy, failure, allowLaunch) {
+            if (busy) return@LaunchedEffect
+            when {
+                failure != null -> {
+                    launchFailure(failure.orEmpty())
+                    backend.dismiss()
+                }
+                review != null && allowLaunch -> backend.approveLaunch(select)
+                review != null -> backend.dismiss()
+            }
+        }
+        return
+    }
     val saved by backend.conversations.collectAsState()
     if (!busy && review == null && failure == null) return
     AlertDialog(
@@ -102,7 +118,7 @@ internal fun AcpLaunchDialog(
 }
 
 @Composable
-internal fun AcpTurnControls(backend: AcpChatBackend) {
+internal fun AcpTurnControls(backend: AcpChatBackend, menu: MutableState<Boolean>? = null) {
     val request by backend.question.collectAsState()
     val remoteWriter by backend.linkedWriter.collectAsState()
     if(remoteWriter)Text(L.acp.linkHold,color=MaterialTheme.colorScheme.error)
@@ -112,10 +128,19 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
-    var more by remember(current?.id) { mutableStateOf(false) }
+    val localMenu = remember(current?.id) { mutableStateOf(false) }
+    var more by (menu ?: localMenu)
     var link by remember(current?.id) { mutableStateOf(false) }
-    AcpActivityPanel(backend) {
-        if (!example) TextButton(onClick = { more = true }) { Text(L.acp.moreActions) }
+    if (menu == null) {
+        // Standalone panes have no host chat menu.
+        AcpActivityPanel(backend) {
+            if (!example) TextButton(onClick = { more = true }) { Text(L.acp.moreActions) }
+        }
+    } else {
+        val inspect by backend.inspector.collectAsState()
+        if (inspect) AcpInspector(backend, backend.activity.collectAsState().value)
+        val mediaError by backend.mediaError.collectAsState()
+        mediaError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     if (!example) {
         // Notifications and specialist decisions remain live even while the menu is closed.
@@ -129,6 +154,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         AcpHeading(L.acp.moreActions, true, ::close)
+                        if (menu != null) AcpPendingMedia(backend)
                         if (current?.readOnly == false) {
                             AcpSessionActions(backend, streaming, ::close) { close(); link = true }
                         }
@@ -167,8 +193,8 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
         if (settings) AcpSettingsDialog(backend)
     }
     val inbox by backend.decisions.collectAsState()
-    if(!example)inbox?.let { AcpInboxButton(it,agentLabel) }
-    if (q != null && example) {
+    if (menu != null || !example) inbox?.let { AcpInboxButton(it, agentLabel, showButton = menu == null) }
+    if (q != null && example && menu == null) {
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(agentLabel, style = MaterialTheme.typography.labelLarge)
@@ -183,7 +209,7 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
         val notice = when {
             reason == "cancelled" -> L.acp.stopped
             reason != null && reason != "end_turn" -> L.acp.incomplete
-            example && reason == null -> L.acp.hint
+            menu == null && example && reason == null -> L.acp.hint
             else -> null
         }
         if (notice != null) Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))

@@ -99,7 +99,7 @@ internal enum class AcpRepair(val problem:()->String,val fix:()->String) {
             "unconfirmed","review_required" -> R27
             "working" -> R28
             "stop_pending" -> R29
-            "boundary","conflict" -> R30
+            "boundary","conflict","session_in_use" -> R30
             "withdrawn","expired" -> R31
             "invalid_form" -> R32
             "exhausted","quota_exceeded","insufficient_quota" -> R33

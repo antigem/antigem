@@ -81,11 +81,12 @@ fun AgentPicker(
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null,
     acpProfiles: Map<String, String> = emptyMap(),
+    selectedAcp: String? = null,
     onAcpProfile: (String) -> Unit = {}
 ) {
     val visibleAgents = AgentKind.entries.filter { it in agents }
     if (ModernUi.compact) {
-        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier, acpProfiles, onAcpProfile)
+        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier, acpProfiles, onAcpProfile, selectedAcp)
         return
     }
     if (visibleAgents.size + acpProfiles.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
@@ -93,7 +94,7 @@ fun AgentPicker(
         visibleAgents = visibleAgents, selected = selected, monochrome = ModernUi.monochromePicker,
         modifier = modifier, onSelect = onSelect, statusColors = statusColors, statusLabels = statusLabels,
         onNewJarvisChat = onNewJarvisChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams,
-        acpProfiles = acpProfiles, onAcpProfile = onAcpProfile
+        acpProfiles = acpProfiles, selectedAcp = selectedAcp, onAcpProfile = onAcpProfile
     )
 }
 
@@ -111,6 +112,7 @@ internal fun AgentIconRow(
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null,
     acpProfiles: Map<String, String> = emptyMap(),
+    selectedAcp: String? = null,
     onAcpProfile: (String) -> Unit = {}
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
@@ -128,12 +130,12 @@ internal fun AgentIconRow(
         visibleAgents.forEach { agent ->
             if (agent == AgentKind.ACP) {
                 acpProfiles.forEach { (id, label) ->
-                    AgentBadge(AgentKind.ACP, false, monochrome, null, "ACP", { onAcpProfile(id) }, label)
+                    AgentBadge(AgentKind.ACP, selectedAcp == id && !teamsSelected, monochrome, null, label, { onAcpProfile(id) }, label)
                 }
             }
             AgentBadge(
                 agent = agent,
-                isSelected = agent == selected,
+                isSelected = agent == selected && agent != AgentKind.ACP && selectedAcp == null,
                 monochrome = monochrome,
                 statusColor = statusColors[agent],
                 statusLabel = statusLabels[agent],

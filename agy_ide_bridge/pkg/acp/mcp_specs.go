@@ -193,7 +193,8 @@ func mcpDefinitionFor(r *run, peer Peer, source, name string, raw jsontext.Value
 	if !mcpName.MatchString(name) || len(raw) > 65536 || raw.Kind() != '{' || json.Unmarshal(raw, d) != nil {
 		return fail("invalid")
 	}
-	if strings.HasPrefix(strings.ToLower(name), "antigem-") {
+	if strings.HasPrefix(strings.ToLower(name), "antigem-") || name == "antigem_agent_manager" ||
+		strings.HasSuffix(d.URL, AgentManagerPath) || strings.HasSuffix(d.LegacyURL, AgentManagerPath) {
 		return fail("recursive")
 	}
 	if d.Disabled {

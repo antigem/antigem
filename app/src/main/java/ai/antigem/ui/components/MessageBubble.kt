@@ -424,7 +424,6 @@ fun UserMessageBubble(
     val copyText = ai.antigem.ui.components.rememberChatCopy()
     val context = LocalContext.current
     var showUserActions by remember(message.id) { mutableStateOf(false) }
-    var previewImageUrl by remember { mutableStateOf<String?>(null) }
     // the prompt as it was sent, hidden parts included (for debugging)
     var showFullPrompt by remember { mutableStateOf(false) }
     // how many hidden blocks AntiGem added to this prompt (memory, app context, an expanded command)
@@ -433,14 +432,6 @@ fun UserMessageBubble(
     val contextBlocks = remember(message.sentContent) { message.sentContent?.let { countContextBlocks(it) } ?: 0 }
     if (showFullPrompt) {
         FullPromptDialog(prompt = fullPromptOf(message), attachmentCount = message.attachments.size, onDismiss = { showFullPrompt = false })
-    }
-
-    if (previewImageUrl != null) {
-        FullScreenImageDialog(
-            imageUrl = previewImageUrl!!,
-            title = L.components.messageBubble.imagePreview,
-            onDismiss = { previewImageUrl = null }
-        )
     }
 
     Column(
@@ -503,39 +494,7 @@ fun UserMessageBubble(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 1. Audio attachments player
-            val audioAtts = remember(message.attachments) { message.attachments.filter { it.isAudio } }
-            for (att in audioAtts) {
-                ChatAudioPlayer(attachment = att)
-            }
-
-            // 2. Image attachments preview
-            val imageAtts = remember(message.attachments) {
-                message.attachments.filter {
-                    // an image sent only by path (too big to shrink, TIFF, …) is a file card that opens it
-                    !(it.reference && it.base64.isNullOrBlank()) && (
-                        it.isImage || it.name.endsWith(".jpg", true) || it.name.endsWith(".png", true) ||
-                            it.name.endsWith(".jpeg", true) || it.name.endsWith(".webp", true) ||
-                            it.name.endsWith(".gif", true) || it.mimeType?.startsWith("image/") == true
-                    )
-                }
-            }
-            if (imageAtts.isNotEmpty()) {
-                UserMessageImagesGrid(
-                    attachments = imageAtts,
-                    onImageClick = { previewImageUrl = it }
-                )
-            }
-
-            // 3. Document / other attachments
-            val docAtts = remember(message.attachments, imageAtts) {
-                message.attachments.filter { !it.isAudio && !imageAtts.contains(it) }
-            }
-            if (docAtts.isNotEmpty()) {
-                for (doc in docAtts) {
-                    UserMessageDocumentItem(attachment = doc)
-                }
-            }
+            MessageAttachments(message)
 
             if (hasText || message.viaVoice) {
                 Column(
@@ -859,6 +818,53 @@ private fun rememberAssistantReplyCopy(content: String, onCopied: () -> Unit = {
 }
 
 @Composable
+private fun MessageAttachments(message: ChatMessage) {
+    if (message.attachments.isEmpty()) return
+    var previewImageUrl by remember(message.id) { mutableStateOf<String?>(null) }
+    if (previewImageUrl != null) {
+        FullScreenImageDialog(
+            imageUrl = previewImageUrl!!,
+            title = L.components.messageBubble.imagePreview,
+            onDismiss = { previewImageUrl = null }
+        )
+    }
+
+    // 1. Audio attachments player
+    val audioAtts = remember(message.attachments) { message.attachments.filter { it.isAudio } }
+    for (att in audioAtts) {
+        ChatAudioPlayer(attachment = att)
+    }
+
+    // 2. Image attachments preview
+    val imageAtts = remember(message.attachments) {
+        message.attachments.filter {
+            // an image sent only by path (too big to shrink, TIFF, …) is a file card that opens it
+            !(it.reference && it.base64.isNullOrBlank()) && (
+                it.isImage || it.name.endsWith(".jpg", true) || it.name.endsWith(".png", true) ||
+                    it.name.endsWith(".jpeg", true) || it.name.endsWith(".webp", true) ||
+                    it.name.endsWith(".gif", true) || it.mimeType?.startsWith("image/") == true
+            )
+        }
+    }
+    if (imageAtts.isNotEmpty()) {
+        UserMessageImagesGrid(
+            attachments = imageAtts,
+            onImageClick = { previewImageUrl = it }
+        )
+    }
+
+    // 3. Document / other attachments
+    val docAtts = remember(message.attachments, imageAtts) {
+        message.attachments.filter { !it.isAudio && !imageAtts.contains(it) }
+    }
+    if (docAtts.isNotEmpty()) {
+        for (doc in docAtts) {
+            UserMessageDocumentItem(attachment = doc)
+        }
+    }
+}
+
+@Composable
 fun AssistantMessageFooter(
     message: ChatMessage,
     isDevModeEnabled: Boolean = false,
@@ -873,6 +879,10 @@ fun AssistantMessageFooter(
     modifier: Modifier = Modifier,
     visible: Boolean = true
 ) {
+    if (message.attachments.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) { MessageAttachments(message) }
+    }
     var copied by remember(message.id) { mutableStateOf(false) }
     val copyReply = rememberAssistantReplyCopy(message.content) { copied = true }
     LaunchedEffect(copied) {

@@ -126,22 +126,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     // Keep the authenticated example on the original local bridge. No remote
     // fallback, inspector or credential inheritance on a profile switch.
-    internal val acpPicker by lazy { AcpPicker(application, acp.profiles.storage, viewModelScope) }
+    internal val acpPicker: AcpPicker by lazy { AcpPicker(application, acp.profiles.storage, viewModelScope) }
+
+    private fun localAcpEndpoint(): ai.antigem.data.agent.acp.AcpBridge {
+        check(!AuthPreferences.currentRemoteMode)
+        val url = AuthPreferences.currentBridgeHttpUrl
+        val header = AuthPreferences.currentFramedHeader
+        val client = ai.antigem.data.remote.core.TransportPolicy.bridge(false).addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header(header, "true").build())
+        }.build()
+        return ai.antigem.data.agent.acp.AcpHttp(url, "android-local", client) {
+            !AuthPreferences.currentRemoteMode && AuthPreferences.currentBridgeHttpUrl == url &&
+                AuthPreferences.currentFramedHeader == header
+        }
+    }
 
     internal val acp = ai.antigem.data.agent.acp.AcpChatBackend(
-        viewModelScope, store, application.noBackupFilesDir, endpoint = {
-            check(!AuthPreferences.currentRemoteMode)
-            val url = AuthPreferences.currentBridgeHttpUrl
-            val header = AuthPreferences.currentFramedHeader
-            val client = ai.antigem.data.remote.core.TransportPolicy.bridge(false).addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header(header, "true").build())
-            }.build()
-            ai.antigem.data.agent.acp.AcpHttp(url, "android-local", client) {
-                !AuthPreferences.currentRemoteMode && AuthPreferences.currentBridgeHttpUrl == url &&
-                    AuthPreferences.currentFramedHeader == header
-            }
-        }
+        viewModelScope, store, application.noBackupFilesDir, endpoint = ::localAcpEndpoint
     ).also {
+        it.profiles.onConnectionTested = { review -> acpPicker.checked(review) }
         it.termuxArm64 = {
             ai.antigem.BuildConfig.TARGET_ABI == "arm64" && !AuthPreferences.currentRemoteMode &&
                 !authPreferences.isChrootModeSync() && !ai.antigem.data.local.LocalEnvironmentManager.isUnsupported32BitDevice()
@@ -183,6 +186,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val agentPrefs = ai.antigem.data.agent.AgentPreferences(application)
     /** Agents the app runs (Antigravity only until the user chooses). */
     val enabledAgents: StateFlow<Set<AgentKind>> = agentPrefs.enabled
+    internal val agentManager = AgentManager(application, viewModelScope, acp, { acpPicker }, ::localAcpEndpoint, enabledAgents)
     /** The first-launch agent choice was made. */
     val hasChosenAgents: StateFlow<Boolean> = agentPrefs.hasChosen
 

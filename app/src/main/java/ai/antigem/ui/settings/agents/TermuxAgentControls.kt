@@ -23,7 +23,9 @@ import kotlinx.coroutines.*
 
 /** A separate approval covers Termux packages and user-managed files. Selecting
  * an agent or its runtime only reads the local installation state. */
-@Composable internal fun TermuxAgentControls(backend: AcpChatBackend, item: AcpListing, proceed: () -> Unit) {
+@Composable internal fun TermuxAgentControls(
+    backend: AcpChatBackend, item: AcpListing, proceed: () -> Unit, assist: @Composable (String?) -> Unit,
+) {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var revision by remember(item) { mutableIntStateOf(0) }
@@ -97,6 +99,7 @@ import kotlinx.coroutines.*
         Button(modifier = Modifier.fillMaxWidth(), enabled = !local || archive.trim().startsWith("/"),
             onClick = { if (current.needsSetup) review = true else next() }) { Text(label) }
     }
+    assist(failure ?: if (current.conflict) "conflict" else null)
     if (current.needsSetup || current.conflict) {
         TextButton(onClick = { manual = !manual }) {
             Text(if (manual) L.acp.lessDetails else L.acp.terminalOption)

@@ -81,6 +81,7 @@ internal class AcpEditor(
                 error = when (e.reason) {
                     "release_held" -> L.acp.releaseHeld
                     "release_changed" -> L.acp.releaseNewer
+                    "session_in_use" -> L.acp.launchConflict
                     "stale","conflict","review_required" -> L.acp.reviewChanged
                     "settings" -> L.acp.unsupportedOptions
                     "instructions" -> L.acp.unsupportedSystem
@@ -231,7 +232,7 @@ internal class AcpEditor(
 }
 
 @Composable internal fun AcpProfileDialog(editor: AcpEditor, allowLaunch: Boolean, start: suspend (AcpTestReview) -> Unit,
-    quick: Boolean = false, settings: Boolean = false, manage: (() -> Unit)? = null,
+    settings: Boolean = false, manage: (() -> Unit)? = null,
     createFolder: (suspend () -> String)? = null, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val e = editor
@@ -240,13 +241,12 @@ internal class AcpEditor(
         e.manage = manage
         e.createFolder = createFolder
         e.run(scope) {
-            if (quick && allowLaunch) e.review(chat = true) else e.refresh()
+            e.refresh()
         }
     }
     fun back() {
         if (e.busy) return
         when {
-            quick && !e.dirty -> close()
             e.pending != null -> e.pending = null
             e.exporting != null -> e.exporting = null
             e.importing -> e.importing = false
@@ -272,7 +272,7 @@ internal class AcpEditor(
                             else -> e.section.title()
                         }, !e.busy, ::back)
                     }
-                    if (!quick && item != null && !e.dirty && e.pending == null && e.exporting == null)
+                    if (item != null && !e.dirty && e.pending == null && e.exporting == null)
                         TextButton(enabled = !e.busy, onClick = close) { Text(L.common.done) }
                 }
                 if (e.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -282,7 +282,6 @@ internal class AcpEditor(
                 }
                 e.info?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 when {
-                    quick && e.busy && e.pending == null -> Text(L.acp.checkingProfile)
                     e.choosing -> DistributionChoices(e, requireNotNull(e.listing))
                     e.importing -> ProfileImport(e)
                     item == null -> ProfileList(e)
@@ -728,9 +727,7 @@ internal fun acpAccountLabel(account: String) =
     }
 }
 
-@Composable private fun ColumnScope.ConnectionApproval(e: AcpEditor, review: AcpTestReview, allowed: Boolean, start: suspend (AcpTestReview) -> Unit,
-    cancel: () -> Unit) {
-    val scope = rememberCoroutineScope()
+@Composable internal fun AcpLaunchFacts(review: AcpTestReview) {
     val details = review.inspection
     val args = details.list("args")
     // Only abbreviate the app-owned package prefix of a leased installation.
@@ -755,46 +752,52 @@ internal fun acpAccountLabel(account: String) =
         entry.substringAfter(marker) == source.field("command").removePrefix("./") -> entry.substringAfter(marker)
         else -> null
     }
+    AcpGroup {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(hostLabel(details.text("platform")), style = MaterialTheme.typography.titleMedium)
+            ProfileLabel(L.acp.program, details.text("program"))
+            if (managedEntry != null && managedIndex == 0)
+                ProfileLabel(L.acp.managedEntry, AcpContent.visible(managedEntry))
+            val visibleArgs = when {
+                managedEntry == null -> args
+                managedIndex == 0 -> args.drop(1)
+                else -> args.mapIndexed { index, value ->
+                    if (index == managedIndex) JsonPrimitive(managedEntry) else value
+                }
+            }
+            if (visibleArgs.isNotEmpty()) ProfileLabel(L.acp.argumentList, visibleArgs.joinToString("\n"))
+            if (details.list("envNames").isNotEmpty()) ProfileLabel(L.acp.environment,
+                details.list("envNames").joinToString { AcpContent.visible(it.jsonPrimitive.content) })
+            ProfileLabel(L.acp.projectPath, details.text("workspace"))
+            ProfileLabel(L.acp.accountLabel, acpAccountLabel(review.checked.draft.account))
+        }
+    }
+    val roots = review.checked.report.list("roots")
+    if (roots.isNotEmpty()) ProfileLabel(L.acp.extraRoots, roots.pretty())
+    val policies = review.checked.report.obj("policies").filterValues { it == JsonPrimitive(true) }
+    if (policies.isNotEmpty()) ProfileLabel(L.acp.policies, policies.keys.joinToString())
+    var full by remember(review) { mutableStateOf(false) }
+    TextButton(onClick = { full = !full }) { Text(if (full) L.acp.lessDetails else L.acp.moreDetails) }
+    if (full) {
+        ProfileLabel(L.acp.target, details.text("platform") + " · " + review.checked.host)
+        if (managedEntry != null) ProfileLabel(L.acp.argumentList, args.joinToString("\n"))
+        ProfileLabel("SHA-256", details.text("sha256"))
+    }
+    if (review.chat) {
+        ContextDisclosure(review.checked.report)
+        if (review.checked.report.list("options").isNotEmpty())
+            ProfileLabel(L.acp.reviewChoices,review.checked.report.list("options").pretty())
+    }
+    review.excerpt?.let { ProfileLabel(L.acp.freshContext,it) }
+    review.media?.let { ProfileLabel(L.acp.pendingMedia,it.items.joinToString("\n") { file->AcpContent.visible(file.name) }) }
+}
+
+@Composable private fun ColumnScope.ConnectionApproval(e: AcpEditor, review: AcpTestReview, allowed: Boolean, start: suspend (AcpTestReview) -> Unit,
+    cancel: () -> Unit) {
+    val scope = rememberCoroutineScope()
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (review.options) L.acp.inspectOptionsHint else if (review.history) L.acp.historyWarning else if (review.chat) L.acp.chatWarning else L.acp.testWarning)
-        AcpGroup {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(hostLabel(details.text("platform")), style = MaterialTheme.typography.titleMedium)
-                ProfileLabel(L.acp.program, details.text("program"))
-                if (managedEntry != null && managedIndex == 0)
-                    ProfileLabel(L.acp.managedEntry, AcpContent.visible(managedEntry))
-                val visibleArgs = when {
-                    managedEntry == null -> args
-                    managedIndex == 0 -> args.drop(1)
-                    else -> args.mapIndexed { index, value ->
-                        if (index == managedIndex) JsonPrimitive(managedEntry) else value
-                    }
-                }
-                if (visibleArgs.isNotEmpty()) ProfileLabel(L.acp.argumentList, visibleArgs.joinToString("\n"))
-                if (details.list("envNames").isNotEmpty()) ProfileLabel(L.acp.environment,
-                    details.list("envNames").joinToString { AcpContent.visible(it.jsonPrimitive.content) })
-                ProfileLabel(L.acp.projectPath, details.text("workspace"))
-                ProfileLabel(L.acp.accountLabel, acpAccountLabel(review.checked.draft.account))
-            }
-        }
-        val roots = review.checked.report.list("roots")
-        if (roots.isNotEmpty()) ProfileLabel(L.acp.extraRoots, roots.pretty())
-        val policies = review.checked.report.obj("policies").filterValues { it == JsonPrimitive(true) }
-        if (policies.isNotEmpty()) ProfileLabel(L.acp.policies, policies.keys.joinToString())
-        var full by remember(review) { mutableStateOf(false) }
-        TextButton(onClick = { full = !full }) { Text(if (full) L.acp.lessDetails else L.acp.moreDetails) }
-        if (full) {
-            ProfileLabel(L.acp.target, details.text("platform") + " · " + review.checked.host)
-            if (managedEntry != null) ProfileLabel(L.acp.argumentList, args.joinToString("\n"))
-            ProfileLabel("SHA-256", details.text("sha256"))
-        }
-        if (review.chat) {
-            ContextDisclosure(review.checked.report)
-            if (review.checked.report.list("options").isNotEmpty())
-                ProfileLabel(L.acp.reviewChoices,review.checked.report.list("options").pretty())
-        }
-        review.excerpt?.let { ProfileLabel(L.acp.freshContext,it) }
-        review.media?.let { ProfileLabel(L.acp.pendingMedia,it.items.joinToString("\n") { file->AcpContent.visible(file.name) }) }
+        AcpLaunchFacts(review)
     }
     ProfileRow {
         Button(enabled = !e.busy && allowed, onClick = { e.run(scope) {

@@ -22,6 +22,7 @@ import (
 // Review typed profile settings in a separate operation before executing.
 // Never accept an RPC method or actor ID. Open state only after discovery.
 type Local struct {
+	assistant agentController
 	link      linkControl
 	mu        sync.Mutex
 	cfg       ManagerOptions
@@ -78,6 +79,7 @@ func (s *Local) Close() error {
 }
 
 type localRequest struct {
+	Assistant    *managerExchange  `json:"assistant,omitzero"`
 	Display      displayRule       `json:"display,omitzero"`
 	Link         LinkAction        `json:"link,omitzero"`
 	Assignment   AssignmentRequest `json:"assignment,omitzero"`
@@ -203,6 +205,8 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(409, "snapshot_required")
 		case errors.Is(err, ErrStale):
 			fail(409, "stale")
+		case errors.Is(err, errSessionInUse):
+			fail(409, "session_in_use")
 		case errors.Is(err, ErrConflict):
 			fail(409, "conflict")
 		case errors.Is(err, ErrCapacity):
@@ -231,6 +235,12 @@ func (s *Local) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Local) operate(ctx context.Context, op string, q localRequest) (any, error) {
+	if op == "manager_exchange" {
+		if !q.Trust || q.Assistant == nil || !s.cfg.Full {
+			return nil, ErrDenied
+		}
+		return s.assistant.exchange(ctx, *q.Assistant)
+	}
 	if op == "inspect" {
 		return map[string]any{"contract": ContractVersion, "versions": []int{1, 2}, "profiles": []string{"fixture"}}, nil
 	}

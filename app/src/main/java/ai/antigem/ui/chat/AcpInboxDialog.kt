@@ -20,7 +20,7 @@ import java.util.Date
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-@Composable internal fun AcpInboxButton(requests:AcpDecisions,label:String) {
+@Composable internal fun AcpInboxButton(requests:AcpDecisions,label:String, showButton: Boolean = true) {
     val box by requests.inbox.collectAsState()
     val model=box ?: return
     if(model.pending.isEmpty())return
@@ -28,7 +28,7 @@ import kotlinx.serialization.json.*
     val selected by requests.selected.collectAsState()
     val index=model.pending.indexOfFirst{it.ticket==selected}.coerceAtLeast(0)
     val current=model.pending[index]
-    FilledTonalButton(onClick={requests.open.value=true},modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }){
+    if (showButton) FilledTonalButton(onClick={requests.open.value=true},modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }){
         Text(L.acp.waitingForYou+" · "+model.pending.size)
     }
     if (open) key(current.ticket) {

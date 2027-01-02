@@ -57,7 +57,7 @@ private fun setupStatus(status: String): String = when (status) {
 }
 
 @Composable internal fun UbuntuAgentControls(
-    backend: AcpChatBackend, item: AcpListing?, open: (JsonObject) -> Unit,
+    backend: AcpChatBackend, item: AcpListing?, assist: @Composable (String?) -> Unit = {}, open: (JsonObject) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -105,6 +105,7 @@ private fun setupStatus(status: String): String = when (status) {
         TextButton(onClick = { job?.cancel() }) { Text(L.common.cancel) }
         return
     }
+    assist(failure)
     if (failure == null) {
         Text(if (snapshot.ubuntuPresent) L.acp.ubuntuFound else L.acp.ubuntuCreate,
             style = MaterialTheme.typography.bodyMedium)

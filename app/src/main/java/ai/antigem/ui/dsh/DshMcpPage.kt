@@ -1,5 +1,6 @@
 package ai.antigem.ui.dsh
 
+import ai.antigem.ui.chat.AgentManagerAccess
 import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.McpEnvironmentPicker
 import ai.antigem.domain.model.AgentKind
@@ -332,6 +333,21 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
         Modifier.fillMaxSize().settingsScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val managerName = AgentManagerAccess.NAME
+        val managerServer = servers.firstOrNull { it.name == managerName }
+        val managerApp = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val managedEntry = ai.antigem.ui.settings.AgentManagerSetting("dsh", loaded && !loading && busy == null,
+            managerServer != null, managerServer?.url,
+            Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.acp.agentManager, hint = L.acp.managerExplanation,
+                keywords = "ACP install setup repair Termux PRoot", page = "MCP")) { url, headers ->
+            if (headers == null) managerServer?.let { removeServer(it) }
+            else putServer(DshMcpServer(name = managerName, transport = DSH_MCP_HTTP, url = url, headers = headers), null) { error ->
+                if (error != null) {
+                    AgentManagerAccess.revoke(managerApp, "dsh")
+                    AppToastHelper.showToast(L.acp.managerError, ChatToastType.ERROR)
+                }
+            }
+        }
         ClaudeCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -383,7 +399,7 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
             if (loaded && !loading && loadError == null && servers.isEmpty()) {
                 Text(L.codex.mcp.noneYetAddOneFromThe, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
             }
-            servers.forEachIndexed { i, srv ->
+            servers.filterNot { managedEntry && it.name == managerName }.forEachIndexed { i, srv ->
                 if (i > 0) ai.antigem.ui.settings.components.SettingsRule(0.dp)
                 val isLocal = srv.transport == DSH_MCP_STDIO
                 val where = if (isLocal) (listOf(srv.command) + srv.args).joinToString(" ") else srv.url

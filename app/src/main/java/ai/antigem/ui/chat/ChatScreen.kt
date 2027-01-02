@@ -13,6 +13,7 @@ import ai.antigem.ui.components.ChatWindow
 import ai.antigem.ui.components.ChatHeaderBand
 import ai.antigem.ui.components.ChatToast
 import ai.antigem.ui.components.ChatToastType
+import ai.antigem.ui.components.label
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.rememberFilePickerLauncher
 import android.content.Intent
@@ -326,6 +327,20 @@ private fun ChatFeedItem.messageIdOrNull(): String? = when (this) {
 internal fun androidx.compose.foundation.lazy.LazyListLayoutInfo.lastUncoveredItem() =
     visibleItemsInfo.lastOrNull { it.offset < viewportEndOffset - afterContentPadding }
 
+@Composable
+private fun NewChatWelcome() {
+    Text(
+        text = L.chat.screen.whatAreWeBuilding,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.55).sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.semantics { heading() }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
@@ -426,11 +441,15 @@ fun ChatScreen(
     // a fresh Jarvis text chat has the agent picker too; switching starts it again with that agent, still a Jarvis chat
     val jarvisManagers by ai.antigem.data.jarvis.JarvisManagers.managers.collectAsState()
     val isJarvisTextChat = currentConv?.id?.let { it in jarvisManagers.keys } == true
-    val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
+    val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat" ||
+        (currentConv?.agent == AgentKind.ACP && !isReadOnlyChat)
     // switching the agent of a new chat starts it again under a new id: the text typed so far goes along to it (read
     // when the chat changes, see the draft effect below)
     val carryDraftToNewChat = remember { booleanArrayOf(false) }
+    var quickAcp by remember(viewModel, currentConv?.id) { mutableStateOf<AcpSelectionRequest?>(null) }
     val pickAgent: (ai.antigem.domain.model.AgentKind) -> Unit = { agent ->
+        quickAcp?.cancel(viewModel.acp)
+        quickAcp = null
         val id = currentConv?.id
         if (isJarvisTextChat && id != null) {
             if (currentConv?.agent != agent) carryDraftToNewChat[0] = true
@@ -439,16 +458,33 @@ fun ChatScreen(
             carryDraftToNewChat[0] = true
         }
     }
-    var quickAcp by remember(viewModel) { mutableStateOf<ai.antigem.data.agent.acp.AcpDraft?>(null) }
-    quickAcp?.let { draft -> AcpQuickLaunch(viewModel, draft) { quickAcp = null } }
-    if (quickAcp == null) {
+    val openAcp: (String) -> Unit = { id ->
+        carryDraftToNewChat[0] = true
+        viewModel.selectConversation(id, AgentKind.ACP)
+    }
+    val acpSelection = quickAcp
+    if (acpSelection != null) {
+        val origin = currentConv?.id
+        DisposableEffect(acpSelection) {
+            onDispose { acpSelection.cancel(viewModel.acp) }
+        }
+        LaunchedEffect(acpSelection) {
+            fun current() = quickAcp === acpSelection && viewModel.currentConversation.value?.id == origin
+            acpSelection.start(viewModel, ::current, { id -> if (current()) openAcp(id) }) {
+                if (quickAcp === acpSelection) quickAcp = null
+            }
+        }
+    } else {
         val local = !AuthPreferences.currentRemoteMode
         val browsing by viewModel.acp.browsing.collectAsState()
-        AcpLaunchDialog(viewModel.acp, allowLaunch = local,
+        AcpLaunchDialog(viewModel.acp, allowLaunch = local, directExample = true,
+            launchFailure = { message ->
+                ai.antigem.ui.components.AppToastHelper.showToast(message, ai.antigem.ui.components.ChatToastType.ERROR)
+            },
             projectHint = if (browsing) acpProjectSuggestion() else "",
             projects = if (browsing && local) IdeDaemonManager.projects.value.map { it.path }.filter { it.startsWith("/") } else emptyList(),
-            createFolder = if (browsing) rememberAcpFolder(viewModel, local) else null
-        ) { id -> viewModel.selectConversation(id, AgentKind.ACP) }
+            createFolder = if (browsing) rememberAcpFolder(viewModel, local) else null,
+            select = openAcp)
     }
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
@@ -476,9 +512,13 @@ fun ChatScreen(
     val composerSend by viewModel.composerSend.collectAsState()
     val pendingPrompt = composerSend?.takeIf { it.key.chat == currentConv?.id && viewModel.ownsSend(it) }
     val returnedContextDrafts by viewModel.returnedContextDrafts.collectAsState()
+    val showAcpTools by viewModel.acp.showTools.collectAsState()
     val messages by remember(screenFeedState) { derivedStateOf(referentialEqualityPolicy()) {
         val chat = currentConv
-        val rows = viewModel.messagesForChat(chat, screenFeedState.value.messages)
+        val original = viewModel.messagesForChat(chat, screenFeedState.value.messages)
+        val rows = if (chat?.agent == AgentKind.ACP && !showAcpTools) original.map {
+            if (it.toolCalls.isEmpty()) it else it.copy(toolCalls = emptyList())
+        } else original
         val pending = handoff
         if (chat != null && pending != null && pending.owns(chat)) pending.display(chat.id, rows) else rows
     } }
@@ -1030,7 +1070,8 @@ fun ChatScreen(
         if (draftKey != activeDraftKey) {
             // The first send can keep the conversation ID. Any text already typed for the next turn stays in the box.
             val carry = if (chatChanged) {
-                (carryDraftToNewChat[0] && currentConv?.title == "New Chat") ||
+                (carryDraftToNewChat[0] && (currentConv?.title == "New Chat" ||
+                    currentConv?.agent == AgentKind.ACP && !isReadOnlyChat && viewModel.acp.messages.value.isEmpty())) ||
                     (isCodexChat && codexBackend.otherIdForDraft(conversationKey) == activeConversationKey) ||
                     (teamDm?.nativeId == conversationKey && teamDm.fromComposer && teamDm.originId == activeConversationKey)
             } else {
@@ -1551,8 +1592,11 @@ fun ChatScreen(
         isUserDragging = { isUserDragging }
     )
 
-    val currentModel = if (currentConv?.agent == AgentKind.ACP) {
-        AiModel("acp-profile", acpControls.model ?: viewModel.acp.agentLabel.collectAsState().value, ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = false)
+    val currentModel = if (acpSelection != null) {
+        AiModel("acp-profile", acpSelection.profile.label, ai.antigem.domain.model.ModelFamily.OTHER)
+    } else if (currentConv?.agent == AgentKind.ACP) {
+        AiModel("acp-profile", acpControls.model?.takeIf { it.isNotBlank() } ?: viewModel.acp.agentLabel.collectAsState().value,
+            ai.antigem.domain.model.ModelFamily.OTHER, supportsImages = viewModel.acp.promptCaps.collectAsState().value.image)
     } else if (isClaudeChat) {
         claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
@@ -1641,13 +1685,26 @@ fun ChatScreen(
         }
         val profiles by viewModel.acpPicker.profiles.collectAsState()
         val shown by viewModel.acpPicker.enabled.collectAsState()
-        val acpNames = remember(profiles, shown) {
-            profiles.filter { it.configured && it.id in shown }.pickerNames()
+        val nativeNames = enabledAgents.map { it.label() }
+        val acpNames = remember(profiles, shown, nativeNames) {
+            profiles.filter { it.configured && it.id in shown }.pickerNames(nativeNames)
         }
+        val currentProfile = currentConv?.takeIf { it.agent == AgentKind.ACP }?.let { viewModel.acp.activeProfileId(it.id) }
+        val selectedProfile = acpSelection?.profile?.id ?: currentProfile
+        val displayedProfiles = if (currentProfile != null && currentProfile !in acpNames)
+            acpNames + (currentProfile to viewModel.acp.agentLabel.collectAsState().value) else acpNames
         ai.antigem.ui.components.AgentPicker(
+            selectedAcp = selectedProfile,
             acpProfiles = if (isJarvisTextChat || linkedTeamMember != null || AuthPreferences.currentRemoteMode)
-                emptyMap() else acpNames,
-            onAcpProfile = { id -> quickAcp = profiles.firstOrNull { it.id == id && id in shown } },
+                emptyMap() else displayedProfiles,
+            onAcpProfile = { id ->
+                if (id != selectedProfile) {
+                    quickAcp?.cancel(viewModel.acp)
+                    quickAcp = if (id == currentProfile) null else profiles.firstOrNull {
+                        it.id == id && it.id in shown && it.configured
+                    }?.let { AcpSelectionRequest(it) }
+                }
+            },
             selected = currentConv?.agent ?: newChatAgent,
             onSelect = pickAgent,
             agents = if (!isJarvisTextChat && linkedTeamMember == null)
@@ -1829,6 +1886,8 @@ fun ChatScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val newChat: () -> Unit = {
+        quickAcp?.cancel(viewModel.acp)
+        quickAcp = null
         navigation.rememberMainChat()
         drawerState.closeForChat()
         ai.antigem.ui.teams.TeamsNav.closeMainChat()
@@ -1844,6 +1903,15 @@ fun ChatScreen(
     }
     val canChooseProject = currentConv?.agent != AgentKind.ACP && newChatEmpty && currentConv?.isEmptyDraft(messages, handoff) != false && !isReadOnlyChat && !isLoadingConversation &&
         !isRunningOrStreaming && voiceCallItems.isEmpty() && (listedConversation == null || currentConv?.id == newChatDraftId)
+    val acpMenu = remember(currentConv?.id) { mutableStateOf(false) }
+    val managerReview by viewModel.agentManager.current.collectAsState()
+    var managerTicket by remember(viewModel) { mutableStateOf<String?>(null) }
+    LaunchedEffect(managerReview?.proposal?.ticket) {
+        val request = managerReview ?: return@LaunchedEffect
+        if (request.stage == "review" && !request.busy && managerTicket != request.proposal.ticket) {
+            ai.antigem.ui.components.AppToastHelper.showToast(L.acp.managerMenuHint, ai.antigem.ui.components.ChatToastType.INFO)
+        }
+    }
     val header: @Composable () -> Unit = {
         if (!inputExpanded) ChatHeaderBand(fallbackBrush = conversationHeaderFade(newChatEmpty && voiceCallItems.isEmpty())) { backdrop ->
             val chat = currentConv
@@ -1854,8 +1922,7 @@ fun ChatScreen(
             val acpName = if (acpChat && !chat.readOnly)
                 viewModel.acp.agentLabel.collectAsState().value else null
             val displayedProjectName = when {
-                acpChat -> if (acpName == null) "ACP" else
-                    "ACP · " + (viewModel.acp.projectName(chat.id) ?: acpName)
+                acpChat -> viewModel.acp.projectName(chat.id) ?: acpName ?: L.common.workspace
                 chat?.isCloud == true -> "☁ " + (cloudProjects.firstOrNull { it.id == chat.cloudProjectId }?.name
                     ?: ai.antigem.data.agent.agy.AgyCloud.projectName(chat.cloudProjectId) ?: L.chat.screen.cloud)
                 chat != null && chat.workspaceUri.isNotBlank() -> ai.antigem.data.remote.HostFileUri.name(chat.workspaceUri).ifBlank { L.common.workspace }
@@ -1866,7 +1933,12 @@ fun ChatScreen(
                 LocalEnvironmentManager.isInstalled(context) || systemConnectionState.status != ai.antigem.data.remote.SystemStatus.OFFLINE
             val shortcuts = eligibleHeaderItems(chatHeaderItems, onNavigateToNotes != null, onNavigateToFiles != null, isInFloatingWindow)
             ChatHeader(
-                title = displayedChatTitle, project = displayedProjectName, canChooseProject = canChooseProject,
+                title = if (acpChat && newChatEmpty && !isReadOnlyChat) L.settings.dialog.newChat else displayedChatTitle,
+                project = displayedProjectName, canChooseProject = canChooseProject && acpSelection == null,
+                onAgentActivity = if (acpChat) ({ viewModel.acp.inspector.value = true }) else null,
+                onAgentActions = if (acpChat && !viewModel.acp.example.collectAsState().value)
+                    ({ acpMenu.value = true }) else null,
+                onManagerRequest = managerReview?.let { request -> { managerTicket = request.proposal.ticket } },
                 folderDraft = chat?.takeIf { newChatEmpty && !it.readOnly && it.id.isNotBlank() &&
                     (it.parentConversationId == null || it.parentConversationId == it.id) },
                 pinTarget = chat?.takeIf { !newChatEmpty && !it.readOnly && !isInFloatingWindow },
@@ -2431,14 +2503,16 @@ fun ChatScreen(
         }
 
         if (currentConv?.agent == AgentKind.ACP) {
-            Column(Modifier.bringIntoViewRequester(queueRequest)) { AcpTurnControls(viewModel.acp) }
+            Column(Modifier.bringIntoViewRequester(queueRequest)) { AcpTurnControls(viewModel.acp, acpMenu) }
         }
 
         // Agent prompts docked above the input (both agents): permission requests, then questions
         val dshPendingNow = viewModel.dshBackend.pendingApprovals.collectAsState().value
         val dshOnScreen = ai.antigem.ui.dsh.isDshChatOnScreen()
-        val approvalItems = remember(currentConv?.agent, pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat, dshPendingNow, dshOnScreen) {
-            if (currentConv?.agent == AgentKind.ACP) emptyList() else if (dshOnScreen) {
+        val approvalItems = if (currentConv?.agent == AgentKind.ACP) {
+            acpApprovalItems(viewModel.acp)
+        } else remember(currentConv?.agent, pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat, dshPendingNow, dshOnScreen) {
+            if (dshOnScreen) {
                 ai.antigem.ui.dsh.dshApprovalItems(dshPendingNow, viewModel.dshBackend, messages)
             } else if (isCodexChat) {
                 ai.antigem.ui.codex.codexApprovalItems(codexPending, viewModel.codexBackend, messages)
@@ -2466,7 +2540,7 @@ fun ChatScreen(
                 modifier = if (approvalItems.isNotEmpty()) Modifier.bringIntoViewRequester(queueRequest) else Modifier,
                 items = approvalItems.ifEmpty { lastApprovalItems[0] },
                 active = approvalItems.isNotEmpty(),
-                onAllowAll = if (dshOnScreen) {
+                onAllowAll = if (currentConv?.agent == AgentKind.ACP) null else if (dshOnScreen) {
                     { dshPendingNow.forEach { viewModel.dshBackend.approve(it.key) } }
                 } else if (isCodexChat) {
                     { codexPending.forEach { viewModel.codexBackend.approve(it.key) } }
@@ -2477,7 +2551,7 @@ fun ChatScreen(
                 } else {
                     { viewModel.approveAllPendingTools(pendingApprovals) }
                 },
-                onDenyAll = if (dshOnScreen) {
+                onDenyAll = if (currentConv?.agent == AgentKind.ACP) null else if (dshOnScreen) {
                     { dshPendingNow.forEach { viewModel.dshBackend.deny(it.key) } }
                 } else if (isCodexChat) {
                     { codexPending.forEach { viewModel.codexBackend.deny(it.key) } }
@@ -2648,8 +2722,10 @@ fun ChatScreen(
             showControlChips = ai.antigem.theme.ModernUi.controlChips,
             pickerVisible = showModelSelector || showAttachmentSelector,
             restoreEditor = windowVisible && !showSettingsDialog && !showAttachFromFiles,
-            agent = currentConv?.agent ?: newChatAgent,
-            isOnline = if (currentConv?.agent == AgentKind.ACP) viewModel.acp.available(currentConv?.id.orEmpty())
+            agent = if (acpSelection != null) AgentKind.ACP else currentConv?.agent ?: newChatAgent,
+            agentDisplayName = acpSelection?.profile?.label ?: if (currentConv?.agent == AgentKind.ACP)
+                viewModel.acp.agentLabel.collectAsState().value else null,
+            isOnline = if (acpSelection != null) false else if (currentConv?.agent == AgentKind.ACP) viewModel.acp.available(currentConv?.id.orEmpty())
                 else if (isAgyChat && (isReconnecting || agyReadFailed)) false
                 else if (isAgyChat && customAgy) systemConnectionState.isReady && enabledModels.isNotEmpty() && currentConv?.isCloud != true
                 else if (ai.antigem.ui.local.isLocalChatOnScreen()) ai.antigem.ui.local.localStateOnScreen() == ai.antigem.data.agent.local.LocalState.READY
@@ -2657,13 +2733,14 @@ fun ChatScreen(
                 else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.OFFLINE && codexState != ai.antigem.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.antigem.data.agent.codex.CodexState.DISABLED && codexState != ai.antigem.data.agent.codex.CodexState.OUTDATED
                 else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
             isAuth = when {
-                currentConv?.agent == AgentKind.ACP || needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
+                acpSelection != null || currentConv?.agent == AgentKind.ACP || needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
                 isCodexChat -> codexState != CodexState.SIGNED_OUT
                 isClaudeChat -> !claudeChatState.needsSignIn
                 else -> customAgy || systemConnectionState.isAuth
             },
-            needsApiModel = needsApiModel,
-            offlineMessage = if (currentConv?.agent == AgentKind.ACP) (if (acpControls.held) L.acp.controlsRequired else L.acp.unavailable)
+            needsApiModel = acpSelection == null && needsApiModel,
+            offlineMessage = if (acpSelection != null) acpSelection.problem ?: if (acpSelection.accountNeeded) L.acp.authNeeded else L.acp.connectingProgram
+            else if (currentConv?.agent == AgentKind.ACP) (if (acpControls.held) L.acp.controlsRequired else L.acp.unavailable)
             else if (isAgyChat && isReconnecting) L.chat.screen.reconnectingToAntigravity
             else if (isAgyChat && agyReadFailed) L.chat.screen.antigravityDisconnected
             else if (ai.antigem.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
@@ -2691,15 +2768,15 @@ fun ChatScreen(
             else if (customAgy && (agyProvider.pending || systemConnectionState.status == ai.antigem.data.remote.SystemStatus.ERROR)) L.agyProvider.failed
             else L.chat.screen.serverIsOfflineStartTheServer,
             selectedModel = composerModel,
-            quota = currentQuota,
+            quota = if (currentConv?.agent == AgentKind.ACP || acpSelection != null) null else currentQuota,
             thinkingPreference = thinkingPref,
             textFieldState = inputState,
             onPasteUris = ::attachPastedUris,
-            onOpenModelSelector = if (currentConv?.agent == AgentKind.ACP) ({ if (viewModel.acp.example.value) ai.antigem.ui.components.AppToastHelper.showToast(L.acp.hint) else viewModel.acp.showControls() }) else openChatModelSelector,
+            onOpenModelSelector = { if (quickAcp == null) openChatModelSelector() },
             onOpenThinkingSelector = { if (currentConv?.agent == AgentKind.ACP) viewModel.acp.showControls() else showThinkingSelector = true },
             isStreaming = isActivelyRunning,
             isBackgroundActive = isBackgroundActive,
-            onQueueOffline = if (currentConv?.agent == AgentKind.ACP) null else { text, mode ->
+            onQueueOffline = if (acpSelection != null || currentConv?.agent == AgentKind.ACP) null else { text, mode ->
                 val original = activeConversationKey
                 viewModel.queueOffline(text, mode)
                 if (activeConversationKey == original && inputState.text.toString() == text) {
@@ -2709,6 +2786,7 @@ fun ChatScreen(
                 }
             },
             onSendMessage = { text ->
+                if (quickAcp != null) return@ChatInputBar
                 if (currentConv?.agent == AgentKind.ACP && text.startsWith('/')) {
                     val local = ai.antigem.data.remote.PromptExpansion.baseSlashItems(true).map { it.name }
                     // An advertised /btw needs explicit confirmation before it can go to the peer.
@@ -3026,7 +3104,43 @@ fun ChatScreen(
                 feedNotReady
             Log.d("CHAT_OPEN_DEBUG", "🖥️ [ChatScreen Render] convId=${currentConv?.id}, title='${currentConv?.title}', isLoading=$isLoadingConversation, isExisting=$isExistingChat, msgCount=${messages.size}, error=$conversationError, isServerStopped=$isServerStopped")
 
-            if (isAgyChat && remoteDisconnected && newChatEmpty) {
+            if (acpSelection != null && newChatEmpty) {
+                Box(Modifier.then(edges.emptyPageModifier()).verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center) {
+                    val activeChat = acpSelection.activeChat
+                    when {
+                        activeChat != null -> ai.antigem.ui.agents.AgentSetupPrompt(
+                            AgentKind.ACP, acpSelection.profile.label, L.acp.launchConflict,
+                            actionLabel = L.acp.openActiveChat,
+                            onAction = {
+                                if (viewModel.acp.activeProfileId(activeChat) == acpSelection.profile.id &&
+                                    viewModel.acp.canSelect(activeChat) && !AuthPreferences.currentRemoteMode) {
+                                    // Do not carry the unsent New Chat prompt into an existing conversation.
+                                    quickAcp = null
+                                    viewModel.selectConversation(activeChat, AgentKind.ACP)
+                                } else {
+                                    quickAcp = null
+                                    AppToastHelper.showToast(L.acp.reviewChanged, ChatToastType.ERROR)
+                                }
+                            },
+                            secondaryLabel = L.common.cancel,
+                            onSecondary = { quickAcp = null })
+                        acpSelection.accountNeeded -> ai.antigem.ui.agents.AgentSetupPrompt(
+                            AgentKind.ACP, acpSelection.profile.label, L.acp.authNeeded,
+                            actionLabel = L.acp.authStart,
+                            onAction = { quickAcp = acpSelection.resumeSignIn(viewModel.acp) },
+                            secondaryLabel = L.common.cancel,
+                            onSecondary = { acpSelection.cancel(viewModel.acp); quickAcp = null })
+                        acpSelection.problem != null -> ai.antigem.ui.agents.AgentSetupPrompt(
+                            AgentKind.ACP, acpSelection.profile.label, acpSelection.problem.orEmpty(),
+                            statusColor = MaterialTheme.colorScheme.error,
+                            actionLabel = L.common.retry, onAction = { quickAcp = AcpSelectionRequest(acpSelection.profile) },
+                            secondaryLabel = L.common.settings,
+                            onSecondary = { quickAcp = null; navigation.settings(SettingsLaunch(SettingsSection.ACP_AGENTS)) })
+                        else -> NewChatWelcome()
+                    }
+                }
+            } else if (isAgyChat && remoteDisconnected && newChatEmpty) {
                 Column(
                     modifier = edges.emptyPageModifier().verticalScroll(emptyScrollState),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -3262,20 +3376,10 @@ fun ChatScreen(
                                     onAction = agyEntry?.action?.onClick ?: openAgyProvider
                                 )
                             }
-                        } else if (currentConv?.agent == AgentKind.ACP) {
-                            val agent = viewModel.acp
-                            ai.antigem.ui.agents.AgentSetupPrompt(
-                                agent = AgentKind.ACP,
-                                title = agent.agentLabel.collectAsState().value,
-                                message = when {
-                                    currentConv?.readOnly == true -> L.acp.emptyTranscript
-                                    acpControls.held -> L.acp.controlsRequired
-                                    agent.example.collectAsState().value -> L.acp.hint
-                                    agent.available(currentConv?.id.orEmpty()) -> L.chat.screen.askAQuestionBrainstormIdeasOr
-                                    else -> L.acp.unavailable
-                                }
-                            )
-                        } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
+                        } else if (currentConv?.agent == AgentKind.ACP && (isReadOnlyChat || acpControls.held)) {
+                            Text(if (isReadOnlyChat) L.acp.emptyTranscript else L.acp.controlsRequired,
+                                style = MaterialTheme.typography.bodyMedium)
+                        } else when (if (currentConv?.agent == AgentKind.ACP || isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                             ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                 ai.antigem.ui.components.NewChatCheckingAuthPromptCard()
                             }
@@ -3292,16 +3396,7 @@ fun ChatScreen(
                                 }
                             } else {
                                 if (minHeight >= 124.dp || !isFreshNewChat) {
-                                    Text(
-                                        text = L.chat.screen.whatAreWeBuilding,
-                                        fontSize = 22.sp,
-                                        lineHeight = 28.sp,
-                                        letterSpacing = (-0.55).sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.semantics { heading() }
-                                    )
+                                    NewChatWelcome()
                                 }
                             }
                         }
@@ -3390,17 +3485,6 @@ fun ChatScreen(
                                 }
                             }
                         ) { index, feedItem ->
-                                if (currentConv?.agent == AgentKind.ACP) {
-                                    val row = when (feedItem) {
-                                        is ChatFeedItem.StreamingMessage -> feedItem.message
-                                        is ChatFeedItem.User -> feedItem.message
-                                        else -> null
-                                    }
-                                    if (row!=null) {
-                                        AcpMessageRow(viewModel.acp,row)
-                                        return@WindowedChatFeed
-                                    }
-                                }
                                 val previous = feedItems.getOrNull(index - 1)
                                 val next = feedItems.getOrNull(index + 1)
                                 val arrival = when (feedItem) {
@@ -3464,7 +3548,8 @@ fun ChatScreen(
                                     val unconfirmedAgy = isAgyChat && feedItem.message.stepIndex == null
                                     CompositionLocalProvider(LocalFeedItem provides feedItem.key) {
                                         UserMessageBubble(
-                                            message = feedItem.message,
+                                            message = if (currentConv?.agent == AgentKind.ACP)
+                                                acpDisplayMessage(viewModel.acp, feedItem.message) else feedItem.message,
                                             modifier = entrance,
                                             editing = pendingMessageAction?.let {
                                                 it.type == MessageActionType.EDIT && it.message.id == feedItem.message.id
@@ -3475,7 +3560,7 @@ fun ChatScreen(
                                             isLastUserMessage = true,
                                             isDevModeEnabled = isDevModeEnabled,
                                             // (dsh can't take a sent message back)
-                                            canEdit = !isReadOnlyChat && !(unconfirmedAgy && isRunningOrStreaming) &&
+                                            canEdit = currentConv?.agent != AgentKind.ACP && !isReadOnlyChat && !(unconfirmedAgy && isRunningOrStreaming) &&
                                                 feedItem.message !== pendingPrompt?.prompt &&
                                                 !ai.antigem.ui.dsh.dshChatOnScreenNow(),
                                             onEdit = { targetMsg ->
@@ -3521,6 +3606,13 @@ fun ChatScreen(
                                     }
                                 }
                                 is ChatFeedItem.AssistantBlock -> {
+                                    if (feedItem.isFirst && currentConv?.agent == AgentKind.ACP) {
+                                        val authors by viewModel.acp.threadAuthors.collectAsState()
+                                        authors[feedItem.messageId]?.let { author ->
+                                            Text(author.label, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                     val motion = answerMotion?.takeIf { it.id == feedItem.messageId && !it.ready }
                                     val reveal = if (motion != null && feedItem.block.isFeedText &&
                                         feedItem.block !is MarkdownBlock.Details) {
@@ -3532,14 +3624,16 @@ fun ChatScreen(
                                             .answerMargins(feedItem, previous, next)
                                     ) {
                                         val isTool = feedItem.block is MarkdownBlock.AgentTool
+                                        // ACP answers go through the originating session's decision channel.
+                                        val nativeTool = isTool && currentConv?.agent != AgentKind.ACP
                                         val blockView: @Composable () -> Unit = {
                                             MarkdownBlockView(
                                                 block = feedItem.block,
-                                                onApproveTool = if (isTool) { { toolCall -> viewModel.approveAndExecuteTerminalTool(toolCall, feedItem.messageId) } } else null,
-                                                onRejectTool = if (isTool) { { toolCall -> if (toolCall.toolType == ToolType.ASK_CHOICE) viewModel.cancelUserChoices(toolCall, feedItem.messageId) else viewModel.rejectTerminalTool(toolCall, feedItem.messageId) } } else null,
-                                                onTerminateTool = if (isTool) { { toolCall -> viewModel.terminateRunningTerminalTool(toolCall, feedItem.messageId) } } else null,
-                                                onSubmitChoices = if (isTool) { { toolCall, responses, summaryPayload -> viewModel.submitUserChoices(toolCall, feedItem.messageId, responses, summaryPayload) } } else null,
-                                                onSkipChoices = if (isTool) { { toolCall, responses -> viewModel.skipUserChoices(toolCall, feedItem.messageId, responses) } } else null
+                                                onApproveTool = if (nativeTool) { { toolCall -> viewModel.approveAndExecuteTerminalTool(toolCall, feedItem.messageId) } } else null,
+                                                onRejectTool = if (nativeTool) { { toolCall -> if (toolCall.toolType == ToolType.ASK_CHOICE) viewModel.cancelUserChoices(toolCall, feedItem.messageId) else viewModel.rejectTerminalTool(toolCall, feedItem.messageId) } } else null,
+                                                onTerminateTool = if (nativeTool) { { toolCall -> viewModel.terminateRunningTerminalTool(toolCall, feedItem.messageId) } } else null,
+                                                onSubmitChoices = if (nativeTool) { { toolCall, responses, summaryPayload -> viewModel.submitUserChoices(toolCall, feedItem.messageId, responses, summaryPayload) } } else null,
+                                                onSkipChoices = if (nativeTool) { { toolCall, responses -> viewModel.skipUserChoices(toolCall, feedItem.messageId, responses) } } else null
                                             )
                                         }
                                         // Only reply text flows across rows. ThinkingAccordion registers its
@@ -3576,11 +3670,12 @@ fun ChatScreen(
                                 )
                                 is ChatFeedItem.AssistantFooter -> {
                                     AssistantMessageFooter(
-                                        message = feedItem.message,
+                                        message = if (currentConv?.agent == AgentKind.ACP)
+                                            acpDisplayMessage(viewModel.acp, feedItem.message) else feedItem.message,
                                         showStats = showMessageStats,
                                         visible = answerMotion == null || feedItem.message.id != answerMotion.id || answerMotion.ready,
                                         isDevModeEnabled = isDevModeEnabled,
-                                        canRetry = !isReadOnlyChat,
+                                        canRetry = !isReadOnlyChat && currentConv?.agent != AgentKind.ACP,
                                         onRetry = { targetMsg ->
                                             viewModel.retryMessage(targetMsg.id)
                                             userSentMessageTrigger++
@@ -3673,14 +3768,18 @@ fun ChatScreen(
             ) {
                 val exposed = !showArtifactsDrawer && !(showLocalTerminalDialog && isInFloatingWindow) &&
                     !showSettingsDialog && settingsSlide == null
+                val setupReview = managerReview?.takeIf { it.proposal.ticket == managerTicket && teamPane == null }
                 HistoryPane(
                     state = drawerState,
-                    active = windowVisible && exposed && !showThemePanel,
-                    gesturesEnabled = !selectingText && !editorExpanded,
+                    active = windowVisible && exposed && !showThemePanel && setupReview == null,
+                    gesturesEnabled = !selectingText && !editorExpanded && setupReview == null,
                     modifier = Modifier.historyBehindSettings(settingsSlide) { navigation.preview.offset(navigation.visitId) }.hiddenWhileOffscreen(exposed),
                     history = drawerContent
                 ) {
-                    chatContent(teamPane)
+                    if (setupReview == null) chatContent(teamPane)
+                    else AgentManagerReviewPage(viewModel.agentManager, setupReview, windowVisible && exposed) {
+                        managerTicket = null
+                    }
                 }
 
     // Teams overlays (New Chat Teams picker, New Group dialog, Member DM picker)
@@ -3757,10 +3856,12 @@ fun ChatScreen(
     ai.antigem.ui.models.ModelPickerDropdown(
         expanded = windowVisible && showModelSelector,
         name = composerModel.displayName,
-        modelCount = enabledModels.size,
+        modelCount = if (currentConv?.agent == AgentKind.ACP) acpControls.modelOption()?.choices?.size ?: 1 else enabledModels.size,
         onDismiss = { showModelSelector = false }
     ) { dismiss ->
-        if (isClaudeChat) {
+        if (currentConv?.agent == AgentKind.ACP) {
+            AcpModelPicker(viewModel.acp, dismiss)
+        } else if (isClaudeChat) {
             ai.antigem.ui.claude.ClaudeModelPicker(viewModel.claudeBackend, viewModel.claudeAccount, apiModelsOnly = apiModelsOnly, onDismiss = dismiss)
         } else if (isCodexChat) {
             ai.antigem.ui.codex.CodexModelPicker(

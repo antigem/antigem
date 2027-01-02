@@ -1,5 +1,6 @@
 package ai.antigem.ui.codex
 
+import ai.antigem.ui.chat.AgentManagerAccess
 import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.McpEnvironmentPicker
 import ai.antigem.domain.model.AgentKind
@@ -300,6 +301,21 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
         Modifier.fillMaxSize().settingsScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val managerName = AgentManagerAccess.NAME
+        val managerServer = servers.firstOrNull { it.name == managerName }
+        val managerApp = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val managedEntry = ai.antigem.ui.settings.AgentManagerSetting("codex", loadedServers && !loading && toggling == null,
+            managerServer != null, managerServer?.config?.str("url"),
+            Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.acp.agentManager, hint = L.acp.managerExplanation,
+                keywords = "ACP install setup repair Termux PRoot", page = "MCP")) { url, headers ->
+            scope.launch {
+                loading = true
+                val result = if (headers == null) mcp.remove(managerName) else mcp.remote(managerName, url, headers)
+                if (result.isFailure) AgentManagerAccess.revoke(managerApp, "codex")
+                finish(managerName, result, L.common.done, { L.acp.managerError }, checkStatus = headers != null)
+                loading = false
+            }
+        }
         ClaudeCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -351,7 +367,7 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
             if (loadedServers && !loading && servers.isEmpty() && error == null) {
                 Text(L.codex.mcp.noneYetAddOneFromThe, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
             }
-            servers.forEachIndexed { i, srv ->
+            servers.filterNot { managedEntry && it.name == managerName }.forEachIndexed { i, srv ->
                 if (i > 0) ai.antigem.ui.settings.components.SettingsRule(0.dp)
                 val c = srv.config
                 val url = c.str("url")

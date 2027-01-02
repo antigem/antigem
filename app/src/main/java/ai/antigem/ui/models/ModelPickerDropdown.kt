@@ -15,6 +15,14 @@ import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.components.accent
 import ai.antigem.ui.components.label
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -79,10 +87,11 @@ internal fun ModelPickerPanel(
     hint: String = L.models.modelSelectorBottom.search,
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    agentName: String = agent.label(),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val title = "${agent.label()} · ${L.common.selectModel}"
+    val title = "$agentName · ${L.common.selectModel}"
     val tools: @Composable RowScope.() -> Unit = {
         if (onRefresh != null) {
             RefreshIconButton(
@@ -106,7 +115,7 @@ internal fun ModelPickerPanel(
                     Spacer(Modifier.width(8.dp))
                     Row(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() },
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(agent.label(), style = ChatType.section, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(agentName, style = ChatType.section, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         if (!detail.isNullOrBlank()) {
                             Text("  ·  $detail", style = ChatType.subtitle, color = colors.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -209,4 +218,26 @@ private fun rememberModelListState(index: Int, query: String, provider: String, 
         }
     }
     return state
+}
+
+/** One model of the picker; [onPick] selects it. */
+@Composable
+internal fun ModelChoiceRow(m: ai.antigem.domain.model.AiModel, isOn: Boolean, accent: Color, onPick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isOn) accent.copy(alpha = .11f) else Color.Transparent,
+        border = if (isOn) BorderStroke(1.dp, accent.copy(alpha = .32f)) else null,
+        // selectable: TalkBack says "Selected" / "Not selected" (same tap and ripple as clickable)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = isOn, role = Role.RadioButton, onClick = onPick)
+    ) {
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(m.displayName + if (m.isDefault) " · default" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (m.description.isNotBlank()) Text(
+                    m.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isOn) Icon(Icons.Outlined.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+        }
+    }
 }

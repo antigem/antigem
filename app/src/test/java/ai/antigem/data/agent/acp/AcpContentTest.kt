@@ -42,6 +42,37 @@ class AcpContentTest {
     @Test fun mixedContentV1()=chat(1)
     @Test fun mixedContentV2()=chat(2)
 
+    @Test fun renderedMediaDoesNotRepeatTheMimeTypeAsReplyText() {
+        val image = richMedia().items.first()
+        val content = buildJsonObject {
+            put("type", "image")
+            put("mimeType", "image/png")
+            put("data", requireNotNull(image.base64))
+        }
+        val reply = AcpContent.display(content, renderAttachments = true)
+        assertEquals("", reply.text)
+        assertEquals(image.base64, reply.files.single().base64)
+        assertTrue(AcpContent.display(content).text.contains("[image/png]"))
+        val broken = AcpContent.display(content.putText("data", "invalid"), renderAttachments = true)
+        assertTrue(broken.truncated)
+        assertTrue(broken.text.contains("[image/png]"))
+    }
+
+    @Test fun savedMediaOnlyReplyKeepsTheImageAndRealCaptions() {
+        val chat = "acp-00000000-0000-4000-8000-000000000010"
+        val history = AcpHistory(temp.newFolder())
+        val image = richMedia().items.first().copy(name = "image/png")
+        val legacy = ChatMessage(conversationId = chat, role = MessageRole.ASSISTANT,
+            content = "\n[image/png]\n", attachments = listOf(image))
+        val caption = legacy.copy(id = "caption", content = "Example\n[image/png]\n")
+        history.save(chat, listOf(legacy, caption))
+        val restored = history.load(chat)
+        assertEquals("", restored.first().content)
+        assertEquals(caption.content, restored.last().content)
+        assertArrayEquals(AcpContent.bytes(requireNotNull(image.base64)),
+            history.media.inline(chat, restored.first().attachments.single()))
+    }
+
     private fun chat(v:Int){
         val peer=System.getenv("ANTIGEM_ACP_TEST_PEER")
         org.junit.Assume.assumeTrue(!peer.isNullOrBlank())

@@ -9,6 +9,11 @@ import ai.antigem.ui.settings.components.settingsToggle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import ai.antigem.ui.components.AgentLogo
+import ai.antigem.ui.components.label
+import ai.antigem.data.agent.acp.AcpListing
+import ai.antigem.data.agent.acp.AcpHostFacts
+import ai.antigem.data.agent.acp.termuxSeed
+import androidx.compose.ui.platform.LocalContext
 import ai.antigem.domain.model.AgentKind
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Tune
@@ -38,7 +43,8 @@ import androidx.compose.ui.unit.dp
 internal fun AcpSelection(vm: ChatViewModel, nav: SettingsNavigation) {
     val profiles by vm.acpPicker.profiles.collectAsState()
     val shown by vm.acpPicker.enabled.collectAsState()
-    val names = remember(profiles) { profiles.pickerNames() }
+    val agents by vm.enabledAgents.collectAsState()
+    val names = profiles.pickerNames(agents.map { it.label() })
     val fill = settingsCardColor()
     val accents = homeAccents()
     Column {
@@ -112,8 +118,16 @@ internal fun AcpSelection(vm: ChatViewModel, nav: SettingsNavigation) {
     }
     if (browsing) AcpBrowser(backend, local, settings = true, projectHint = acpProjectSuggestion(), projects = projects,
         close = { browsing = false }, select = {}, manage = ::manage, createFolder = createFolder,
-        ubuntuSetup = { item, open -> UbuntuAgentControls(backend, item, open) },
-        termuxSetup = { item, proceed -> TermuxAgentControls(backend, item, proceed) })
+        ubuntuSetup = { item, open ->
+            UbuntuAgentControls(backend, item, assist = { failure ->
+                AgentSetupAssistant(vm, nav, item, "ubuntu", failure)
+            }, open = open)
+        },
+        termuxSetup = { item, proceed ->
+            TermuxAgentControls(backend, item, proceed) { failure ->
+                AgentSetupAssistant(vm, nav, item, "termux", failure)
+            }
+        })
     if (addingExisting && local && backend.termuxArm64()) {
         ExistingAgentDialog(backend, { newProgram(it) }, { addingExisting = false })
     }
@@ -147,7 +161,8 @@ internal fun AcpSelection(vm: ChatViewModel, nav: SettingsNavigation) {
             }
         }
         if (profiles.isNotEmpty()) {
-            val names = remember(profiles) { profiles.pickerNames() }
+            val agents by vm.enabledAgents.collectAsState()
+            val names = profiles.pickerNames(agents.map { it.label() })
             Column {
                 profiles.forEachIndexed { index, profile ->
                     SettingsRow(SettingsRowItem(Icons.Outlined.Tune, accents[1], names.getValue(profile.id)) {
@@ -194,4 +209,50 @@ internal fun AcpSelection(vm: ChatViewModel, nav: SettingsNavigation) {
     }
     if(storage)AcpStorageSheet(backend){storage=false}
     if(help)AcpRecoverySheet(backend){help=false}
+}
+
+/** Only signed catalog identifiers and local failure codes enter the editable
+ * draft. Never insert untrusted README text, paths, logs or credentials. */
+@Composable private fun AgentSetupAssistant(
+    vm: ChatViewModel, nav: SettingsNavigation, item: AcpListing, environment: String, failure: String?,
+) {
+    if (item.termuxSeed(AcpHostFacts("termux", "aarch64")) == null || !vm.acp.termuxArm64()) return
+    val context = LocalContext.current.applicationContext
+    val generation by AgentManagerAccess.changes.collectAsState()
+    val allowed = remember(generation) { AgentManagerAccess.grants(context).keys }
+    val enabled by vm.enabledAgents.collectAsState()
+    val choices = enabled.filter { it.name.lowercase() in allowed }
+    var expanded by remember(item, environment) { mutableStateOf(false) }
+    var error by remember(item, environment) { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) {
+        Text(if (failure == null) L.settings.setupWithAi.setUpWithAi else L.acp.managerFix)
+    }
+    if (!expanded) return
+    Text(if (choices.isEmpty()) L.acp.managerEnable else L.acp.managerDraft, style = MaterialTheme.typography.bodySmall)
+    if (error) Text(L.capture.chatOpenFailed, color = MaterialTheme.colorScheme.error)
+    choices.forEach { agent ->
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            if (vm.sharedDraft.value != null || !vm.acp.termuxArm64() || agent !in vm.enabledAgents.value ||
+                agent.name.lowercase() !in AgentManagerAccess.grants(context)) {
+                error = true
+                return@OutlinedButton
+            }
+            // i18n: off
+            val goal = if (failure == null) "Set up" else "Diagnose and fix"
+            val reason = failure?.takeIf { it.matches(Regex("[a-z_]{1,48}")) }?.let { " Previous step returned $it." }.orEmpty()
+            val prompt = "$goal the ACP agent ${item.id} in $environment on this phone.$reason " +
+                "Read agent_manager_guide first, inspect the environment, propose the setup and check the result. " +
+                "Use Agent Manager for changes and leave my existing agents intact."
+            // i18n: on
+            val before = vm.currentConversation.value?.id
+            vm.startNewChat(agent)
+            val chat = vm.currentConversation.value
+            if (chat == null || chat.id == before || chat.agent != agent || chat.isCloud) {
+                error = true
+                return@OutlinedButton
+            }
+            nav.done()
+            vm.stageShare(agent, chat.id, emptyList(), prompt)
+        }) { Text(agent.label()) }
+    }
 }

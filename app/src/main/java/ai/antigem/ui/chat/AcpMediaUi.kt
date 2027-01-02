@@ -209,22 +209,28 @@ internal fun acpText(text:String)=buildAnnotatedString {
     }
 }
 
-@Composable internal fun AcpActivityPanel(backend:AcpChatBackend, actions: @Composable () -> Unit = {}) {
-    val state by backend.activity.collectAsState()
+@Composable internal fun AcpPendingMedia(backend: AcpChatBackend) {
     val pending by backend.pendingMedia.collectAsState()
-    val busy by backend.mediaBusy.collectAsState()
-    val error by backend.mediaError.collectAsState()
-    val verbose by backend.showActivity.collectAsState()
-    val inspector by backend.inspector.collectAsState()
     val current by backend.currentConversation.collectAsState()
-    var selected by remember {mutableStateOf<ChatAttachment?>(null)}
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
+    val chat = current?.id ?: return
+    var selected by remember(chat) { mutableStateOf<ChatAttachment?>(null) }
     if(pending.items.isNotEmpty())ProfileRow {
         pending.items.forEach { item ->
             InputChip(selected=false,onClick={selected=item},label={Text(item.name.take(42))})
         }
     }
+    selected?.let { item -> AcpAttachmentReview(backend,chat,item,pending.annotations[item.id]){selected=null} }
+}
+
+@Composable internal fun AcpActivityPanel(backend:AcpChatBackend, actions: @Composable () -> Unit = {}) {
+    val state by backend.activity.collectAsState()
+    val busy by backend.mediaBusy.collectAsState()
+    val error by backend.mediaError.collectAsState()
+    val verbose by backend.showActivity.collectAsState()
+    val inspector by backend.inspector.collectAsState()
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
+    AcpPendingMedia(backend)
     if (verbose && (state.truncated||state.notices.isNotEmpty()||state.plans.isNotEmpty()||state.usage.isNotEmpty())) {
         val notice=state.notices.lastOrNull()
         val summary=when{
@@ -241,8 +247,6 @@ internal fun acpText(text:String)=buildAnnotatedString {
         actions()
         if(state.background.isNotEmpty())Text(L.acp.background+" · "+state.background.size)
     }
-    val chat=current?.id ?: return
-    selected?.let{item -> AcpAttachmentReview(backend,chat,item,pending.annotations[item.id]){selected=null} }
     if(inspector)AcpInspector(backend,state)
 }
 
@@ -307,7 +311,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
     })
 }
 
-@Composable private fun AcpInspector(backend:AcpChatBackend,state:AcpActivity) {
+@Composable internal fun AcpInspector(backend:AcpChatBackend,state:AcpActivity) {
     val rows by backend.messages.collectAsState()
     val thoughts by backend.showThoughts.collectAsState()
     val tools by backend.showTools.collectAsState()

@@ -46,6 +46,10 @@ A Windows-only **client** control stays off Android. A Windows **host** operatio
 
 ## Recording migration decisions
 
+### Agent Manager MCP
+
+The **Agent Manager** switch on the Antigravity, Claude Code, Codex, OpenCode and DeepSeek Harness MCP pages requires an enabled assistant and installed local ARM64 Android Termux, with a full loopback bridge. The saved client entry belongs to that assistant’s host configuration. The revocable grant fingerprint and picker visibility belong to this Android installation. The approval names the original program, environment and workspace. Ubuntu PRoot preparation remains a local phone operation. Remote, connected PC, chroot, standalone desktop and offline Local agents do not receive the preset. No Jarvis switch or generic ACP permission is implied. The catalog assistance action prepares an unsent draft for an enabled assistant. [Authority and review](../acp_docs/ui/AGENT_MANAGER.md).
+
 The tables below are a planning snapshot. **Feature owner** names the delivery phase. The scopes above identify whose data changes. For each migrated page record the default clients, owner, requirements and any row exceptions by stable ID in its evidence or linked phase handoff. Use the live enums and search tags to find additions. Keep runtime rules in one shared source.
 
 Phase 24 owns navigation and indexing for every row. Android host indicates a phone-specific destination or implementation. Preserve Android destinations outside the deliberate replacement of legacy connectivity. Redirect obsolete route IDs safely after DL29. Desktop must have no unreachable search results.

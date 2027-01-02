@@ -1,5 +1,6 @@
 package ai.antigem.ui.opencode
 
+import ai.antigem.ui.chat.AgentManagerAccess
 import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.McpEnvironmentPicker
 import ai.antigem.domain.model.AgentKind
@@ -212,6 +213,24 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
         choosePlugin = false
     }
 
+    val managerName = AgentManagerAccess.NAME
+    val managerServer = servers.firstOrNull { it.name == managerName }
+    val managerApp = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val managedEntry = ai.antigem.ui.settings.AgentManagerSetting("opencode", loadedServers && !loading && toggling == null,
+        managerServer != null, managerServer?.config?.str("url"),
+        Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.acp.agentManager, hint = L.acp.managerExplanation,
+            keywords = "ACP install setup repair Termux PRoot", page = "MCP")) { url, headers ->
+        scope.launch {
+            loading = true
+            val result = if (headers == null) backend.client.removeMcp(managerName)
+                else backend.client.addRemoteMcp(managerName, url, headers)
+            if (result.isFailure) {
+                AgentManagerAccess.revoke(managerApp, "opencode")
+                AppToastHelper.showToast(L.acp.managerError, ChatToastType.ERROR)
+            }
+            reload()
+        }
+    }
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -254,7 +273,7 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
         if (loadedServers && !loading && servers.isEmpty() && error == null) {
             Text(L.opencode.mcp.noneYetAddOneFromThe, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
         }
-        servers.forEachIndexed { i, srv ->
+        servers.filterNot { managedEntry && it.name == managerName }.forEachIndexed { i, srv ->
             if (i > 0) ai.antigem.ui.settings.components.SettingsRule(0.dp)
             val c = srv.config
             val url = c.str("url")

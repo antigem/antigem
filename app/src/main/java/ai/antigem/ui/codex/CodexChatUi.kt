@@ -432,24 +432,6 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
 /** The model picker's chip of Codex's own models (no provider id has an underscore). */
 private const val OWN_MODELS = "_own"
 
-/** One model of the picker; [onPick] selects it. */
 @Composable
-private fun CodexModelRow(m: ai.antigem.domain.model.AiModel, isOn: Boolean, onPick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isOn) CodexAccent.copy(alpha = .11f) else Color.Transparent,
-        border = if (isOn) BorderStroke(1.dp, CodexAccent.copy(alpha = .32f)) else null,
-        // selectable: TalkBack says "Selected" / "Not selected" (same tap and ripple as clickable)
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = isOn, role = Role.RadioButton, onClick = onPick)
-    ) {
-        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(m.displayName + if (m.isDefault) " · default" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (m.description.isNotBlank()) Text(
-                    m.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (isOn) Icon(Icons.Outlined.Check, null, tint = CodexAccent, modifier = Modifier.size(20.dp))
-        }
-    }
-}
+private fun CodexModelRow(m: ai.antigem.domain.model.AiModel, isOn: Boolean, onPick: () -> Unit) =
+    ai.antigem.ui.models.ModelChoiceRow(m, isOn, CodexAccent, onPick)

@@ -122,6 +122,17 @@ For large chats, stay connected to the same host and leave enough free space for
 ## Preview math and diagrams
 Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format** to inspect an example without changing any switches. A disabled format shows its source. Turn on the matching format to see a small illustration. For the full renderer, open **Syntax & examples**. Formats marked **Requires the offline bundle** need the download on this device.
 
+## Set up an ACP agent with AI
+
+On an ARM64 phone using AntiGem’s local Termux, open **Settings → Agents**. Choose the assistant you already use, then open **MCP servers** and turn on **Agent Manager**. The switch is available for Antigravity, Claude Code, Codex, OpenCode and DeepSeek Harness. Start a new chat with that assistant. You don’t need to paste a key or install a skill.
+
+1. Ask the assistant to install an agent by name, for example “Install Cursor for this phone. Check Termux first.” You can also open **Settings → Agents → ACP → Browse ACP agents**, choose a bundled listing and use **Set up with AI** or **Fix with AI** where available. Choose an assistant and review the draft before sending.
+2. Open **Chat menu → Review setup**. Check who requested the change, the program, selected folder, packages and environment. **Ubuntu (PRoot)** uses the shared Ubuntu container. If **Choose archive** appears, select a trusted original file of the displayed version. A checksum mismatch stops setup.
+3. Review each requested step on the same page. **Start connection test** runs the displayed program. It can use the network and access files. No chat message is sent. Where required, choose **Activate**. A successful setup adds the agent to **New Chat**. Open a chat there to use it.
+4. If you leave the review, choose **Chat menu → Review setup** to return. Ask the same assistant to check the outcome before trying again. A completed connection test confirms ACP startup only. For a custom command, a repair creates a separate copy.
+
+Agent Manager can list available packages, required tools and saved agent names. It can request an installation, connect a command already present on the phone, test a setup or show or hide an entry in New Chat. You approve changes in the app. Turn off **Agent Manager** on the original assistant’s MCP page to revoke its access. If the original entry could not be removed, remove it from the configured servers before enabling again. The app and local bridge both need Agent Manager support.
+
 ## Find ACP setup and recovery
 
 Open **Settings → Agents → ACP**. Choose **Browse ACP agents** to review an agent or create a profile. For a first trial without a provider, open the New Chat picker and choose **ACP setup → ACP offline example**. **Test connection** can run the reviewed program. Reading **Help and recovery** never starts one.
@@ -147,9 +158,13 @@ If a profile uses a different format, open it with a compatible app. Keep a sepa
 1. Go to **Settings → Agents → ACP**. Choose **Browse ACP agents** to install a package or **Use an installed agent** for a program on this device.
 2. Name the profile and choose its project folder. If the folder is blank in local Termux, **Create an empty project folder** makes a separate project for this agent. Complete installation or choose **Save and check**. Review the program before running a connection test.
 3. Open **Manage agents** after the connection test or from **Settings → Agents**. Check the profile under **ACP agents in New Chat**. This takes effect immediately. Uncheck it to hide it without deleting the profile or ending a chat.
-4. In **New Chat**, choose the profile by name. Check the program, project and account, then choose **Start chat**. A profile can require its own sign-in. In the chat, open **More actions** for agent controls, accounts, tools and recovery. When an agent proposes an edit, open **Waiting for your decision**. Review **Before** and **After** or choose **View original request** for the complete proposal.
+4. In **New Chat**, choose the saved agent by name. This starts its configured program with the saved project and access. Keep typing in the normal composer. If an account is required, choose **Sign in**. If the program or configuration changed, open the profile in **Settings → Agents → ACP**, review it and run **Test connection** again.
 
-After **More actions → Close session**, the local transcript is read-only. Choose **New chat** and pick the agent again to start another session.
+If an added agent shares a name with an enabled built-in agent, look for **(ACP)** after its name. If the agent returns a session that is already open, choose **Open active chat** when offered. The unsent draft stays in New Chat. You can also close the original session before starting another.
+
+Use **Chat menu → Activity** for reported work or **Chat menu → More actions** for agent controls, accounts, tools and recovery. Answer a permission request on the standard chat panel. Choose **Show details** for the complete request, including file changes and additional choices.
+
+After **Chat menu → More actions → Close session**, the local transcript is read-only. Choose **New chat** and pick the agent again to start another session.
 
 ## Set up ACP in local Termux
 
@@ -229,6 +244,8 @@ To browse the agent’s own sessions, open its saved profile, choose **Check wit
 
 ## Configure the active ACP agent
 
+In a chat, tap the model name in the composer to search and select one of the agent’s available models. If the agent offers no choices, the current name remains selected. Open **Chat menu → More actions → Agent controls** for other supported options.
+
 For a saved profile choose **Check without starting** → **Inspect agent settings**. This is a separate, approved program launch. The program may start helpers to discover options. Suggested settings stay provisional until the session opens. If the agent doesn’t support advance inspection, use **Agent controls** in the chat.
 
 In **Advanced**, choose the agent default or add explicit **System instructions**. Review every text block, root and variable in the launch preview. Replacing built-in instructions needs separate agent support. **Context for this session** adds selected text after the first message block. It isn’t a system instruction. A project file does not choose these instructions for you.
@@ -247,15 +264,15 @@ If preflight reports a required extension or unsupported transport, keep the ori
 
 ## Share files and inspect ACP activity
 
-Use the attachment picker on Android or **Attach** on desktop. Choose up to 32 items, at most 1 MiB each and 2 MiB together. The agent must support each selected media type. **Resource link** sends a reference. Choose an HTTPS address or a readable file inside the approved project on the execution host. AntiGem does not fetch a link while preparing the draft. Select a pending item to inspect its size, audience, priority or last-modified time, or to remove it. For an interrupted draft use **History** → **Start fresh** and explicitly select any attachments to recover.
+Use the attachment picker on Android or **Attach** on desktop. On Android, choose **Chat menu → More actions** to review pending items. Choose up to 32 items, at most 1 MiB each and 2 MiB together. The agent must support each selected media type. **Resource link** sends a reference. Choose an HTTPS address or a readable file inside the approved project on the execution host. AntiGem does not fetch a link while preparing the draft. Select a pending item to inspect its size, audience, priority or last-modified time, or to remove it. For an interrupted draft use **History** → **Start fresh** and explicitly select any attachments to recover.
 
-Type an @ and the start of a saved profile name to insert a text mention. A mention does not grant access or launch anyone. Open a tool card for its reported operations. File changes, terminal text and untrusted links stay inert. Use **Show inline image** for a bounded preview of saved image bytes. Unsupported media stays labeled.
+Type an @ and the start of a saved profile name to insert a text mention. A mention does not grant access or launch anyone. Android uses the regular chat display for Markdown, images, code and embedded apps. Open **Chat menu → Activity** to inspect reported operations and changes.
 
 **Activity** shows reported work, plans, costs, context, compaction and notices. **Display detail** controls tool cards, activity details and temporary agent-provided thoughts. **Search visible messages** searches the open transcript. **Review export** prepares editable text with common credential patterns removed. Check it for private material before **Copy reviewed transcript**. Raw details, temporary notices, thought content and attachments are excluded.
 
 ## Review ACP requests
 
-For a profile chat, open **Waiting for your decision**. Check the program, host, project, account, session and exact request. Use **Next request** and **Previous request** for concurrent questions. On desktop use Alt+Right and Alt+Left. Closing the inbox leaves requests pending until answered, canceled or expired. A chat notification only opens the original chat. It cannot grant access.
+On Android choose **Show details** on the pending request. On desktop open **Waiting for your decision**. Check the program, host, project, account, session and exact request. Use **Next request** and **Previous request** for concurrent questions. On desktop use Alt+Right and Alt+Left. Closing the inbox leaves requests pending until answered, canceled or expired. A chat notification only opens the original chat. It cannot grant access.
 
 For forms, turn on **questions** under the profile’s **Advanced** access limits and review a new chat launch. Include only the optional fields you intend to send. Choose **Review answer**, correct any issues and use **Send answer**. Never enter credentials. Review a complete web address before opening the external browser. Opening it cannot confirm that the operation succeeded.
 
@@ -263,7 +280,7 @@ One-time and remembered options belong to the agent. Remembered choices require 
 
 ## Review ACP file access
 
-In the profile’s **Advanced** access limits, enable **filesRead** or **filesWrite** separately and review a new v1 chat launch. These switches control AntiGem’s file service. A program can still use its own operating system permissions. Open **Waiting for your decision** → **Inspect file request**. Check the host, path, requested start line and maximum number of lines. On Android, **Use unsaved text for this read** selects the open editor copy. **Share these lines** sends only the displayed range.
+In the profile’s **Advanced** access limits, enable **filesRead** or **filesWrite** separately and review a new v1 chat launch. These switches control AntiGem’s file service. A program can still use its own operating system permissions. Choose **Show details → Inspect file request** on Android. Check the host, path, requested start line and maximum number of lines. On Android, **Use unsaved text for this read** selects the open editor copy. **Share these lines** sends only the displayed range.
 
 For a write, save or resolve any pending editor changes first. Compare **Change review**, **Current contents** and **Proposed contents**. Escapes show line endings, tabs and hidden control characters. Confirm a sensitive change separately. **Apply this change** authorizes one create or replacement. Protected locations, aliases and unsafe formats are refused. For an Android document URI, export a separate file to the project. Compare the copy before importing changes back into the original document.
 
@@ -271,7 +288,7 @@ Use **File access** to withdraw read or write access for this session. To restor
 
 ## Run and stop ACP commands
 
-For a v1 profile on a supported host, enable **terminal** in **Advanced** and review a new launch. Open **Waiting for your decision** → **Review command**. Check the executable, arguments, working directory, environment and limits. The command runs as the host user and can access files or the network. Confirm both risks only if you trust the command, then choose **Run once**. Decline requests for credentials and use the account’s private sign-in flow instead.
+For a v1 profile on a supported host, enable **terminal** in **Advanced** and review a new launch. Choose **Show details → Review command** on Android. Check the executable, arguments, working directory, environment and limits. The command runs as the host user and can access files or the network. Confirm both risks only if you trust the command, then choose **Run once**. Decline requests for credentials and use the account’s private sign-in flow instead.
 
 In **Running work**, choose **Retained output** to inspect the latest output. **Stop command** ends the command but keeps its handle. **Release terminal** also removes the agent’s access to that handle. **Withdraw terminal access** stops these commands and rejects new terminal requests for this session. Closing the panel leaves running work alone. A disconnected viewer can return to the same live session. If the host restarted, review **Host process record** and check the program on that host. Never use an old process ID alone to decide what to stop.
 
@@ -338,11 +355,9 @@ To move selected context, enter **Reviewed handoff text** on the original host a
 
 ## Try ACP without an account
 
-In a new chat on a local bridge, open the agent picker and choose **ACP setup** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
+In a new chat on a local bridge, choose **ACP setup → ACP offline example**. The example opens directly in the normal chat and uses scripted replies. It accepts text only, needs no model API key and cannot read your project. Choose **ACP offline example · v2 Preview** to try the newer protocol. Each version keeps its own chat.
 
-The example uses ACP v1 by default. To try the newer protocol, turn on **ACP v2 Preview** in the launch review. This refreshes the review before you start. An accepted message can still be running. Wait for the turn to finish. Each version keeps its own chat.
-
-Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose **ACP setup** → **ACP offline example** again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
+Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Open **ACP setup → History** to find previous examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
 
 ## Find Codex subagents
 Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats**, **All projects** and **All folders**.

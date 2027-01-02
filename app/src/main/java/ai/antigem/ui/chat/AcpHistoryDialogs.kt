@@ -24,7 +24,7 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     "replay_incomplete" -> L.acp.replayLost
     "missing_session" -> L.acp.agentMissing
     "stale","account_changed","denied" -> L.acp.historyChanged
-    "conflict","review_required" -> L.acp.sessionBusy
+    "conflict","session_in_use","review_required" -> L.acp.sessionBusy
     else -> L.acp.loadFailed
 }
 

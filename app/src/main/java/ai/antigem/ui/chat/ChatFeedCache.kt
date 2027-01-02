@@ -261,7 +261,8 @@ object ChatFeedCache {
         val tools = msg.toolCalls.hashCode()
         val thought = msg.thoughtText?.hashCode() ?: 0
         val usage = msg.tokenUsage?.hashCode() ?: 0
-        if (slot != null && slot.content == content && slot.tools == tools && slot.thought == thought && slot.usage == usage) {
+        if (slot != null && slot.content == content && slot.tools == tools && slot.thought == thought && slot.usage == usage &&
+            slot.message.attachments == msg.attachments) {
             // an equal copy: keep the parsed items, remember the new object for the fast path
             return Slot(msg, content, tools, thought, usage, slot.items).also {
                 it.warmed = slot.warmed
@@ -273,9 +274,6 @@ object ChatFeedCache {
     }
 
     private fun parse(msg: ChatMessage): List<ChatFeedItem> {
-        if (ai.antigem.data.agent.acp.AcpBinding.isAppId(msg.conversationId)) {
-            return listOf(if(msg.role==MessageRole.USER) ChatFeedItem.User(msg) else ChatFeedItem.StreamingMessage(msg))
-        }
         if (ChatPerf.on) ChatPerf.parses.incrementAndGet()
         val msgItems = mutableListOf<ChatFeedItem>()
         when (msg.role) {
@@ -311,7 +309,7 @@ object ChatFeedCache {
                         ))
                     }
                 }
-                if (msg.content.isNotBlank()) {
+                if (msg.content.isNotBlank() || msg.attachments.isNotEmpty()) {
                     msgItems.add(ChatFeedItem.AssistantFooter(msg))
                 }
             }
@@ -456,9 +454,7 @@ object ChatFeedCache {
             }
             // only the first reply after a prompt may put a divider before that prompt
             if (msg.role == MessageRole.ASSISTANT) promptStart = -1
-            if (ai.antigem.data.agent.acp.AcpBinding.isAppId(msg.conversationId)) {
-                addItem(if(msg.role==MessageRole.USER) ChatFeedItem.User(msg) else ChatFeedItem.StreamingMessage(msg))
-            } else if (!msg.isStreaming) {
+            if (!msg.isStreaming) {
                 val parsed = getOrParse(msg, if (chatSlots != null && msg.conversationId == chatId) chatSlots else slotsFor(msg.conversationId, shown = false))
                 for (item in parsed) {
                     addItem(item)

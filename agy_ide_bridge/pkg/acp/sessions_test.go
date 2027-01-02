@@ -216,6 +216,35 @@ func TestReplayBoundaries(t *testing.T) {
 	}
 }
 
+func TestNewSessionReusingAnActiveIDReportsConflict(t *testing.T) {
+	l, first := historyHarness(t, Stable, nil)
+	if _, err := l.m.openSession(t.Context(), first, l.a.Actor, "session/new", "", false); err != nil {
+		t.Fatal(err)
+	}
+	// The history peer always returns "new", including from another process.
+	plan, err := l.m.Review(l.a, "second-chat", l.spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, _, err := l.m.Start(t.Context(), l.a, plan.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := l.m.Attach(binding, l.a.Actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, pending, err := l.m.initialAccount(t.Context(), second, l.a); err != nil || pending {
+		t.Fatal("unexpected account review", err)
+	}
+	if _, err = l.m.openSession(t.Context(), second, l.a.Actor, "session/new", "", false); !errors.Is(err, errSessionInUse) || !errors.Is(err, ErrConflict) {
+		t.Fatal("duplicate session should report a conflict", err)
+	}
+	if _, err = l.m.sessionInitial(first, l.a.Actor); err != nil {
+		t.Fatal("original session should remain available", err)
+	}
+}
+
 func TestSessionEarlyUpdateAndExclusiveWriter(t *testing.T) {
 	l, v := historyHarness(t, Stable, nil)
 	other, e := l.m.Attach(v.Binding, "local")

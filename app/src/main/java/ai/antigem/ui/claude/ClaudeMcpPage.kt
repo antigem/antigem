@@ -1,5 +1,6 @@
 package ai.antigem.ui.claude
 
+import ai.antigem.ui.chat.AgentManagerAccess
 import ai.antigem.ui.components.RefreshIconButton
 import ai.antigem.ui.settings.McpEnvironmentPicker
 import ai.antigem.domain.model.AgentKind
@@ -108,6 +109,15 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
     var requestedServers by remember { mutableStateOf(false) }
     if (ai.antigem.ui.settings.LocalSettingsReady.current) LaunchedEffect(session) { session.loadMcp(cwd); requestedServers = true }
 
+    val managerName = AgentManagerAccess.NAME
+    val managerServer = servers.firstOrNull { it.name == managerName }
+    val managedEntry = ai.antigem.ui.settings.AgentManagerSetting("claude", requestedServers && !loading && listError == null && managerName !in ops,
+        managerServer != null, (managerServer?.config?.get("url") as? JsonPrimitive)?.content,
+        Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.acp.agentManager, hint = L.acp.managerExplanation,
+            keywords = "ACP install setup repair Termux PRoot", page = "MCP")) { url, headers ->
+        if (headers == null) session.removeMcp(managerName, managerServer?.scope, cwd)
+        else session.addMcp(ClaudeMcpAddRequest(name = managerName, transport = "http", url = url, headers = headers), cwd)
+    }
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -271,7 +281,7 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
         }
     }
 
-    servers.forEach { srv ->
+    servers.filterNot { managedEntry && it.name == managerName }.forEach { srv ->
         val op = ops[srv.name]
         val cfg = srv.config
         fun cfgStr(key: String) = (cfg?.get(key) as? JsonPrimitive)?.content

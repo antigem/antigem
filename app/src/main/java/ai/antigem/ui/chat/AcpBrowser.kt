@@ -113,6 +113,7 @@ internal fun AcpBrowser(
     createFolder: (suspend () -> String)? = null,
     ubuntuSetup: (@Composable (AcpListing, (JsonObject) -> Unit) -> Unit)? = null,
     termuxSetup: (@Composable (AcpListing, () -> Unit) -> Unit)? = null,
+    directExample: Boolean = false,
 ) {
     var page by remember { mutableStateOf(if (settings) CatalogPage.LIST else CatalogPage.HOME) }
     var filters by remember { mutableStateOf(AcpFilters()) }
@@ -244,6 +245,10 @@ internal fun AcpBrowser(
                             if (allowLaunch) AcpLinkRow(Icons.Outlined.PlayArrow, L.acp.example) {
                                 backend.dismiss()
                                 backend.reviewExample(1)
+                            }
+                            if (allowLaunch && directExample) AcpLinkRow(Icons.Outlined.PlayArrow, L.acp.examplePreview) {
+                                backend.dismiss()
+                                backend.reviewExample(2)
                             }
                             if (backend.link.vault != null) AcpLinkRow(Icons.Outlined.Devices, L.acp.link) {
                                 backend.link.open.value = true

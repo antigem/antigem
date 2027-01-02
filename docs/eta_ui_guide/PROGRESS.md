@@ -1,5 +1,19 @@
 # Eta UI progress
 
+### 2027-01-02 · Physical Android ACP chat comparison
+
+Tested the shared chat on a OnePlus CPH2487 with the user-installed debug APK. [Device evidence](../acp_docs/qualification/ANDROID_CHAT_PARITY.md) includes the native Codex comparison, both built-in examples, a named local agent, model switching, markup, image and interactive app rendering, and history. Duplicate picker labels, media-only placeholders and the repeated session ID diagnostic were addressed in source after the device run. Those edits await a new build.
+
+### 2027-01-02 · Android ACP uses the shared chat feed
+
+Phases 3–5. The [pinned Eta picker](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt), AgentChatBody and AgentChatInputBar by Mangi-11 (GPL-3.0) remain the frame references. AntiGem keeps the project line, compact and full agent selection, and taller composer. ACP uses the Android chat feed, Markdown and media renderer, message actions and approval panel, including the offline example. Activity, More actions and Agent Manager review moved into the chat menu. Explicit selection of an enabled agent starts the saved target after fresh bridge checks. A changed recorded fingerprint requires another test. No automatic prompt. Desktop retains its existing surface.
+
+The installed debug build observed on the CPH2487 before this change completed a Termux fixture turn and an Ubuntu PRoot test reply. Both showed the old controls. Source parity tests added. Compilation, automated results and a device comparison of the replacement remain pending.
+
+### 2027-01-02 · Agent Manager review
+
+Phases 3, 5 and 8.8–8.9. Compared the pinned [Mangi-11/Eta chat](https://github.com/Mangi-11/Eta/tree/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat) and AgentStatusCard (GPL-3.0). AntiGem retains its own composer, project and agent controls. The setup request opens from a compact notice into a full-screen review with grouped cards and explicit action buttons. The assistant’s MCP page owns the switch. [Scope and review cases](../acp_docs/ui/AGENT_MANAGER.md). Compilation, tests and device review pending.
+
 ### 2027-01-02 · ACP runtime selection and closed chats
 
 Phases 3 and 8.8. Rechecked the [pinned Eta composer](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPL-3.0) and kept AntiGem’s measured read-only footer. A closed ACP chat now shows its saved status once and the existing New chat action. Confirmed with OpenCode in the ARM64 TinyDroid app. Claude subagents keep their parent-chat note. The local catalog uses checked Termux and Ubuntu choices, concise setup steps and a separate first-launch review. [Android setup evidence](../acp_docs/qualification/TINYDROID.md).

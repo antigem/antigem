@@ -325,60 +325,64 @@ internal fun JsonObject.matchingVersion(source: JsonObject): JsonObject? =
     }
 }
 
-@Composable private fun InstallReviewDialog(step: AcpInstallStep, version: JsonObject, dismiss: () -> Unit, approve: () -> Unit) {
+@Composable internal fun AcpInstallFacts(step: AcpInstallStep, version: JsonObject) {
     val source = version.obj("source")
+    Text(when (step) {
+        AcpInstallStep.REMOVE -> L.acp.uninstallWarning
+        AcpInstallStep.ACQUIRE -> L.acp.installHelp
+        AcpInstallStep.STAGE -> L.acp.stageHelp
+        else -> L.acp.approvalRequired
+    })
+    val pkg = source.field("package")
+    val target = version.text("target")
+    ProfileLabel(L.acp.release, source.field("id") + " · " + source.field("version"))
+    ProfileLabel(L.acp.sourceOrigin, source.field("origin"))
+    if (source.field("license").isNotBlank()) ProfileLabel(L.acp.license, source.field("license"))
+    if (source.field("publisher").isNotBlank()) ProfileLabel(L.acp.publisher, source.field("publisher"))
+    if (pkg.isNotBlank()) ProfileLabel(L.acp.packageSource, pkg)
+    ProfileLabel(L.acp.installTarget, if (target.startsWith("android-")) L.acp.thisPhone else target)
+    if (source.field("archive").isNotBlank()) ProfileLabel(L.acp.sourceOrigin, source.field("archive"))
+    if (version.field("local").isNotEmpty()) ProfileLabel(L.acp.localCopy,version.text("local"))
+    if ("runtime" in version && "manager" !in version) {
+        val hint = when {
+            source.field("target") == "termux-node" -> L.acp.termuxNode
+            source.field("target") != "termux-bun" -> L.acp.termuxLoader
+            source.field("id") == "codex-acp" -> L.acp.termuxCodex
+            else -> L.acp.termuxBun
+        }
+        Text(hint, style = MaterialTheme.typography.bodySmall)
+        ProfileLabel(L.acp.runtime, version.obj("runtime").field("path"))
+    }
+    if ("manager" in version) {
+        Text(L.acp.packageRisk, style = MaterialTheme.typography.bodySmall)
+        ProfileLabel(L.acp.installer, version.obj("manager").field("path"))
+        ProfileLabel(L.acp.runtime, version.obj("runtime").field("path"))
+        if ((version.field("packages").toIntOrNull() ?: 0) > 0)
+            ProfileLabel(L.acp.packageCount, version.field("packages"))
+    }
+    if (version.field("program").isNotEmpty()) ProfileLabel(L.acp.program,version.text("program"))
+    if (version.obj("stamp").field("digest").isEmpty()) Text(L.acp.unknownSize)
+    var details by remember(version) { mutableStateOf(false) }
+    TextButton(onClick = { details = !details }) { Text(if (details) L.acp.lessDetails else L.acp.moreDetails) }
+    if (details) {
+        ProfileLabel(L.acp.sourceOrigin, source.pretty())
+        ProfileLabel(L.acp.releaseId,version.text("build"))
+        ProfileLabel(L.acp.installTarget,target)
+        ProfileLabel(L.acp.destination,version.text("destination"))
+        ProfileLabel(L.acp.diskFree,version.field("free") + " B")
+        if (version.field("lock").isNotEmpty()) ProfileLabel(L.acp.packageLocked,version.text("lock"))
+        if ("manager" in version) ProfileLabel(L.acp.installer, version.obj("manager").pretty())
+        if ("runtime" in version) ProfileLabel(L.acp.runtime, version.obj("runtime").pretty())
+        if (version.obj("stamp").field("digest").isNotEmpty())
+            ProfileLabel(L.acp.checkIntegrity,version.obj("stamp").pretty())
+    }
+}
+
+@Composable private fun InstallReviewDialog(step: AcpInstallStep, version: JsonObject, dismiss: () -> Unit, approve: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, title = { Text(step.label()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(when (step) {
-                    AcpInstallStep.REMOVE -> L.acp.uninstallWarning
-                    AcpInstallStep.ACQUIRE -> L.acp.installHelp
-                    AcpInstallStep.STAGE -> L.acp.stageHelp
-                    else -> L.acp.approvalRequired
-                })
-                val pkg = source.field("package")
-                val target = version.text("target")
-                ProfileLabel(L.acp.release, source.field("id") + " · " + source.field("version"))
-                ProfileLabel(L.acp.sourceOrigin, source.field("origin"))
-                if (source.field("license").isNotBlank()) ProfileLabel(L.acp.license, source.field("license"))
-                if (source.field("publisher").isNotBlank()) ProfileLabel(L.acp.publisher, source.field("publisher"))
-                if (pkg.isNotBlank()) ProfileLabel(L.acp.packageSource, pkg)
-                ProfileLabel(L.acp.installTarget, if (target.startsWith("android-")) L.acp.thisPhone else target)
-                if (source.field("archive").isNotBlank()) ProfileLabel(L.acp.sourceOrigin, source.field("archive"))
-                if (version.field("local").isNotEmpty()) ProfileLabel(L.acp.localCopy,version.text("local"))
-                if ("runtime" in version && "manager" !in version) {
-                    val hint = when {
-                        source.field("target") == "termux-node" -> L.acp.termuxNode
-                        source.field("target") != "termux-bun" -> L.acp.termuxLoader
-                        source.field("id") == "codex-acp" -> L.acp.termuxCodex
-                        else -> L.acp.termuxBun
-                    }
-                    Text(hint, style = MaterialTheme.typography.bodySmall)
-                    ProfileLabel(L.acp.runtime, version.obj("runtime").field("path"))
-                }
-                if ("manager" in version) {
-                    Text(L.acp.packageRisk, style = MaterialTheme.typography.bodySmall)
-                    ProfileLabel(L.acp.installer, version.obj("manager").field("path"))
-                    ProfileLabel(L.acp.runtime, version.obj("runtime").field("path"))
-                    if ((version.field("packages").toIntOrNull() ?: 0) > 0)
-                        ProfileLabel(L.acp.packageCount, version.field("packages"))
-                }
-                if (version.field("program").isNotEmpty()) ProfileLabel(L.acp.program,version.text("program"))
-                if (version.obj("stamp").field("digest").isEmpty()) Text(L.acp.unknownSize)
-                var details by remember(version) { mutableStateOf(false) }
-                TextButton(onClick = { details = !details }) { Text(if (details) L.acp.lessDetails else L.acp.moreDetails) }
-                if (details) {
-                    ProfileLabel(L.acp.sourceOrigin, source.pretty())
-                    ProfileLabel(L.acp.releaseId,version.text("build"))
-                    ProfileLabel(L.acp.installTarget,target)
-                    ProfileLabel(L.acp.destination,version.text("destination"))
-                    ProfileLabel(L.acp.diskFree,version.field("free") + " B")
-                    if (version.field("lock").isNotEmpty()) ProfileLabel(L.acp.packageLocked,version.text("lock"))
-                    if ("manager" in version) ProfileLabel(L.acp.installer, version.obj("manager").pretty())
-                    if ("runtime" in version) ProfileLabel(L.acp.runtime, version.obj("runtime").pretty())
-                    if (version.obj("stamp").field("digest").isNotEmpty())
-                        ProfileLabel(L.acp.checkIntegrity,version.obj("stamp").pretty())
-                }
+                AcpInstallFacts(step, version)
             }
         },
         confirmButton = { Button(onClick = approve) { Text(step.label()) } },

@@ -176,6 +176,7 @@ internal class AcpChatBackend(
         return when (reason) {
         "stale", "conflict", "review_required", "snapshot_required" -> L.acp.unconfirmed
         "account_changed" -> L.acp.authChanged
+        "session_in_use" -> L.acp.launchConflict
         "release_held" -> L.acp.releaseHeld
         "storage", "limit" -> L.acp.storage
         else -> L.acp.unavailable
@@ -900,6 +901,23 @@ internal class AcpChatBackend(
         }
     }
 
+    fun activeProfileId(id: String): String? = live?.binding?.takeIf { it.chat == id }?.profile
+
+    /** A conflict never grants access to another window or a different profile.
+     * Offer only our own still-live chat for this exact saved launch. */
+    fun activeChatFor(review: AcpTestReview): String? {
+        val session = live ?: return null
+        val binding = session.binding
+        val check = review.checked
+        if (session.assigned || !session.api.isCurrent() || !check.api.isCurrent() ||
+            binding.profile != check.draft.id || binding.revision != check.draft.revision ||
+            binding.target.host.installation != check.host || binding.target.host.connection != check.api.connection ||
+            binding.workspace != review.inspection.field("workspaceId") ||
+            binding.target.fingerprint != (review.inspection.text("sha256") + check.report.text("fingerprint")).encodeToByteArray().acpHash()
+        ) return null
+        return binding.chat.takeIf { canSelect(it) }
+    }
+
     fun projectName(id: String): String? = live?.takeIf { it.binding.chat == id }?.workspace
         ?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\')
         ?.takeIf { it.isNotBlank() }?.let(AcpContent::visible)
@@ -1228,7 +1246,13 @@ internal class AcpChatBackend(
         val last = before.lastOrNull() ?: return
         val finished = before.dropLast(1).map { if(it.isStreaming)it.copy(isStreaming=false) else it } + last.copy(isStreaming = false,
             toolCalls = last.toolCalls.map { if (s.preview==null && it.status == "RUNNING") it.copy(status = "TERMINATED") else it },
-            content = last.content.ifBlank { if (reason == "cancelled") L.acp.stopped else if (last.toolCalls.isNotEmpty() && reason=="end_turn") "" else L.acp.unconfirmed })
+            content = last.content.ifBlank {
+                when {
+                    reason == "cancelled" -> L.acp.stopped
+                    reason == "end_turn" && (last.toolCalls.isNotEmpty() || last.attachments.isNotEmpty()) -> ""
+                    else -> L.acp.unconfirmed
+                }
+            })
         val nonce = queueTurn.value?.id
         val compact=withContext(io) {
             val stored=history.save(s.binding.chat, finished)

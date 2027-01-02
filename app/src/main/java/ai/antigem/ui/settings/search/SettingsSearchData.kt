@@ -102,6 +102,8 @@ internal object SettingsSearchData {
             if (BuildConfig.IS_ALPHA && (f[0] == "UPDATES/settings.updateSettings.getBetaUpdates2" ||
                     f[0] == "UPDATES/settings.updateSettings.alwaysBeta")) continue
             val section = GeneratedSettingsIndex.section(i)
+            if (f[0].substringAfterLast('/') == "acp.agentManager" &&
+                (!localTermux || chroot || pcActive || BuildConfig.TARGET_ABI != "arm64")) continue
             if (!localTermux && (f[0] == "TERMINAL/settings.terminal.updateLinux" ||
                     f[0] == "TERMINAL/mirrors.change")) continue
             if (!available(section) || (chroot && section.termuxOnly) ||

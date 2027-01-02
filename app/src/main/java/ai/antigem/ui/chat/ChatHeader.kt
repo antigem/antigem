@@ -78,7 +78,10 @@ internal fun ChatHeader(
     onFork: (String) -> Unit,
     onDelete: (String) -> Unit,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
-    folderDraft: Conversation? = null
+    folderDraft: Conversation? = null,
+    onAgentActivity: (() -> Unit)? = null,
+    onAgentActions: (() -> Unit)? = null,
+    onManagerRequest: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val ink = MaterialTheme.colorScheme.onSurface
@@ -169,8 +172,17 @@ internal fun ChatHeader(
         )
         ChatHeaderActionsMenu(
             anchor = more, conv = menuTarget, expanded = menuOpen, onDismiss = { menuOpen = false },
-            singleAction = menuTarget == null && folderDraft == null && hidden.size == 1 && !compactActions,
+            singleAction = onAgentActivity == null && onManagerRequest == null && menuTarget == null && folderDraft == null && hidden.size == 1 && !compactActions,
             globalActions = {
+                onManagerRequest?.let { review ->
+                    ChatMenuRow(L.acp.managerReview, Icons.Outlined.Tune) { menuOpen = false; review() }
+                }
+                onAgentActivity?.let { activity ->
+                    ChatMenuRow(L.acp.activity, Icons.Outlined.History) { menuOpen = false; activity() }
+                }
+                onAgentActions?.let { actions ->
+                    ChatMenuRow(L.acp.moreActions, Icons.Outlined.Tune) { menuOpen = false; actions() }
+                }
                 val folders = ai.antigem.ui.drawer.LocalFolderActions.current
                 if (folderDraft != null && folders != null) {
                     val book by folders.controller.book.collectAsState()

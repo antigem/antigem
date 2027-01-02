@@ -1,5 +1,6 @@
 package ai.antigem.ui.settings
 
+import ai.antigem.ui.chat.AgentManagerAccess
 import ai.antigem.ui.components.RefreshIconButton
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -76,6 +77,15 @@ internal fun AntigravityMcp(
         requested = true
     }
     AgentColumn {
+        val managerName = AgentManagerAccess.NAME
+        val managerServer = mcpServers.firstOrNull { it.name == managerName }
+        val managedEntry = ai.antigem.ui.settings.AgentManagerSetting("agy", requested && !isLoading && !isRefreshing && errorMessage == null,
+            managerServer != null, managerServer?.spec?.serverUrl,
+            Modifier.searchableSetting(SettingsSection.MCP, L.acp.agentManager, hint = L.acp.managerExplanation,
+                keywords = "ACP install setup repair Termux PRoot")) { url, headers ->
+            if (headers == null) onDeleteServer(managerName)
+            else onSaveServer(McpServerSpec(serverName = managerName, serverUrl = url, headers = headers), null)
+        }
         AgentCard {
             ToolTarget(AgentKind.AGY)
             Text(L.settings.dialog.globalConfigGeminiConfigMcpConfig, style = MaterialTheme.typography.bodySmall)
@@ -165,7 +175,7 @@ internal fun AntigravityMcp(
             }
             if (mcpServers.isEmpty() && !isLoading && !isRefreshing && errorMessage == null)
                 Text(L.settings.dialog.noMcpServersConfigured, style = MaterialTheme.typography.bodySmall)
-            mcpServers.forEach { server ->
+            mcpServers.filterNot { managedEntry && it.name == managerName }.forEach { server ->
                 key(server.name) {
                     HorizontalDivider(thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .2f))
                     AntigravityServer(

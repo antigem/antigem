@@ -5,10 +5,15 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+// Preserve the generic conflict classification for existing callers while
+// allowing the app to distinguish a reused session ID from a stale profile.
+var errSessionInUse = fmt.Errorf("%w: session already active", ErrConflict)
 
 type sessionCapabilities struct {
 	List   bool `json:"list"`
@@ -222,7 +227,11 @@ func (m *Manager) openSession(ctx context.Context, v Viewer, actor, method, id s
 		}
 		return fail, ErrStale
 	}
-	if m.nativeBusy(r, stage.root) || !r.workspaceCurrent() || r.writer != v.Lease || !r.views[v.Lease].After(m.cfg.Now()) {
+	if m.nativeBusy(r, stage.root) {
+		r.blocked = true
+		return fail, errSessionInUse
+	}
+	if !r.workspaceCurrent() || r.writer != v.Lease || !r.views[v.Lease].After(m.cfg.Now()) {
 		r.blocked = true
 		return fail, ErrStale
 	}

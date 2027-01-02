@@ -60,18 +60,19 @@ internal fun CompactAgentPicker(
     onOpenTeams: (() -> Unit)?,
     modifier: Modifier,
     acpProfiles: Map<String, String>,
-    onAcpProfile: (String) -> Unit
+    onAcpProfile: (String) -> Unit,
+    selectedAcp: String? = null
 ) {
     val choices = buildList {
         agents.forEach { agent ->
             if (agent == AgentKind.ACP) {
                 acpProfiles.forEach { (id, label) ->
-                    add(AgentChoice("acp/$id", label, false, { AgentLogo(AgentKind.ACP, Modifier.size(it.dp)) },
-                        status = "ACP") { onAcpProfile(id) })
+                    add(AgentChoice("acp/$id", label, selectedAcp == id && !teamsSelected, { AgentLogo(AgentKind.ACP, Modifier.size(it.dp)) },
+                        status = null) { onAcpProfile(id) })
                 }
             }
             add(AgentChoice(
-                agent.name, if (agent == AgentKind.ACP) L.acp.setupShortcut else agent.label(), selected == agent && !teamsSelected,
+                agent.name, if (agent == AgentKind.ACP) L.acp.setupShortcut else agent.label(), selected == agent && agent != AgentKind.ACP && selectedAcp == null && !teamsSelected,
                 { AgentLogo(agent, Modifier.size(it.dp)) },
                 statusLabels[agent], statusColors[agent]
             ) { onSelect(agent) })

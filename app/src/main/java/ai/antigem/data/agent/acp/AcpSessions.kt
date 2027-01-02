@@ -197,7 +197,7 @@ internal class AcpReplay(private val root: String, private val chat: String, pri
             }
         val item = old ?: ChatMessage(conversationId=chat,role=role,content="")
         if (message.isNotBlank()) speakers[message]=item.id
-        val part=AcpContent.display(u["content"])
+        val part=AcpContent.display(u["content"], renderAttachments = true)
         val text = item.content + part.text
         val files = item.attachments + part.files
         require(text.length <= 256000 && files.size<=32 && files.sumOf { it.base64?.length?:0 }<=3*1024*1024)

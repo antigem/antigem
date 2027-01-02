@@ -882,6 +882,10 @@ func run(options devicelink.Options, args []string) int {
 	// 1. Prevents any API handler panic or crash from bringing down the Go server
 	// 2. Formats and prints truncated request payload, query params, and error details to stdout/log stream
 	recoveryHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == acp.AgentManagerPath {
+			acpService.ServeAgentManager(w, r)
+			return
+		}
 		if r.URL.Path == "/api/acp/mcp" || r.URL.Path == "/api/acp/mcp/sse" {
 			acpService.ServeMCP(w, r)
 			return
@@ -920,7 +924,8 @@ func run(options devicelink.Options, args []string) int {
 					io.Closer
 				}{io.MultiReader(bytes.NewReader(bodyBytes), r.Body), r.Body}
 			}
-			if err == nil && len(bodyBytes) > 0 && r.URL.Path != "/api/fs/storage" {
+			if err == nil && len(bodyBytes) > 0 && r.URL.Path != "/api/fs/storage" &&
+				!bytes.Contains(bodyBytes, []byte("antigem_agent_manager")) && !bytes.Contains(bodyBytes, []byte("Bearer agm1_")) {
 				trimmed := strings.TrimSpace(string(bodyBytes))
 				if len(trimmed) > 300 {
 					reqPayload = trimmed[:300] + "... (truncated)"
@@ -981,7 +986,7 @@ func run(options devicelink.Options, args []string) int {
 			if reqPayload != "" {
 				log.Printf("  \033[33m• Payload:\033[0m %s\n", reqPayload)
 			}
-			if len(respStr) > 0 {
+			if len(respStr) > 0 && !strings.Contains(respStr, "antigem_agent_manager") && !strings.Contains(respStr, "Bearer agm1_") {
 				respSnippet := strings.TrimSpace(respStr)
 				if len(respSnippet) > 300 {
 					respSnippet = respSnippet[:300] + "... (truncated)"

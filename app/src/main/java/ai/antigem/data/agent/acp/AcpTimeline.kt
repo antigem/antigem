@@ -34,7 +34,7 @@ internal class AcpTimeline(private val root: String, private val chat: String) {
     private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun joined(u: JsonObject,before: String="",files:List<ai.antigem.domain.model.ChatAttachment> = emptyList()):AcpContent.Display {
         val packet=u["content"] ?: return AcpContent.Display(before,files,emptyList())
-        val part=AcpContent.display(packet)
+        val part=AcpContent.display(packet, renderAttachments = true)
         if(packet !is JsonObject) return part
         val text=before+part.text
         val media=files+part.files

@@ -7,7 +7,8 @@ import ai.antigem.domain.model.MessageRole
 
 /** The native feed is still empty while the first message is being sent by Teams. */
 internal fun Conversation.isEmptyDraft(messages: List<ChatMessage>, pending: TeamDmHandoff?): Boolean =
-    title == "New Chat" && pending?.owns(this) != true && messages.forConversation(id).isEmpty()
+    (title == "New Chat" || agent == AgentKind.ACP && !readOnly) &&
+        pending?.owns(this) != true && messages.forConversation(id).isEmpty()
 
 /**
  * The first DM turn runs on a private backend. Keep its user bubble on screen while the
