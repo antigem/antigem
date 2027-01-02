@@ -22,13 +22,15 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-internal fun ChatViewModel.currentModelFor(agent: AgentKind): String = when (agent) {
+// A blank model ID is valid for built-ins. Null means the outbox cannot bind this agent.
+internal fun ChatViewModel.currentModelFor(agent: AgentKind): String? = when (agent) {
     AgentKind.CLAUDE -> claudeBackend.selectedModelId.value
     AgentKind.CODEX -> codexBackend.selectedModelId.value
     AgentKind.OPENCODE -> openCodeBackend.selectedModelId.value
     AgentKind.DSH -> dshBackend.selectedModelId.value
     AgentKind.AGY -> agyBackend.selectedModelId.value
     AgentKind.LOCAL -> localBackend.selectedModelId.value
+    AgentKind.ACP -> null
 }
 
 /** Stash failed URI copies before the temporary Android read grant expires. Existing queue limits

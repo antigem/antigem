@@ -58,12 +58,20 @@ internal fun CompactAgentPicker(
     onSelect: (AgentKind) -> Unit,
     onNewJarvisChat: (() -> Unit)?,
     onOpenTeams: (() -> Unit)?,
-    modifier: Modifier
+    modifier: Modifier,
+    acpProfiles: Map<String, String>,
+    onAcpProfile: (String) -> Unit
 ) {
     val choices = buildList {
         agents.forEach { agent ->
+            if (agent == AgentKind.ACP) {
+                acpProfiles.forEach { (id, label) ->
+                    add(AgentChoice("acp/$id", label, false, { AgentLogo(AgentKind.ACP, Modifier.size(it.dp)) },
+                        status = "ACP") { onAcpProfile(id) })
+                }
+            }
             add(AgentChoice(
-                agent.name, agent.label(), selected == agent && !teamsSelected,
+                agent.name, if (agent == AgentKind.ACP) L.acp.setupShortcut else agent.label(), selected == agent && !teamsSelected,
                 { AgentLogo(agent, Modifier.size(it.dp)) },
                 statusLabels[agent], statusColors[agent]
             ) { onSelect(agent) })
@@ -170,7 +178,7 @@ internal fun CompactAgentPicker(
         // One column lets the glass popup measure all agents and optional shortcuts.
         Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
             choices.forEachIndexed { index, choice ->
-                if (index == agents.size && index > 0) ChatMenuDivider()
+                if (index == agents.size + acpProfiles.size && index > 0) ChatMenuDivider()
                 AgentPickerOption(choice, checked = pending?.let { it.id == choice.id } ?: choice.active) {
                     if (open && (entry == null || (entry.shown && !entry.accepted))) {
                         entry?.accepted = true

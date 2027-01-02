@@ -18,6 +18,7 @@ data class ChatPreset(
 ) {
     fun compose(userText: String) = listOf(instructions.trim(), tools.trim().takeIf { it.isNotEmpty() }
         ?.let { "Tool preferences: $it" }.orEmpty(), userText).filter { it.isNotBlank() }.joinToString("\n\n")
-    fun valid() = id.isNotBlank() && name.isNotBlank() && name.length <= 48 && owner.isNotBlank() &&
-        instructions.length <= 12000 && tools.length <= 1000
+    // An agent kind and host alone cannot identify a reviewed ACP profile.
+    fun valid() = agent in AgentKind.builtIns && id.isNotBlank() && name.isNotBlank() &&
+        name.length <= 48 && owner.isNotBlank() && instructions.length <= 12000 && tools.length <= 1000
 }

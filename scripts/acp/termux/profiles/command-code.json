@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Command Code",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/bin/bun",
+  "args": [
+    "--no-install",
+    "--no-env-file",
+    "${runtime.home}/.antigem-acp-termux/command-code-1.100.4/node_modules/command-code/dist/index.mjs",
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "NODE_OPTIONS": "--max-old-space-size=320",
+      "NO_UPDATE_NOTIFIER": "1"
+    }
+  },
+  "timeouts": {
+    "startup": 115,
+    "initialize": 115
+  }
+}

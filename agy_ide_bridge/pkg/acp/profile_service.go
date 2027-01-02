@@ -110,6 +110,15 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 	if err != nil {
 		return nil, err
 	}
+	if runtime.GOOS == "android" && spec.Env["HOME"] == host.Data &&
+		spec.Program == filepath.Join(os.Getenv("PREFIX"), "bin", "proot-distro") {
+		// PRoot treats a colon as a different binding destination.
+		if strings.ContainsAny(q.Input.Project, ":!\r\n") {
+			out.Issues = append(out.Issues, profileIssue{Code: "invalid_bind_path", Field: "project"})
+			out.Fingerprint = ""
+		}
+		spec.privateHome = host.Data
+	}
 	if len(out.Issues) == 0 && rollout.Check(rollout.Launch, spec.Profile, spec.source) != nil {
 		out.Issues = append(out.Issues, profileIssue{Code: "release_held", Field: "program"})
 		out.Fingerprint = ""
@@ -207,7 +216,13 @@ func (s *Local) profileAction(ctx context.Context, op string, q localRequest) (a
 		}
 		limit := 30 * time.Second
 		if seconds := out.Timeouts["startup"]; seconds > 0 {
-			limit = min(limit, time.Duration(seconds)*time.Second)
+			// Slow Android runtimes can use the profile's reviewed startup
+			// allowance. Keep the normal deadline for unspecified profiles.
+			if runtime.GOOS == "android" {
+				limit = time.Duration(min(seconds, timeoutBounds["startup"])) * time.Second
+			} else {
+				limit = min(limit, time.Duration(seconds)*time.Second)
+			}
 		}
 		run, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()

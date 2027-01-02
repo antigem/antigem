@@ -23,6 +23,7 @@ import (
 // Args are literal argv entries. Env is the complete, explicitly reviewed set.
 type Launch struct {
 	source             rollout.Release
+	privateHome        string // host-derived, only materialized after launch approval
 	Program, Workspace string
 	Args               []string
 	Env                map[string]string
@@ -283,6 +284,19 @@ type process struct {
 }
 
 func startProcess(ctx context.Context, p plan, limits Limits) (*process, error) {
+	// PRoot needs the source of the home bind to exist before the guest starts.
+	// A preview cannot create directories. The path is never taken from argv.
+	if home := p.spec.privateHome; home != "" {
+		for _, dir := range []string{filepath.Dir(home), home} {
+			if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
+				return nil, ErrStorage
+			}
+			info, err := os.Lstat(dir)
+			if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+				return nil, ErrStorage
+			}
+		}
+	}
 	cmd := exec.Command(p.spec.Program, p.spec.Args...)
 	cmd.Dir = p.spec.Workspace
 	cmd.Env = make([]string, 0, len(p.spec.Env))

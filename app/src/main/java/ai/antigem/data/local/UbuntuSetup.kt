@@ -7,7 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
-/** REA and Android development share apt, Java and Node. Reserve the environment before dispatch. */
+/** REA, Android development and local ACP setup share the Ubuntu container. Reserve the environment before dispatch. */
 internal object UbuntuSetup {
     private val gate = Mutex()
 

@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -215,7 +218,7 @@ private fun mcpIssue(code:String):String=when(code){
     if(!access.enabled)return
     val scope=rememberCoroutineScope()
     val open by access.open.collectAsState()
-    TextButton(onClick={access.open.value=true}){Text(L.acp.mcpTitle)}
+    AcpLinkRow(Icons.Outlined.Hub, L.acp.mcpTitle) { access.open.value = true }
     if(!open)return
     var entries by remember(access){mutableStateOf<List<AcpMcpStatus>?>(null)}
     var issue by remember(access){mutableStateOf<String?>(null)}

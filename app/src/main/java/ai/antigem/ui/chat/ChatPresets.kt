@@ -53,16 +53,17 @@ internal fun ChatViewModel.modeFor(agent: AgentKind) = when (agent) {
     AgentKind.OPENCODE -> openCodeBackend.permissionMode.value
     AgentKind.DSH -> dshBackend.approvalMode.value
     AgentKind.AGY -> globalSecuritySettings.value?.let { "${it.autoExecutionPolicy} · ${it.nonWorkspaceFileAccessPolicy} · ${it.artifactReviewMode}" }.orEmpty()
-    AgentKind.LOCAL -> ""
+    AgentKind.LOCAL, AgentKind.ACP -> ""
 }
 
-private fun ChatViewModel.modelsFor(agent: AgentKind) = when (agent) {
+private fun ChatViewModel.modelsFor(agent: AgentKind): List<AiModel> = when (agent) {
     AgentKind.CLAUDE -> claudeBackend.availableModels.value
     AgentKind.CODEX -> codexBackend.availableModels.value
     AgentKind.OPENCODE -> openCodeBackend.availableModels.value
     AgentKind.DSH -> dshBackend.availableModels.value
     AgentKind.AGY -> agyBackend.enabledModels.value
     AgentKind.LOCAL -> localBackend.availableModels.value
+    AgentKind.ACP -> emptyList()
 }
 
 @Composable
@@ -169,6 +170,7 @@ internal fun PresetHost(vm: ChatViewModel, onOpen: () -> Unit) {
                     } else {
                         item {
                             Text(L.capture.presetCreateHint, style = MaterialTheme.typography.bodyMedium)
+                            val canCreate = chat?.let { !it.isCloud && it.agent in AgentKind.builtIns } == true
                             Button({
                                 val source = chat ?: return@Button
                                 val selected = model
@@ -179,7 +181,7 @@ internal fun PresetHost(vm: ChatViewModel, onOpen: () -> Unit) {
                                         target.ownerKey(""), target.label, source.workspaceUri.takeIf { it.isNotBlank() && source.agent != AgentKind.LOCAL }
                                             ?.let { HostFileUri.toPath(it) }, "", permissionMode = vm.modeFor(source.agent))
                                 }
-                            }, enabled = !busy && chat?.isCloud == false && presets.size < 64) { Text(L.capture.fromChat) }
+                            }, enabled = !busy && canCreate && presets.size < 64) { Text(L.capture.fromChat) }
                         }
                         items(presets, key = { it.id }) { p ->
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {

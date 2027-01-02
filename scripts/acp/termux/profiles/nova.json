@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Nova",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/bin/node",
+  "args": [
+    "${runtime.home}/.antigem-acp-termux/nova-1.1.71/package/dist/cli.js",
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "NODE_OPTIONS": "--max-old-space-size=320",
+      "NOVA_INSTALLATION_NODE": "${env.PREFIX}/bin/node"
+    }
+  },
+  "timeouts": {
+    "startup": 90,
+    "initialize": 90
+  }
+}

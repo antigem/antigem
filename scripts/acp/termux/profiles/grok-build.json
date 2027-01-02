@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Grok Build",
+  "runtime": "existing",
+  "program": "${runtime.home}/.antigem-acp-termux/grok-build-1.0.122/package/bin/grok",
+  "args": [
+    "agent",
+    "stdio"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "SSL_CERT_FILE": "${env.PREFIX}/etc/tls/cert.pem"
+    }
+  }
+}

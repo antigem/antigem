@@ -9,6 +9,12 @@ class ChatPresetTest {
     private val preset = ChatPreset("id", "Review", AgentKind.CODEX, "model", "owner", "PC",
         "/project", "Inspect the patch", "Only read files", "read-only")
 
+    @Test fun presetRequiresAnAgentThatCanStartWithoutAProfile() {
+        assertFalse(preset.copy(agent = AgentKind.ACP, model = "", permissionMode = "").valid())
+        assertTrue(preset.copy(agent = AgentKind.LOCAL, model = "", permissionMode = "").valid())
+        assertTrue(preset.valid())
+    }
+
     @Test fun presetRoundTripPreservesTargetAndPromptOrder() {
         val restored = Json.decodeFromString<ChatPreset>(Json.encodeToString(preset))
         assertEquals(preset, restored)

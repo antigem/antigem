@@ -20,6 +20,36 @@ class AcpCatalogTest {
         try { block(); fail("Should refuse unsafe input") } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun termuxDefaultsAreLocalAndBoundToExactCatalogInputs() {
+        val phone = AcpHostFacts("termux", "aarch64")
+        val binary = AcpCatalog.seed.agents.single { it.id == "antigravity-acp" }
+        val route = checkNotNull(binary.suggestedRoute(phone))
+        assertEquals("linux-aarch64", route.target)
+        assertEquals(AcpTermuxSetup.GLIBC, binary.termuxSetup(phone, route))
+        assertNull(binary.copy(source = src).suggestedRoute(phone))
+        assertNull(binary.copy(source = binary.source.copy(preview = true)).suggestedRoute(phone))
+        assertNull(binary.copy(version = "9.9.9").suggestedRoute(phone))
+        assertNull(binary.copy(routes = listOf(route.copy(args = listOf("--other")))).suggestedRoute(phone))
+        assertNull(binary.suggestedRoute(phone.copy(arch = "x86_64")))
+        assertNull(binary.suggestedRoute(phone.copy(os = "android")))
+        for ((id, flag) in listOf("gemini" to "GEMINI_CLI_NO_RELAUNCH", "qwen-code" to "QWEN_CODE_NO_RELAUNCH")) {
+            val entry = AcpCatalog.seed.agents.single { it.id == id }
+            val packageRoute = checkNotNull(entry.suggestedRoute(phone))
+            assertNotNull(entry.termuxSetup(phone, packageRoute))
+            val draft = AcpDocuments.newListingProfile(entry, packageRoute, phone)
+            val env = draft.obj("environment")
+            assertEquals(listOf("PREFIX"), env.list("inherit").map { it.toString().trim('"') })
+            assertEquals("\${agent.data}", env.obj("set").field("HOME"))
+            assertEquals("true", env.obj("set").field(flag))
+            assertEquals(packageRoute.args, draft.list("args").map { it.toString().trim('"') })
+            assertEquals(packageRoute.sha256, draft.obj("source").field("sha256"))
+            assertEquals("termux-node", draft.obj("source").field("target"))
+            rejected { AcpDocuments.newListingProfile(entry, packageRoute, linux) }
+            assertEquals(draft, AcpDocuments.parse(draft.toString()))
+            assertNull(entry.termuxSetup(linux, packageRoute))
+        }
+    }
+
     @Test fun reviewedSnapshotIsCompleteAndDirectoryIsSeparate() {
         val seed = AcpCatalog.seed
         assertEquals(ACP_SEED_HASH, seed.digest)
@@ -38,6 +68,42 @@ class AcpCatalogTest {
         assertTrue(AcpCatalog.directory.agents.all { it.routes.isEmpty() && it.website != null })
         assertEquals(0, agy.score("antigravity-acp"))
         assertTrue(agy.score("agy") > 0)
+    }
+
+    @Test fun phoneSetupsDoNotPromoteUnreviewedRoutesOrDuplicateOpenCode() {
+        val phone = AcpHostFacts("termux", "aarch64")
+        val entries = AcpCatalog.seed.agents
+        val phoneEntries = entries.filter { it.hasTermuxSetup(phone) }
+        val openCode = entries.single { it.id == "opencode" }
+        val legacy = entries.single { it.id == "opencode-v2" }
+        assertTrue(openCode in phoneEntries)
+        assertFalse(legacy in phoneEntries)
+        assertEquals("opencode", legacy.termuxCommand(phone))
+        val extras = AcpCatalog.directory.agents.mapNotNull { it.preparedTermux(phone) }
+        assertEquals(setOf("command-code", "docker-agent"), extras.toSet())
+        assertFalse(entries.any { it.hasTermuxSetup(linux) })
+        phoneEntries.forEach { entry ->
+            assertFalse(entry.copy(source = src).hasTermuxSetup(phone))
+            assertFalse(entry.copy(version = "0.0.0").hasTermuxSetup(phone))
+            assertFalse(entry.copy(routes = emptyList()).hasTermuxSetup(phone))
+            assertFalse(entry.hasTermuxSetup(phone.copy(arch = "x86_64")))
+        }
+        val codex = entries.single { it.id == "codex-acp" }
+        val route = checkNotNull(codex.suggestedRoute(phone))
+        assertEquals("termux-bun", route.target)
+        val doc = AcpDocuments.newListingProfile(codex, route, phone)
+        assertEquals("\${env.PREFIX}/bin/codex", doc.obj("environment").obj("set").field("CODEX_PATH"))
+        val goose = entries.single { it.id == "goose" }
+        assertTrue(goose in phoneEntries)
+        assertNull(goose.suggestedRoute(phone))
+        rejected { AcpDocuments.preparedTermux(goose, linux) { error("Must not read the pack") } }
+        val prepared = AcpDocuments.preparedTermux(goose, phone) { key ->
+            assertEquals("goose", key)
+            AcpDocuments.template(name = goose.name).putText("program", "/tmp/goose").toString()
+        }
+        assertEquals("existing", prepared.field("runtime"))
+        assertEquals(goose.key, prepared.obj("source").field("key"))
+        assertFalse("managed" in prepared)
     }
 
     @Test fun tenThousandOfflineRowsAndUnknownDistribution() {

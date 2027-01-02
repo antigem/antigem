@@ -12,6 +12,7 @@ The initial release target is a **full ACP v1 client and a separately selectable
 
 | Question | Working document |
 | --- | --- |
+| Which agents started on Android, and how do I set them up? | [ARM64 Termux results](qualification/TERMUX.md) · [Profile pack](../../scripts/acp/termux/README.md) |
 | What do we build next, where and how do we know it works? | [24 ordered phases with dependencies, tests and rollback](ROADMAP.md) |
 | Which service owns a chat, its permissions and a disconnected turn? | [Architecture, code map and host contracts](ARCHITECTURE.md) |
 | Which exact methods, updates and capabilities change between versions? | [Wire coverage and lifecycle rules](PROTOCOL.md) |

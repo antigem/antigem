@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Kilo",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/glibc/lib/ld-linux-aarch64.so.1",
+  "args": [
+    "--library-path",
+    "${env.PREFIX}/glibc/lib",
+    "${runtime.home}/.antigem-acp-termux/kilo-7.8.32/kilo",
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "OPENCODE_DISABLE_AUTOUPDATE": "1",
+      "OPENCODE_DISABLE_MODELS_FETCH": "1",
+      "KILO_DISABLE_AUTOUPDATE": "1",
+      "KILO_DISABLE_MODELS_FETCH": "1",
+      "SSL_CERT_FILE": "${env.PREFIX}/etc/tls/cert.pem",
+      "DO_NOT_TRACK": "1"
+    }
+  },
+  "timeouts": {
+    "startup": 115,
+    "initialize": 115
+  }
+}

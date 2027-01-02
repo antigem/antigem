@@ -2,6 +2,8 @@
 
 **Local synthetic and SDK testing only. Release withheld.** [Test instructions](../../../scripts/acp/README.md#acp22-reproduction) · [Exit criteria](../ACCEPTANCE.md) · [Pilot plan](USABILITY.md)
 
+The [1–2 January ARM64 Termux survey](TERMUX.md) covers installation and startup for the 46 registry entries, plus separate checks for six directory listings. It records account review, session creation and a local text mock separately. The provider scorecard below describes the original 29 December run.
+
 ## Scorecards
 
 | Population | Observation | What remains |

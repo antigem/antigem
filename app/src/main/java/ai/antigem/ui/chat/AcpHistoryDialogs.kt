@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -238,16 +241,20 @@ private fun historyFailure(err: Exception) = when ((err as? AcpFailure)?.reason)
     if (shelf.supports("resume")) TextButton(enabled=enabled,onClick={pick(id to false)}){ Text(L.acp.resumeEmpty) }
 }
 
-@Composable internal fun AcpSessionActions(backend:AcpChatBackend,busy:Boolean) {
+@Composable internal fun AcpSessionActions(backend: AcpChatBackend, busy: Boolean, close: () -> Unit, attach: () -> Unit) {
     val scope=rememberCoroutineScope()
     val closable by backend.canCloseSession.collectAsState()
     var confirm by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
-    ProfileRow {
-        TextButton(onClick=backend::showControls){Text(L.acp.controls)}
+    AcpGroup {
+        AcpLinkRow(Icons.Outlined.Tune, L.acp.controls) { close(); backend.showControls() }
+        AcpLinkRow(Icons.Outlined.AccountCircle, L.acp.authManage) { close(); backend.manageAccount() }
+        AcpLinkRow(Icons.Outlined.Link, L.acp.attachLink, action = attach)
+        if (backend.link.vault != null) AcpLinkRow(Icons.Outlined.Devices, L.acp.link) {
+            close()
+            backend.link.open.value = true
+        }
         CompatibilityButton(backend)
-        TextButton(onClick=backend::manageAccount){Text(L.acp.authManage)}
-        if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
         val requests by backend.decisions.collectAsState()
         requests?.let { FileAccessButton(it); JobsButton(it,backend); McpServicesButton(it.mcp) }
         if (closable) TextButton(enabled=!busy,onClick={confirm=true}) {Text(L.acp.endSession)}

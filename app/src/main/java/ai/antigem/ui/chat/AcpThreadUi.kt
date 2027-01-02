@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -25,16 +24,13 @@ private fun threadError(error:Exception)=when((error as? AcpFailure)?.reason){
     else->L.acp.threadStale
 }
 
-@Composable internal fun AcpThreadButton(backend:AcpChatBackend){
+@Composable internal fun AcpThreadActivity(backend:AcpChatBackend){
     val controller by backend.thread.collectAsState()
     val thread=controller?:return
     val index by thread.index.collectAsState()
     val parties by thread.people.collectAsState()
     val primary by thread.primary.collectAsState()
     val open by thread.open.collectAsState()
-    TextButton(onClick={thread.open.value=true},modifier=Modifier.testTag("acp-thread")){
-        Text(L.acp.thread+" · "+index.people.size)
-    }
     if(primary!=index.root)TextButton(onClick={thread.compose(primary)}){
         Text(L.acp.threadPrimary+" · "+index.people.firstOrNull{it.chat==primary}?.label.orEmpty())
     }

@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Stakpak",
+  "runtime": "existing",
+  "program": "${runtime.home}/.antigem-acp-termux/stakpak-0.3.88/stakpak",
+  "args": [
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "SSL_CERT_FILE": "${env.PREFIX}/etc/tls/cert.pem"
+    }
+  }
+}

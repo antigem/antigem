@@ -1,9 +1,18 @@
 package ai.antigem.ui.settings.agents
 
 import ai.antigem.i18n.L
-import ai.antigem.ui.chat.AcpRecoverySheet
-import ai.antigem.ui.chat.AcpStorageSheet
-import ai.antigem.ui.chat.ChatViewModel
+import ai.antigem.ui.chat.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ai.antigem.data.preferences.AuthPreferences
+import ai.antigem.ui.settings.components.settingsToggle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import ai.antigem.ui.components.AgentLogo
+import ai.antigem.domain.model.AgentKind
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.FolderOpen
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.SettingsRow
 import ai.antigem.ui.settings.SettingsRowItem
@@ -24,8 +33,49 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Android LOCAL. No bridge calls, native agent enablement or remote edits
- * are required to view support information or inspect this device's data. */
+/** This device owns picker visibility. Never add ACP to the native server restart set. */
+@Composable
+internal fun AcpSelection(vm: ChatViewModel, nav: SettingsNavigation) {
+    val profiles by vm.acpPicker.profiles.collectAsState()
+    val shown by vm.acpPicker.enabled.collectAsState()
+    val names = remember(profiles) { profiles.pickerNames() }
+    val fill = settingsCardColor()
+    val accents = homeAccents()
+    Column {
+        SettingsCardRow(0, profiles.size + 2) {
+            SearchableSetting(SettingsSection.AGENT_SELECTION, L.acp.pickerTitle, hint = L.acp.pickerHint,
+                keywords = "ACP enable profile new chat") {
+                Column(Modifier.padding(16.dp)) {
+                    Text(L.acp.pickerTitle, style = MaterialTheme.typography.titleMedium)
+                    Text(L.acp.pickerHint, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        profiles.forEachIndexed { index, profile ->
+            SettingsCardRow(index + 1, profiles.size + 2, separatorStart = 56.dp) {
+                val checked = profile.id in shown
+                val enabled = profile.configured || checked
+                Row(Modifier.fillMaxWidth()
+                    .settingsToggle(checked, { vm.acpPicker.show(profile.id, it) }, Role.Checkbox, enabled)
+                    .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AgentLogo(AgentKind.ACP, Modifier.size(24.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(names.getValue(profile.id), style = MaterialTheme.typography.titleMedium)
+                        if (!profile.configured) Text(L.acp.finishSetup, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                }
+            }
+        }
+        SettingsRow(SettingsRowItem(Icons.Outlined.Hub, accents[0], L.acp.settingsTitle) {
+            nav.open(SettingsSection.ACP_AGENTS)
+        }, profiles.size + 1, profiles.size + 2, fill)
+    }
+}
+
+/** Settings stays on the original page during edits. Launches use a separate chat review. */
 @Composable internal fun AcpSettingsPage(vm:ChatViewModel,nav:SettingsNavigation){
     val backend=vm.acp
     val tools by backend.showTools.collectAsState()
@@ -33,6 +83,43 @@ import androidx.compose.ui.unit.dp
     val thoughts by backend.showThoughts.collectAsState()
     var storage by remember(backend){mutableStateOf(false)}
     var help by remember(backend){mutableStateOf(false)}
+    val profiles by vm.acpPicker.profiles.collectAsState()
+    var browsing by remember(backend) { mutableStateOf(false) }
+    var addingExisting by remember(backend) { mutableStateOf(false) }
+    var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
+    val local = !AuthPreferences.currentRemoteMode
+    val folders by ai.antigem.data.daemon.IdeDaemonManager.projects.collectAsState()
+    val projects = remember(folders, local) {
+        if (local) folders.map { it.path }.filter { it.startsWith("/") }.distinct() else emptyList()
+    }
+    val createFolder = rememberAcpFolder(vm, local)
+    val library by produceState<ai.antigem.data.agent.acp.AcpLibrary?>(null, backend, browsing, profiles.isNotEmpty()) {
+        if (!browsing && profiles.isNotEmpty()) value = withContext(Dispatchers.IO) {
+            runCatching { backend.catalog.library() }.getOrNull()
+        }
+    }
+    fun manage() {
+        browsing = false
+        editor = null
+        nav.open(SettingsSection.AGENT_SELECTION)
+    }
+    fun newProgram(document: kotlinx.serialization.json.JsonObject? = null) {
+        addingExisting = false
+        editor = AcpEditor(backend.profiles, library = library, projectHint = acpProjectSuggestion(), projects = projects).apply {
+            if (document == null) newProfile()
+            else open(ai.antigem.data.agent.acp.AcpDraft(document = document, project = projectHint))
+        }
+    }
+    if (browsing) AcpBrowser(backend, local, settings = true, projectHint = acpProjectSuggestion(), projects = projects,
+        close = { browsing = false }, select = {}, manage = ::manage, createFolder = createFolder,
+        ubuntuSetup = { item, open -> UbuntuAgentControls(backend, item, open) },
+        termuxSetup = { item, proceed -> TermuxAgentControls(backend, item, proceed) })
+    if (addingExisting && local && backend.termuxArm64()) {
+        ExistingAgentDialog(backend, { newProgram(it) }, { addingExisting = false })
+    }
+    editor?.let { current ->
+        AcpProfileDialog(current, local, start = {}, settings = true, manage = ::manage, createFolder = createFolder) { editor = null }
+    }
     AgentColumn {
         AgentCard {
             SearchableSetting(SettingsSection.ACP_AGENTS,L.acp.settingsStart,hint=L.acp.settingsLocal,keywords="agent client protocol setup stdio"){
@@ -42,15 +129,36 @@ import androidx.compose.ui.unit.dp
         }
         val fill=settingsCardColor()
         val accents=homeAccents()
-        SearchableSetting(SettingsSection.ACP_AGENTS,L.acp.catalog,keywords="directory profile install account"){
-            SettingsRow(SettingsRowItem(Icons.Outlined.Hub,accents[0],L.acp.catalog){
-                nav.guardedAction {
-                    nav.done()
-                    vm.requestViewMode("CHAT")
-                    backend.browse()
-                }
-            },0,1,fill)
+        Column {
+            SearchableSetting(SettingsSection.ACP_AGENTS, L.acp.catalog, keywords = "directory install registry packages Termux PRoot Ubuntu") {
+                SettingsRow(SettingsRowItem(Icons.Outlined.Hub, accents[0], L.acp.catalog) {
+                    browsing = true
+                }, 0, 3, fill)
+            }
+            SearchableSetting(SettingsSection.ACP_AGENTS, L.acp.addExisting, keywords = "custom manual command stdio") {
+                SettingsRow(SettingsRowItem(Icons.Outlined.Add, accents[1], L.acp.addExisting) {
+                    if (local && backend.termuxArm64()) addingExisting = true else newProgram()
+                }, 1, 3, fill)
+            }
+            SearchableSetting(SettingsSection.ACP_AGENTS, L.acp.profiles, keywords = "saved configuration edit import") {
+                SettingsRow(SettingsRowItem(Icons.Outlined.FolderOpen, accents[2], L.acp.profiles) {
+                    editor = AcpEditor(backend.profiles, library = library, projectHint = acpProjectSuggestion(), projects = projects)
+                }, 2, 3, fill)
+            }
         }
+        if (profiles.isNotEmpty()) {
+            val names = remember(profiles) { profiles.pickerNames() }
+            Column {
+                profiles.forEachIndexed { index, profile ->
+                    SettingsRow(SettingsRowItem(Icons.Outlined.Tune, accents[1], names.getValue(profile.id)) {
+                        editor = AcpEditor(backend.profiles, library = library, projects = projects).apply { open(profile) }
+                    }, index, profiles.size, fill)
+                }
+            }
+        }
+        SettingsRow(SettingsRowItem(Icons.Outlined.Tune, accents[0], L.settings.home.selection) {
+            nav.open(SettingsSection.AGENT_SELECTION)
+        }, 0, 1, fill)
         Column {
             SettingsCardRow(0,4){
                 SearchableSetting(SettingsSection.ACP_AGENTS,L.acp.settingsPrivacy,hint=L.acp.settingsPrivacyHint,keywords="private visibility"){

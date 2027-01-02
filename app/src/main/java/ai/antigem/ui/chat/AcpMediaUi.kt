@@ -209,7 +209,7 @@ internal fun acpText(text:String)=buildAnnotatedString {
     }
 }
 
-@Composable internal fun AcpActivityPanel(backend:AcpChatBackend) {
+@Composable internal fun AcpActivityPanel(backend:AcpChatBackend, actions: @Composable () -> Unit = {}) {
     val state by backend.activity.collectAsState()
     val pending by backend.pendingMedia.collectAsState()
     val busy by backend.mediaBusy.collectAsState()
@@ -217,7 +217,6 @@ internal fun acpText(text:String)=buildAnnotatedString {
     val verbose by backend.showActivity.collectAsState()
     val inspector by backend.inspector.collectAsState()
     val current by backend.currentConversation.collectAsState()
-    var link by remember {mutableStateOf(false)}
     var selected by remember {mutableStateOf<ChatAttachment?>(null)}
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
@@ -239,17 +238,15 @@ internal fun acpText(text:String)=buildAnnotatedString {
     }
     ProfileRow {
         TextButton(onClick={backend.inspector.value=true}){Text(L.acp.activity+" · "+state.count)}
-        if(current?.readOnly==false&&!backend.example.value)
-            TextButton(onClick={link=true}){Text(L.acp.attachLink)}
+        actions()
         if(state.background.isNotEmpty())Text(L.acp.background+" · "+state.background.size)
     }
     val chat=current?.id ?: return
-    if(link)AcpLinkDialog(backend,chat){link=false}
     selected?.let{item -> AcpAttachmentReview(backend,chat,item,pending.annotations[item.id]){selected=null} }
     if(inspector)AcpInspector(backend,state)
 }
 
-@Composable private fun AcpLinkDialog(backend:AcpChatBackend,chat:String,close:()->Unit) {
+@Composable internal fun AcpLinkDialog(backend:AcpChatBackend,chat:String,close:()->Unit) {
     val scope=rememberCoroutineScope()
     var uri by remember {mutableStateOf("")}
     var name by remember {mutableStateOf("")}

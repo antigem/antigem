@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -20,13 +23,15 @@ private fun callerName(kind:AcpCaller)=when(kind){
     AcpCaller.AGENT_MCP->L.acp.callerAgent
 }
 
-@Composable internal fun AcpApplicationButton(service:AcpIntegrations) {
+@Composable internal fun AcpApplicationButton(service:AcpIntegrations, close: () -> Unit) {
     val available by service.current.collectAsState()
     if(available==null||service.installed.isEmpty())return
     val active by service.active.collectAsState()
     val pending=active.count{it.stage.collectAsState().value in setOf(AcpCallStage.REVIEW,AcpCallStage.SELECTING,AcpCallStage.RUNNING)}
-    TextButton(onClick={service.panel.value=true},modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite}){
-        Text(L.acp.callerTitle+if(pending>0)" · $pending" else "")
+    AcpLinkRow(Icons.Outlined.Apps, L.acp.callerTitle + if (pending > 0) " · $pending" else "",
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        close()
+        service.panel.value = true
     }
 }
 

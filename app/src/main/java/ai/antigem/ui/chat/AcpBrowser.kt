@@ -2,6 +2,7 @@ package ai.antigem.ui.chat
 
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
+import ai.antigem.ui.foundation.LocalUiSelectionHost
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +10,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +30,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonObject
 import java.text.DateFormat
 import java.util.Date
 
-private enum class CatalogPage { LIST, SOURCES, MANUAL, FILTERS, COMPARE, DETAILS }
+private enum class CatalogPage { HOME, LIST, SOURCES, MANUAL, FILTERS, COMPARE, DETAILS }
+
+// A small set of familiar names first. Preserve the normal catalog relevance order for searches.
+private val firstPhoneAgents = listOf("codex-acp", "claude-acp", "gemini", "opencode", "antigravity-acp")
 
 private fun AcpSubset.title() = when (this) {
     AcpSubset.ALL -> L.acp.allAgents
@@ -68,8 +79,51 @@ private fun checkedDate(time: Long) = DateFormat.getDateTimeInstance(DateFormat.
     }
 }
 
+@Composable internal fun AcpHeading(title: String, enabled: Boolean, back: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(enabled = enabled, onClick = back) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, L.common.back)
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable internal fun AcpGroup(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        color = if (colors.surface == androidx.compose.ui.graphics.Color.Black)
+            androidx.compose.ui.graphics.Color(0xff1b1b1b) else colors.surfaceContainer) {
+        Column(content = content)
+    }
+}
+
+@Composable internal fun AcpLinkRow(icon: ImageVector, label: String, modifier: Modifier = Modifier, action: () -> Unit) {
+    Row(modifier.fillMaxWidth().clickable(onClick = action).heightIn(min = 52.dp).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
-internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (String) -> Unit) {
+internal fun AcpBrowser(
+    backend: AcpChatBackend, allowLaunch: Boolean, select: (String) -> Unit,
+    settings: Boolean = false, projectHint: String = "", projects: List<String> = emptyList(), close: () -> Unit = backend::dismiss, manage: (() -> Unit)? = null,
+    createFolder: (suspend () -> String)? = null,
+    ubuntuSetup: (@Composable (AcpListing, (JsonObject) -> Unit) -> Unit)? = null,
+    termuxSetup: (@Composable (AcpListing, () -> Unit) -> Unit)? = null,
+) {
+    var page by remember { mutableStateOf(if (settings) CatalogPage.LIST else CatalogPage.HOME) }
+    var filters by remember { mutableStateOf(AcpFilters()) }
+    val localHost = if (allowLaunch && backend.termuxArm64()) AcpHostFacts("termux", "aarch64")
+        else remember { AcpHostFacts.local() }
+    val phoneCatalog = settings && localHost.os == "termux"
+    var phoneOnly by remember(backend, phoneCatalog) { mutableStateOf(phoneCatalog && filters.subset == AcpSubset.ALL) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var compare by remember { mutableStateOf(listOf<String>()) }
+    val state = rememberLazyListState()
+    var library by remember { mutableStateOf<AcpLibrary?>(null) }
     var editor by remember(backend) { mutableStateOf<AcpEditor?>(null) }
     var local by remember(backend) { mutableStateOf(false) }
     if (local) {
@@ -80,7 +134,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
         return
     }
 
-    val project by backend.requestedProject.collectAsState()
+    val project = if (settings) null else backend.requestedProject.collectAsState().value
     LaunchedEffect(project){if(project!=null&&editor==null)editor=AcpEditor(backend.profiles)}
     LaunchedEffect(editor,editor?.draft?.id,project){
         val current=editor
@@ -90,7 +144,7 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
             backend.requestedProject.value=null
         }
     }
-    val excerpt by backend.link.excerpt.collectAsState()
+    val excerpt = if (settings) null else backend.link.excerpt.collectAsState().value
     LaunchedEffect(excerpt){if(excerpt!=null&&editor==null)editor=AcpEditor(backend.profiles)}
     LaunchedEffect(editor,editor?.draft?.id,excerpt){
         val owner=editor
@@ -98,25 +152,31 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     }
     val currentEditor = editor
     if (currentEditor != null) {
-        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }) { editor = null;backend.link.excerpt.value=null;backend.requestedProject.value=null }
+        AcpProfileDialog(currentEditor, allowLaunch, { backend.startProfile(it, select) }, settings = settings, manage = manage, createFolder = createFolder) {
+            editor = null
+            if (settings && currentEditor.entries.entries.isNotEmpty() && currentEditor.savedHere) close()
+            if (!settings) {
+                backend.link.excerpt.value = null
+                backend.requestedProject.value = null
+            }
+        }
         return
+    }
+    val updates by backend.profiles.storage.changes.collectAsState()
+    val profiles by produceState<List<AcpDraft>>(emptyList(), updates) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { backend.profiles.storage.list().entries }.getOrDefault(emptyList())
+        }
     }
     val facts by backend.profiles.observations.collectAsState()
     val observed = if (allowLaunch && backend.profiles.observationsCurrent()) facts else emptyMap()
     val store = backend.catalog
     val scope = rememberCoroutineScope()
-    var library by remember { mutableStateOf<AcpLibrary?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
-    var filters by remember { mutableStateOf(AcpFilters()) }
-    var page by remember { mutableStateOf(CatalogPage.LIST) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    var compare by remember { mutableStateOf(listOf<String>()) }
-    val localHost = remember { AcpHostFacts.local() }
     // Filtering by a registry platform previews its compatibility only. Launch
     // always obtains its own current target from the reviewed host.
-    val host = remember(filters.target) { AcpHostFacts.forTarget(filters.target) ?: localHost }
-    val state = rememberLazyListState()
+    val host = remember(filters.target, localHost) { AcpHostFacts.forTarget(filters.target) ?: localHost }
     fun navigate(to: CatalogPage) { page = to; failure = null }
     fun perform(back: Boolean = false, action: () -> Unit = {}) {
         if (busy) return
@@ -134,10 +194,14 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     }
     LaunchedEffect(store) { perform() }
     fun back() {
-        if (page == CatalogPage.LIST) backend.dismiss()
-        else navigate(CatalogPage.LIST)
+        when (page) {
+            CatalogPage.HOME -> close()
+            CatalogPage.LIST -> if (settings) close() else navigate(CatalogPage.HOME)
+            else -> navigate(CatalogPage.LIST)
+        }
     }
     val title = when (page) {
+        CatalogPage.HOME -> L.acp.settingsTitle
         CatalogPage.LIST -> L.acp.catalog
         CatalogPage.SOURCES -> L.acp.sources
         CatalogPage.MANUAL -> L.acp.manual
@@ -149,59 +213,134 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
         Surface(Modifier.padding(12.dp).widthIn(max = 760.dp).fillMaxWidth().heightIn(max = 810.dp)
             .fillMaxHeight().imePadding(), shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = ::back) { Text(if (page == CatalogPage.LIST) L.acp.close else L.acp.backToList) }
-                }
+                AcpHeading(title, !busy, ::back)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 val catalog = library
                 if (catalog?.unreadable == true) Text(L.acp.storage, color = MaterialTheme.colorScheme.error)
-                if (catalog == null) {
-                    if (!busy) TextButton(onClick = { perform() }) { Text(L.common.retry) }
-                } else when (page) {
-                    CatalogPage.LIST -> {
-                        val found by produceState<List<AcpListing>>(emptyList(), catalog, filters, observed) {
-                            value = withContext(Dispatchers.Default) {
-                                filters.search(catalog.catalogs, host, catalog.saved, catalog.recent, observed)
+                if (page == CatalogPage.HOME) {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (profiles.isEmpty()) Text(L.acp.hubIntro, style = MaterialTheme.typography.bodyMedium)
+                        else AcpGroup {
+                            profiles.forEach { profile ->
+                                AcpLinkRow(Icons.Outlined.SmartToy, profile.label) {
+                                    editor = AcpEditor(backend.profiles, library = catalog).apply { open(profile) }
+                                }
                             }
                         }
-                        LaunchedEffect(filters) { state.scrollToItem(0) }
+                        Button(onClick = { navigate(CatalogPage.LIST) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(L.acp.catalog)
+                        }
+                        AcpGroup {
+                            AcpLinkRow(Icons.Outlined.Add, L.acp.addExisting) {
+                                editor = AcpEditor(backend.profiles, projectHint = projectHint, projects = projects).apply { newProfile() }
+                            }
+                            AcpLinkRow(Icons.Outlined.FolderOpen, L.acp.profiles) {
+                                editor = AcpEditor(backend.profiles, library = catalog, projectHint = projectHint, projects = projects)
+                            }
+                            AcpLinkRow(Icons.Outlined.History, L.acp.history) { local = true }
+                        }
+                        AcpGroup {
+                            if (allowLaunch) AcpLinkRow(Icons.Outlined.PlayArrow, L.acp.example) {
+                                backend.dismiss()
+                                backend.reviewExample(1)
+                            }
+                            if (backend.link.vault != null) AcpLinkRow(Icons.Outlined.Devices, L.acp.link) {
+                                backend.link.open.value = true
+                            }
+                        }
+                        AcpRecoveryButton(backend)
+                    }
+                } else if (catalog == null) {
+                    if (!busy) TextButton(onClick = { perform() }) { Text(L.common.retry) }
+                } else when (page) {
+                    CatalogPage.HOME -> Unit
+                    CatalogPage.LIST -> {
+                        val showUbuntu = phoneCatalog && ubuntuSetup != null
+                        val found by produceState<List<AcpListing>>(emptyList(), catalog, filters, observed, localHost, phoneOnly, showUbuntu) {
+                            value = withContext(Dispatchers.Default) {
+                                val matches = filters.search(catalog.catalogs, host, catalog.saved, catalog.recent, observed)
+                                if (phoneOnly) {
+                                    val phone = matches.filter {
+                                        it.hasTermuxSetup(localHost) ||
+                                            (showUbuntu && it.id != "opencode-v2" && it.termuxSeed(localHost) != null)
+                                    }
+                                    if (filters.query.isNotBlank()) phone else phone.sortedBy { entry ->
+                                        firstPhoneAgents.indexOf(entry.id).takeIf { it >= 0 } ?: firstPhoneAgents.size
+                                    }
+                                } else if (filters.query.isBlank() && filters.subset == AcpSubset.ALL && filters.target == null)
+                                    matches.sortedBy { it.suggestedRoute(localHost) == null && it.termuxCommand(localHost) == null }
+                                else matches
+                            }
+                        }
+                        fun allResults() {
+                            phoneOnly = false
+                            filters = AcpFilters(query = filters.query)
+                        }
+                        LaunchedEffect(filters, phoneOnly) { state.scrollToItem(0) }
                         OutlinedTextField(filters.query, { filters = filters.copy(query = it.take(256)) },
                             Modifier.fillMaxWidth().testTag("acp-search"), singleLine = true,
                             placeholder = { Text(L.acp.catalogHint, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         CatalogRow {
-                            listOf(AcpSubset.ALL, AcpSubset.SAVED, AcpSubset.RECENT, AcpSubset.DIRECTORY,
-                                AcpSubset.READY, AcpSubset.INSTALLED, AcpSubset.SETUP, AcpSubset.ELSEWHERE, AcpSubset.UPDATES
-                            ).forEach { part ->
-                                FilterChip(filters.subset == part, { filters = filters.copy(subset = part) },
-                                    label = { Text(part.title()) })
-                            }
-                        }
-                        CatalogRow {
-                            TextButton(onClick = { navigate(CatalogPage.FILTERS) }) { Text(L.acp.filters + " · " + found.size) }
-                            AcpRecoveryButton(backend)
-                            TextButton(onClick = { navigate(CatalogPage.SOURCES) }) { Text(L.acp.sources) }
-                            if(backend.link.vault!=null)TextButton(onClick={backend.link.open.value=true}){Text(L.acp.link)}
-                            filters.target?.takeIf { it.isNotBlank() }?.let { target ->
-                                TextButton(onClick = { filters = filters.copy(target = null) }) { Text(target + " ×") }
+                            if (phoneCatalog) FilterChip(phoneOnly, {
+                                filters = AcpFilters(query = filters.query)
+                                phoneOnly = true
+                            }, label = { Text(L.acp.thisPhone) })
+                            FilterChip(!phoneOnly && filters.subset == AcpSubset.ALL, ::allResults,
+                                label = { Text(L.acp.allAgents) })
+                            FilterChip(filters.subset == AcpSubset.SAVED, {
+                                phoneOnly = false
+                                filters = filters.copy(subset = AcpSubset.SAVED)
+                            },
+                                label = { Text(L.acp.savedAgents) })
+                            TextButton(onClick = { navigate(CatalogPage.FILTERS) },
+                                contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                if (phoneCatalog) {
+                                    Icon(Icons.Outlined.FilterList, L.acp.filters, Modifier.size(20.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(found.size.toString())
+                                } else Text(L.acp.filters + " · " + found.size)
                             }
                             if (compare.isNotEmpty()) TextButton(onClick = { navigate(CatalogPage.COMPARE) }) {
                                 Text(L.acp.compare + " · " + compare.size)
                             }
-                            if (filters != AcpFilters()) TextButton(onClick = { filters = AcpFilters() }) { Text(L.acp.clear) }
                         }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state) {
-                            if (found.isEmpty()) item { Text(L.acp.noResults) }
+                            if (found.isEmpty()) item {
+                                if (phoneOnly) {
+                                    Text(L.acp.noPhoneSetup, style = MaterialTheme.typography.bodyMedium)
+                                    TextButton(onClick = ::allResults) { Text(L.acp.searchAllAgents) }
+                                } else Text(L.acp.noResults)
+                            }
                             items(found, key = { it.key }) { item ->
                                 ListItem(
                                     content = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    overlineContent = { Text(item.source.display(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    supportingContent = { Text(listOfNotNull(item.id, item.version,
-                                        item.routes.map { it.kind }.distinct().joinToString(" · ").ifBlank { null }
-                                    ).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    trailingContent = { if (item.key in catalog.saved) Text("★") },
+                                    supportingContent = {
+                                        val route = item.suggestedRoute(localHost)
+                                        val saved = profiles.any { it.document.obj("source").field("key") == item.key }
+                                        val tryUbuntu = showUbuntu && item.termuxSeed(localHost) != null &&
+                                            item.termuxCommand(localHost) == null && !item.hasTermuxSetup(localHost)
+                                        val action = when {
+                                            saved -> L.acp.configuredProfile
+                                            tryUbuntu -> L.acp.tryUbuntu
+                                            item.termuxCommand(localHost) != null -> L.acp.termuxPreset
+                                            item.preparedTermux(localHost) != null && termuxSetup != null -> L.acp.installAgent
+                                            item.preparedTermux(localHost) != null -> L.acp.termuxKit
+                                            route == null -> L.acp.manualSetup
+                                            else -> L.acp.installAgent
+                                        }
+                                        val runtime = when {
+                                            tryUbuntu -> null
+                                            route?.target == "linux-aarch64" && item.termuxSetup(localHost, route) != null -> "Linux ARM64"
+                                            else -> route?.runtime
+                                        }
+                                        Text(listOfNotNull(action, runtime, item.source.display()).joinToString(" · "),
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    },
+                                    trailingContent = {
+                                        if (item.key in catalog.saved) Icon(Icons.Outlined.Star, L.acp.savedAgents)
+                                        else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+                                    },
                                     modifier = Modifier.testTag("acp-entry-" + item.key).clickable {
                                         selected = item.key
                                         navigate(CatalogPage.DETAILS)
@@ -219,15 +358,16 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                             }
                         }
                         CatalogRow {
-                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, library = catalog) }) { Text(L.acp.profiles) }
-                            TextButton(onClick = { local=true }) { Text(L.acp.history) }
+                            TextButton(onClick = { navigate(CatalogPage.SOURCES) }) { Text(L.acp.sources) }
                             TextButton(onClick = { navigate(CatalogPage.MANUAL) }) { Text(L.acp.manual) }
-                            if (allowLaunch) TextButton(onClick = { backend.dismiss(); backend.reviewExample(1) }) { Text(L.acp.example) }
                         }
                     }
-                    CatalogPage.FILTERS -> FilterEditor(catalog, filters) { filters = it }
+                    CatalogPage.FILTERS -> FilterEditor(catalog, filters) { phoneOnly = false; filters = it }
                     CatalogPage.SOURCES -> FeedEditor(catalog, store, busy) { perform(action = it) }
-                    CatalogPage.MANUAL -> ManualEditor { id, name, url -> perform(true) { store.manual(id, name, url) } }
+                    CatalogPage.MANUAL -> ManualEditor { id, name, url ->
+                        phoneOnly = false
+                        perform(true) { store.manual(id, name, url) }
+                    }
                     CatalogPage.COMPARE -> {
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,8 +381,160 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                         }
                     }
                     CatalogPage.DETAILS -> catalog.entries[selected]?.let { item ->
-                        CatalogRow {
-                            FilledTonalButton(onClick = { editor = AcpEditor(backend.profiles, item, catalog) }) { Text(L.acp.profileSetup) }
+                        val route = item.suggestedRoute(localHost)
+                        val setup = item.termuxSetup(localHost, route)
+                        val prepared = item.preparedTermux(localHost)
+                        fun useTermuxProfile() {
+                            if (busy || !allowLaunch || !backend.termuxArm64()) return
+                            busy = true
+                            failure = null
+                            scope.launch {
+                                try {
+                                    val doc = withContext(Dispatchers.IO) {
+                                        AcpDocuments.preparedTermux(item, localHost, backend.termuxTemplate)
+                                    }
+                                    if (selected == item.key && page == CatalogPage.DETAILS && backend.termuxArm64()) {
+                                        editor = AcpEditor(backend.profiles, library = catalog, projects = projects,
+                                            setupHost = localHost).apply { open(AcpDraft(document = doc, project = projectHint)) }
+                                    }
+                                } catch (e: CancellationException) { throw e }
+                                catch (e: AcpFailure) {
+                                    failure = if (e.reason == "termux_missing") L.acp.termuxPrepareFirst else L.acp.termuxTemplateError
+                                }
+                                catch (_: Exception) { failure = L.acp.termuxTemplateError }
+                                finally { busy = false }
+                            }
+                        }
+                        val offerUbuntu = phoneCatalog && ubuntuSetup != null
+                        val preferUbuntu = offerUbuntu && item.termuxSeed(localHost) != null &&
+                            item.termuxCommand(localHost) == null && !item.hasTermuxSetup(localHost)
+                        var inUbuntu by remember(item.key, item.version, offerUbuntu) { mutableStateOf(preferUbuntu) }
+                        var details by remember(item.key) { mutableStateOf(false) }
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                            val matches = profiles.filter { it.document.obj("source").field("key") == item.key }
+                            if (matches.isNotEmpty()) {
+                                Text(L.acp.profiles, style = MaterialTheme.typography.labelLarge)
+                                AcpGroup {
+                                    matches.forEach { profile ->
+                                        AcpLinkRow(Icons.Outlined.Tune, profile.label) {
+                                            editor = AcpEditor(backend.profiles, library = catalog, projects = projects)
+                                                .apply { open(profile) }
+                                        }
+                                    }
+                                }
+                            }
+                            AcpGroup {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(listOfNotNull(item.source.display(), item.version).joinToString(" · "),
+                                        style = MaterialTheme.typography.titleMedium)
+                                    if (item.authors.isNotEmpty()) Text(item.authors.joinToString())
+                                    if (offerUbuntu) {
+                                        AcpEnvironmentChoice(inUbuntu) { inUbuntu = it; failure = null }
+                                        val recommendation = when {
+                                            preferUbuntu && inUbuntu -> L.acp.ubuntuFallback
+                                            !inUbuntu && (item.hasTermuxSetup(localHost) || item.termuxCommand(localHost) != null) ->
+                                                L.acp.termuxRecommended
+                                            else -> null
+                                        }
+                                        if (recommendation != null)
+                                            Text(recommendation, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (!inUbuntu && phoneCatalog && termuxSetup != null &&
+                                        (prepared != null || item.termuxCommand(localHost) != null ||
+                                            (route != null && item.termuxSeed(localHost) != null))) {
+                                        termuxSetup(item) {
+                                            if (selected == item.key && page == CatalogPage.DETAILS && backend.termuxArm64()) {
+                                                if (route == null) useTermuxProfile()
+                                                else editor = AcpEditor(backend.profiles, item, catalog, projectHint,
+                                                    projects, localHost).apply { newProfile(route) }
+                                            }
+                                        }
+                                    } else if (inUbuntu && ubuntuSetup != null) {
+                                        ubuntuSetup(item) { document ->
+                                            if (selected == item.key && page == CatalogPage.DETAILS && backend.termuxArm64()) {
+                                                editor = AcpEditor(backend.profiles, library = catalog, projects = projects,
+                                                    setupHost = localHost).apply {
+                                                    open(AcpDraft(document = document, project = projectHint))
+                                                }
+                                            }
+                                        }
+                                    } else if (route != null) {
+                                        val bun = setup == AcpTermuxSetup.CODEX || setup == AcpTermuxSetup.BUN
+                                        val node = route.target == "termux-node"
+                                        if (bun || node) {
+                                            val pkg = if (item.id == "minimax-code") "@minimax-ai/code@" + item.version
+                                                else item.routes.single { it.kind == "npx" }.spec
+                                            Text(route.runtime + " · " + pkg)
+                                        } else Text(listOfNotNull(route.runtime, route.spec ?: route.target).joinToString(" · "))
+                                        if (setup == AcpTermuxSetup.GLIBC && route == item.termuxArchive(localHost))
+                                            Text(L.acp.termuxNativeNpm, style = MaterialTheme.typography.bodyMedium)
+                                        Text(when {
+                                            setup == AcpTermuxSetup.DIRECT -> L.acp.termuxStatic
+                                            setup == AcpTermuxSetup.CODEX -> L.acp.termuxCodex
+                                            setup == AcpTermuxSetup.BUN -> L.acp.termuxBun
+                                            setup == AcpTermuxSetup.GLIBC -> L.acp.termuxLoader
+                                            setup != null -> L.acp.termuxNode
+                                            route.kind == "npx" -> L.acp.nodeRequired
+                                            route.kind == "uvx" -> L.acp.pythonRequired
+                                            else -> L.acp.reviewDownload
+                                        }, style = MaterialTheme.typography.bodySmall)
+                                        if (localHost.os == "termux") {
+                                            termuxTools(item.id, route.kind, route.target)?.let { TermuxCommand(it) }
+                                        }
+                                        Button(onClick = {
+                                            editor = AcpEditor(backend.profiles, item, catalog, projectHint, projects, localHost).apply { newProfile(route) }
+                                        }, modifier = Modifier.fillMaxWidth()) { Text(L.acp.installAgent) }
+                                    } else if (item.termuxCommand(localHost) != null) {
+                                        Text(L.acp.termuxOpenCode, style = MaterialTheme.typography.bodyMedium)
+                                        TermuxCommand("pkg install opencode")
+                                        Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = ::useTermuxProfile) {
+                                            Text(L.acp.termuxUseOpenCode)
+                                        }
+                                    } else if (prepared != null) {
+                                        Text(L.acp.termuxKitHelp, style = MaterialTheme.typography.bodyMedium)
+                                        if (prepared == "kilo") Text(L.acp.kiloRecipe)
+                                        if (prepared == "docker-agent") Text(L.acp.dockerRecipe)
+                                        if (prepared == "command-code") Text(L.acp.commandCodeRecipe)
+                                        val localArchive = prepared == "cursor" || prepared == "devin"
+                                        if (localArchive) Text(L.acp.termuxLocalArchive, style = MaterialTheme.typography.bodySmall)
+                                        val prerequisite = when (prepared) {
+                                            "command-code" -> "pkg install nodejs-lts npm bun && "
+                                            "auggie" -> "pkg install nodejs-lts && "
+                                            "grok-build" -> "pkg install brotli && "
+                                            "qoder" -> "pkg install bun && "
+                                            "dirac" -> "pkg install nodejs-lts npm bun ripgrep && "
+                                            "nova" -> "pkg install nodejs-lts npm && "
+                                            else -> ""
+                                        }
+                                        TermuxCommand(prerequisite + "bash \"\$PREFIX/../acp-termux/prepare.sh\" " +
+                                            prepared + if (localArchive) " /path/to/archive.tar.gz" else "")
+                                        Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = ::useTermuxProfile) {
+                                            Text(L.acp.usePrepared)
+                                        }
+                                    } else Text(when (item.termuxRestriction(localHost)) {
+                                        TermuxRestriction.PLATFORM -> L.acp.termuxPlatform
+                                        TermuxRestriction.PYTHON -> L.acp.termuxWheels
+                                        TermuxRestriction.CLIENT -> L.acp.termuxUnconfirmed
+                                        null -> L.acp.noPackage
+                                    }, style = MaterialTheme.typography.bodyMedium)
+                                    if (!inUbuntu) OutlinedButton(onClick = {
+                                        editor = AcpEditor(backend.profiles, item, catalog, projectHint, projects).apply { newProfile() }
+                                    }, modifier = Modifier.fillMaxWidth()) { Text(L.acp.addExisting) }
+                                }
+                            }
+                            AcpGroup {
+                                if (!inUbuntu && item.routes.isNotEmpty()) AcpLinkRow(Icons.Outlined.Tune, L.acp.otherRoutes) {
+                                    editor = AcpEditor(backend.profiles, item, catalog, projectHint, projects, localHost)
+                                }
+                                AcpLinkRow(Icons.Outlined.Info, L.acp.packageDetails) { details = !details }
+                            }
+                            if (details) {
+                                AgentFacts(item, catalog, host, observed[item.key])
+                                if (item.icon != null) AgentIcon(item, store)
+                            }
+                            CatalogRow {
                             val saved = item.key in catalog.saved
                             FilterChip(saved, { perform { store.favorite(item.key) } },
                                 label = { Text(if (saved) L.acp.unfavorite else L.acp.favorite) }, enabled = !busy)
@@ -255,15 +547,42 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
                             if (item.source.origin == ACP_MANUAL) TextButton(
                                 onClick = { perform(true) { store.removeManual(item.id) } }
                             ) { Text(L.acp.clear) }
-                        }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            AgentFacts(item, catalog, host, observed[item.key])
-                            if (item.icon != null) AgentIcon(item, store)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable internal fun AcpEnvironmentChoice(ubuntu: Boolean, onSelect: (Boolean) -> Unit) {
+    Text(L.acp.runIn, style = MaterialTheme.typography.labelLarge)
+    CatalogRow {
+        FilterChip(selected = !ubuntu, onClick = { onSelect(false) }, label = { Text(L.acp.termuxName) },
+            leadingIcon = if (ubuntu) null else ({ Icon(Icons.Outlined.Check, null, Modifier.size(17.dp)) }))
+        FilterChip(selected = ubuntu, onClick = { onSelect(true) }, label = { Text(L.acp.ubuntuName) },
+            leadingIcon = if (!ubuntu) null else ({ Icon(Icons.Outlined.Check, null, Modifier.size(17.dp)) }))
+    }
+}
+
+internal fun termuxTools(id: String, kind: String, target: String?): String? = when {
+    target == "termux-node" -> "pkg install nodejs-lts"
+    target == "termux-bun" && id == "codex-acp" -> "pkg install openssl bun codex"
+    target == "termux-bun" -> "pkg install bun"
+    kind == "npx" -> "pkg install nodejs-lts npm"
+    else -> null
+}
+
+@Composable internal fun TermuxCommand(command: String) {
+    val clipboard = LocalUiSelectionHost.current
+    var copied by remember(command) { mutableStateOf(false) }
+    SelectionContainer {
+        Text(command, style = MaterialTheme.typography.bodyMedium,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
+    TextButton(onClick = { copied = clipboard.copyText(L.acp.terminal, command) }) {
+        Text(if (copied) L.common.copied else L.acp.copySetupCommand)
     }
 }
 
@@ -275,7 +594,11 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     if (index.format.isNotEmpty()) CatalogFact(L.acp.catalogFormat, index.format)
     CatalogFact(L.acp.release, item.version)
     CatalogFact(L.acp.target, listOfNotNull(host.os, host.arch, host.libc).joinToString(" · "))
-    CatalogFact(L.acp.compatibility, item.match(host).reason())
+    CatalogFact(L.acp.compatibility, when {
+        item.termuxCommand(host) != null || item.termuxSetup(host, item.suggestedRoute(host)) != null -> L.acp.termuxPreset
+        item.preparedTermux(host) != null -> L.acp.termuxKit
+        else -> item.match(host).reason()
+    })
     CatalogFact(L.acp.testStatus, if (observed?.tested == true) L.acp.tested else L.acp.untested)
     if (observed == null) Text(L.acp.evidenceUnknown, style = MaterialTheme.typography.bodySmall)
     else {
@@ -295,7 +618,8 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     item.routes.sortedBy { host.match(it) }.forEach { d ->
         HorizontalDivider()
         CatalogFact(L.acp.launchMethod, listOfNotNull(d.kind, d.spec, d.target).joinToString(" · "))
-        Text(host.match(d).reason(), style = MaterialTheme.typography.bodySmall)
+        Text(if (item.termuxSetup(host, d) != null) L.acp.termuxPreset else host.match(d).reason(),
+            style = MaterialTheme.typography.bodySmall)
         d.archive?.let { CatalogFact(d.command.orEmpty(), it) }
         if (d.archive != null) CatalogFact("SHA-256", d.sha256)
         if (d.args.isNotEmpty()) CatalogFact(L.acp.arguments, d.args.joinToString("\n") { "“$it”" })
@@ -338,6 +662,11 @@ internal fun AcpBrowser(backend: AcpChatBackend, allowLaunch: Boolean, select: (
     val listings = library.entries.values
     val routes = remember(library) { listings.flatMap { it.routes } }
     Column(Modifier.verticalScroll(rememberScrollState())) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(AcpSubset.entries.toList()) { part ->
+                FilterChip(f.subset == part, { change(f.copy(subset = part)) }, label = { Text(part.title()) })
+            }
+        }
         TextButton(onClick = { change(AcpFilters()) }) { Text(L.acp.clear) }
         FilterValues(L.acp.sourceOrigin, library.catalogs.map { it.source.origin }, f.origin, false) {
             change(f.copy(origin = it))

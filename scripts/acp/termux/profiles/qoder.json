@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Qoder CLI",
+  "runtime": "existing",
+  "program": "${runtime.home}/.antigem-acp-termux/qoder-1.2.6/qoder-acp",
+  "args": [
+    "--acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb"
+    }
+  }
+}

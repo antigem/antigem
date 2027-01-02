@@ -29,7 +29,9 @@ internal fun AgentDestination(
     CompositionLocalProvider(LocalAgentEditor provides owner) {
         when (section) {
             ACP_AGENTS -> AcpSettingsPage(vm,nav)
-            AGENT_SELECTION -> AgentsSettingsPage(vm.enabledAgents.homeValue(), vm.isApplyingAgents.homeValue(), vm::applyAgents)
+            AGENT_SELECTION -> AgentsSettingsPage(vm.enabledAgents.homeValue(), vm.isApplyingAgents.homeValue(), vm::applyAgents) {
+                AcpSelection(vm, nav)
+            }
             GLOBAL_CONTEXT -> GlobalContextScreen()
             ENVIRONMENT -> EnvironmentPage(nav::open)
             AGENT_MEMORY -> AgentMemoryScreen(nav::open)

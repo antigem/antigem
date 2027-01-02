@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -17,7 +23,11 @@ import androidx.compose.ui.unit.dp
 /** Shared review for the bundled, local-only ACP example. No tap in the
  * picker constitutes permission to execute a program. */
 @Composable
-internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = true, select: (String) -> Unit) {
+internal fun AcpLaunchDialog(
+    backend: AcpChatBackend, allowLaunch: Boolean = true,
+    projectHint: String = "", projects: List<String> = emptyList(),
+    createFolder: (suspend () -> String)? = null, select: (String) -> Unit
+) {
     val link by backend.link.open.collectAsState()
     if(link){
         AcpLinkPanel(backend,allowLaunch)
@@ -43,7 +53,8 @@ internal fun AcpLaunchDialog(backend: AcpChatBackend, allowLaunch: Boolean = tru
         return
     }
     val browsing by backend.browsing.collectAsState()
-    if (browsing) return AcpBrowser(backend, allowLaunch, select)
+    if (browsing) return AcpBrowser(backend, allowLaunch, select,
+        projectHint = projectHint, projects = projects, createFolder = createFolder)
     val busy by backend.connecting.collectAsState()
     val review by backend.review.collectAsState()
     val failure by backend.launchError.collectAsState()
@@ -101,12 +112,57 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
     val streaming by backend.isStreaming.collectAsState()
     val current by backend.currentConversation.collectAsState()
     val q = request
-    AcpActivityPanel(backend)
-    if(!example)ProfileRow{AcpRecoveryButton(backend);AcpThreadButton(backend);AcpBranchesButton(backend);AssignmentsButton(backend);AcpApplicationButton(backend.integrations)}
+    var more by remember(current?.id) { mutableStateOf(false) }
+    var link by remember(current?.id) { mutableStateOf(false) }
+    AcpActivityPanel(backend) {
+        if (!example) TextButton(onClick = { more = true }) { Text(L.acp.moreActions) }
+    }
+    if (!example) {
+        // Notifications and specialist decisions remain live even while the menu is closed.
+        AcpThreadActivity(backend)
+        AssignmentActivity(backend)
+        if (more) {
+            fun close() { more = false }
+            Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.padding(12.dp).widthIn(max = 620.dp).fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AcpHeading(L.acp.moreActions, true, ::close)
+                        if (current?.readOnly == false) {
+                            AcpSessionActions(backend, streaming, ::close) { close(); link = true }
+                        }
+                        AcpGroup {
+                            val thread by backend.thread.collectAsState()
+                            thread?.let { owner ->
+                                val index by owner.index.collectAsState()
+                                AcpLinkRow(Icons.Outlined.Group, L.acp.thread + " · " + index.people.size,
+                                    Modifier.testTag("acp-thread")) { close(); owner.open.value = true }
+                            }
+                            AcpBranchesButton(backend)
+                            val assignments by backend.assignments.collectAsState()
+                            assignments?.let { work ->
+                                val rows by work.rows.collectAsState()
+                                val pending = rows.count { it.ready }
+                                AcpLinkRow(Icons.AutoMirrored.Outlined.Assignment,
+                                    L.acp.assignments + if (pending > 0) " · $pending" else "") {
+                                    close()
+                                    work.open.value = true
+                                }
+                            }
+                            AcpApplicationButton(backend.integrations, ::close)
+                            AcpRecoveryButton(backend, menu = true)
+                        }
+                    }
+                }
+            }
+        }
+        val id = current?.id
+        if (link && id != null) AcpLinkDialog(backend, id) { link = false }
+    }
     val settings by backend.settingsOpen.collectAsState()
     val controls by backend.controls.collectAsState()
     if (!example && current?.readOnly == false) {
-        AcpSessionActions(backend,streaming)
         if (controls.held) Text(L.acp.controlsRequired,color=MaterialTheme.colorScheme.error)
         if (settings) AcpSettingsDialog(backend)
     }
@@ -123,14 +179,13 @@ internal fun AcpTurnControls(backend: AcpChatBackend) {
                 }
             }
         }
-    } else {
-        Text(when {
-            current?.readOnly == true -> L.acp.saved
-            streaming -> L.acp.working
+    } else if (q == null && current?.readOnly == false && !streaming) {
+        val notice = when {
             reason == "cancelled" -> L.acp.stopped
-            reason == "end_turn" -> L.acp.finished
-            reason != null -> L.acp.incomplete
-            else -> if (example) L.acp.hint else agentLabel
-        }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            reason != null && reason != "end_turn" -> L.acp.incomplete
+            example && reason == null -> L.acp.hint
+            else -> null
+        }
+        if (notice != null) Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
     }
 }

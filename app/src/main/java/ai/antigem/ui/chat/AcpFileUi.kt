@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -130,7 +133,7 @@ internal fun fileIssue(e:Exception)=when((e as? AcpFailure)?.reason) {
     val model=box?:return
     var open by remember(requests){mutableStateOf(false)}
     val last by requests.files.status.collectAsState()
-    if(model.filesRead||model.filesWrite)TextButton(onClick={open=true}){Text(L.acp.fileAccess)}
+    if(model.filesRead||model.filesWrite)AcpLinkRow(Icons.Outlined.FolderOpen, L.acp.fileAccess) { open = true }
     last?.let{status->
         val label=when(status){
             "recovered"->L.acp.fileRecovered

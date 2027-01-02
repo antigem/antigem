@@ -37,6 +37,10 @@ internal data class AcpDraftList(
 )
 
 internal class AcpProfileStore(private val base: File) {
+    // Refresh visible local lists after an atomic save, including restores.
+    private val generation = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val changes: kotlinx.coroutines.flow.StateFlow<Long> get() = generation
+
     @Serializable private data class FileData(val revisions: List<AcpDraft>, val version: Int = 1)
 
     private val root get() = base.canonicalFile.resolve("acp/profiles").also { require(it == it.canonicalFile) }
@@ -105,6 +109,7 @@ internal class AcpProfileStore(private val base: File) {
         val file = path(id)
         root.resolve(id + ".damaged").acpReplace(file.inputStream().acpBounded(LIMIT))
         file.acpReplace(path(id, true).readBytes())
+        generation.value++
         old.last()
     }
     fun save(draft: AcpDraft): AcpDraft = write {
@@ -122,6 +127,7 @@ internal class AcpProfileStore(private val base: File) {
         val file = path(draft.id)
         if (entries.isNotEmpty()) path(draft.id, true).acpReplace(file.inputStream().acpBounded(LIMIT))
         file.acpReplace(bytes)
+        generation.value++
         saved
     }
 

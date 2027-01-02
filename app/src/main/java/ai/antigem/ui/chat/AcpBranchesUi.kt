@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -27,8 +30,8 @@ private fun phaseLabel(state:String)=when(state){
     var saved by remember(tree.root){mutableStateOf(false)}
     val live=actions?.open?.collectAsState()?.value==true
     if(!tree.visible&&actions?.enabled!=true)return
-    TextButton(onClick={if(actions!=null)actions.open.value=true else saved=true}){
-        Text(L.acp.branches+" · "+tree.nodes.size)
+    AcpLinkRow(Icons.Outlined.AccountTree, L.acp.branches + " · " + tree.nodes.size) {
+        if (actions != null) actions.open.value = true else saved = true
     }
     if(saved||live)BranchPanel(tree,requests){actions?.open?.value=false;saved=false}
 }

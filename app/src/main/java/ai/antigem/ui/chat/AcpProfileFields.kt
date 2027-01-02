@@ -10,12 +10,59 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.*
 
-@Composable internal fun ProfileBasics(e: AcpEditor, item: AcpDraft) {
+@Composable internal fun ProfileBasics(e: AcpEditor, item: AcpDraft, managedSetup: Boolean, allowLaunch: Boolean) {
     val d = e.document
-    Text(L.acp.configHelp, style = MaterialTheme.typography.bodySmall)
+    val source = d.obj("source")
+    val ubuntu = d.field("program") == "\${env.PREFIX}/bin/proot-distro" &&
+        d.list("args").firstOrNull() == JsonPrimitive("login")
+    val prepared = !managedSetup && source.isNotEmpty() && d.field("runtime") == "existing" &&
+        d.field("program").isNotEmpty() && (d.field("program").contains("/.antigem-acp-termux/") ||
+            d.list("args").any { it.toString().contains("/.antigem-acp-termux/") } ||
+            source.field("id") in setOf("opencode", "opencode-v2"))
+    if (managedSetup) {
+        Text(source.acpPackageLabel(),
+            style = MaterialTheme.typography.titleMedium)
+        Text(L.acp.installIntro, style = MaterialTheme.typography.bodyMedium)
+    } else Text(when {
+        ubuntu -> L.acp.ubuntuProject
+        prepared -> L.acp.preparedProject
+        else -> L.acp.programHint
+    }, style = MaterialTheme.typography.bodyMedium)
+    AcpGroup {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileField(L.acp.label, item.label, "acp-label", limit = 128) { e.edit(d.putText("label", it)) }
+            if (!managedSetup && ((!ubuntu && !prepared) || e.advanced)) {
+                ProfileField(L.acp.program, d.field("program"), "acp-program") { e.edit(d.putText("program",it)) }
+            }
+            ProfileField(L.acp.projectPath, item.project, "acp-project") { e.edit(d,it) }
+            if (e.projects.isNotEmpty()) {
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { open = true }) { Text(L.acp.chooseFolder) }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        e.projects.forEach { path ->
+                            DropdownMenuItem(text = { Text(path) }, onClick = { open = false; e.edit(d, path) })
+                        }
+                    }
+                }
+            }
+            val create = e.createFolder
+            if (allowLaunch && create != null && item.project.isBlank()) {
+                val scope = rememberCoroutineScope()
+                OutlinedButton(enabled = !e.busy, onClick = {
+                    e.run(scope) {
+                        val path = create()
+                        e.draft = item.copy(project = path)
+                        e.resetCheck()
+                    }
+                }) { Text(L.acp.newProjectFolder) }
+            }
+            Text(L.acp.folderHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (!e.advanced) return
     if (item.revision > 0) Text(L.acp.revision + " " + item.revision + " · " + item.id.takeLast(6))
-    ProfileField(L.acp.label, item.label, "acp-label", limit = 128) { e.edit(d.putText("label", it)) }
-    if ("source" in d) ProfileLabel(L.acp.sourceProfile, d.obj("source").pretty())
+    if ("source" in d) ProfileLabel(L.acp.sourceProfile, source.pretty())
     Text(L.acp.runtimeType, style = MaterialTheme.typography.labelLarge)
     ProfileRow {
         AcpDocuments.runtimeTypes.forEach { kind ->
@@ -23,8 +70,7 @@ import kotlinx.serialization.json.*
                 label = { Text(kind) })
         }
     }
-    ProfileField(L.acp.program, d.field("program"), "acp-program") { e.edit(d.putText("program",it)) }
-    ProfileField(L.acp.projectPath, item.project, "acp-project") { e.edit(d,it) }
+    if (managedSetup) ProfileField(L.acp.program, d.field("program"), "acp-program") { e.edit(d.putText("program",it)) }
     ProfileField(L.acp.cwd, d.field("cwd"), "acp-cwd") { e.edit(d.putText("cwd",it)) }
     ProfileField(L.acp.accountLabel, d.field("account"), limit = 128) {
         e.edit(if (it.isEmpty()) d.putValue("account", null) else d.putText("account",it))

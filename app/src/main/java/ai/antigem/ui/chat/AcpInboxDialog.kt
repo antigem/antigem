@@ -41,6 +41,11 @@ import kotlinx.serialization.json.*
     val browser=LocalUriHandler.current
     val drafts by requests.answers.collectAsState()
     val values=drafts[d.ticket]?:AcpAnswers.defaults(d)
+    // Pin a single, unambiguous allow/deny pair. Never infer a default or
+    // drop peer-specific choices, persistent grants or long explanations.
+    val paired = d.kind == "permission" && d.options.size == 2 &&
+        d.options.map { it.kind }.toSet() == setOf("allow_once", "reject_once") &&
+        d.options.all { it.name.length <= 28 && !it.name.contains('\n') }
     var reviewed by remember {mutableStateOf<JsonObject?>(null)}
     var confirm by remember {mutableStateOf<AcpDecisionChoice?>(null)}
     var sending by remember {mutableStateOf(false)}
@@ -91,17 +96,27 @@ import kotlinx.serialization.json.*
                 if(sending)LinearProgressIndicator(Modifier.fillMaxWidth())
                 issue?.let{Text(it,color=MaterialTheme.colorScheme.error)}
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    ProfileLabel(L.acp.requestedBy,AcpContent.visible(label)+" · "+box.profile)
-                    ProfileLabel(L.acp.target,box.host+" · "+AcpContent.visible(box.workspace))
-                    ProfileLabel(L.acp.decisionAccount,AcpContent.visible(box.account))
-                    if(d.session.isEmpty()) ProfileLabel(L.acp.scopeRequest,d.request)
-                    else{
-                        ProfileLabel(L.acp.parentSession,AcpContent.visible(box.root))
-                        if(d.session!=box.root)ProfileLabel(L.acp.childSession,AcpContent.visible(d.session))
+                    Text(AcpContent.visible(d.title), style = MaterialTheme.typography.titleMedium)
+                    AcpGroup {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(AcpContent.visible(label) + " · " + acpAccountLabel(box.account),
+                                style = MaterialTheme.typography.titleSmall)
+                            ProfileLabel(L.acp.projectPath, AcpContent.visible(box.workspace))
+                            if (d.session.isNotEmpty() && d.session != box.root)
+                                ProfileLabel(L.acp.childSession, AcpContent.visible(d.session))
+                            ProfileLabel(L.acp.expiry, DateFormat.getDateTimeInstance().format(Date(d.expires)))
+                            var details by remember(d.ticket) { mutableStateOf(false) }
+                            TextButton(onClick = { details = !details }) {
+                                Text(if (details) L.acp.lessDetails else L.acp.moreDetails)
+                            }
+                            if (details) {
+                                ProfileLabel(L.acp.requestedBy, box.profile)
+                                ProfileLabel(L.acp.target, box.host)
+                                if (d.session.isEmpty()) ProfileLabel(L.acp.scopeRequest, d.request)
+                                else ProfileLabel(L.acp.parentSession, AcpContent.visible(box.root))
+                            }
+                        }
                     }
-                    ProfileLabel(L.acp.expiry,DateFormat.getDateTimeInstance().format(Date(d.expires)))
-                    HorizontalDivider()
-                    Text(AcpContent.visible(d.title),style=MaterialTheme.typography.titleMedium)
                     if(d.description.isNotBlank())Text(AcpContent.visible(d.description))
                     when (d.kind) {
                         "terminal" -> TerminalRequest(requests,d,sending,::act)
@@ -110,7 +125,7 @@ import kotlinx.serialization.json.*
                             Text(L.acp.decisionWarning,style=MaterialTheme.typography.bodySmall)
                             val subject=d.subject
                             if (subject?.field("type") !in listOf("command","tool_call"))Text(L.acp.noSubject)
-                            if(subject!=null)ProfileLabel(L.acp.reportedAction,AcpContent.visible(subject.pretty()))
+                            if (subject != null) PermissionSubject(subject)
                             val chosen=confirm
                             if(chosen!=null){
                                 Text(L.acp.persistent)
@@ -119,7 +134,7 @@ import kotlinx.serialization.json.*
                                     Text(L.acp.confirmRemember)
                                 }
                                 TextButton(onClick={confirm=null}){Text(L.acp.backToList)}
-                            }else{
+                            } else if (!paired) {
                                 d.options.forEach { option ->
                                     OutlinedButton(enabled=!sending&&option.known&&(!option.persistent||box.persistent),
                                         onClick={if(option.persistent) confirm=option else act{requests.answer(d,"select",option)}}){
@@ -156,6 +171,21 @@ import kotlinx.serialization.json.*
                             Button(enabled=!sending&&d.url.isNotBlank(),onClick={
                                 act {requests.answer(d,"accept",opener=browser::openUri)}
                             }){Text(L.acp.formBrowser)}
+                        }
+                    }
+                }
+                if (paired) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (option in d.options.sortedBy { it.kind == "allow_once" }) {
+                            val title = choiceTitle(option)
+                            OutlinedButton(modifier = Modifier.weight(1f), enabled = !sending,
+                                onClick = { act { requests.answer(d, "select", option) } }) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(title)
+                                    if (option.name.isNotBlank() && !option.name.equals(title, ignoreCase = true))
+                                        Text(AcpContent.visible(option.name), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         }
                     }
                 }
@@ -233,4 +263,49 @@ private fun choiceTitle(item:AcpDecisionChoice)=when(item.kind){
             }
         }
     }
+}
+
+/** Show exact proposed edits and commands. Extra or unknown fields stay visible by default. */
+@Composable
+private fun PermissionSubject(subject: JsonObject) {
+    val tool = subject.obj("toolCall")
+    val blocks = tool.list("content")
+    val command = subject.field("type") == "command"
+    val diff = subject.field("type") == "tool_call" && tool.field("kind") == "edit" &&
+        blocks.isNotEmpty() && blocks.all { block ->
+            block is JsonObject && block.field("type") == "diff" && block.field("path").isNotBlank() &&
+                (block["newText"] as? JsonPrimitive)?.isString == true &&
+                block.keys.all { it in setOf("type", "path", "oldText", "newText") }
+        }
+    val read = subject.field("type") == "tool_call" && tool.field("kind") == "read" &&
+        tool.field("title").isNotBlank() && tool.keys.all { it in setOf("kind", "toolCallId", "title", "status") }
+    val complete = when {
+        command -> subject.keys.all { it in setOf("type", "command", "cwd", "terminalId", "toolCallId") }
+        read -> subject.keys.all { it in setOf("type", "toolCall") }
+        diff -> subject.keys.all { it in setOf("type", "toolCall") } &&
+            tool.keys.all { it in setOf("kind", "content", "title", "toolCallId", "status") }
+        else -> false
+    }
+    if (command) {
+        ProfileLabel(L.acp.exactCommand, AcpContent.visible(subject.field("command")))
+        ProfileLabel(L.acp.cwd, AcpContent.visible(subject.field("cwd")))
+    } else if (read) {
+        ProfileLabel(L.acp.reportedAction, AcpContent.visible(tool.field("title")))
+    } else if (diff) {
+        blocks.forEach { item ->
+            val block = item.jsonObject
+            AcpGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(AcpContent.visible(block.field("path")), style = MaterialTheme.typography.titleSmall)
+                    if ("oldText" in block) ProfileLabel(L.acp.before, AcpContent.visible(block.field("oldText")))
+                    ProfileLabel(L.acp.after, AcpContent.visible(block.field("newText")))
+                }
+            }
+        }
+    }
+    var raw by remember(subject) { mutableStateOf(false) }
+    if (complete) TextButton(onClick = { raw = !raw }) {
+        Text(if (raw) L.acp.lessDetails else L.acp.originalRequest)
+    }
+    if (!complete || raw) ProfileLabel(L.acp.reportedAction, AcpContent.visible(subject.pretty()))
 }

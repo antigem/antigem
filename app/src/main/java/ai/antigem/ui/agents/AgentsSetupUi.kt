@@ -250,12 +250,14 @@ fun AgentsSettingsPage(
     isApplying: Boolean,
     onApply: (Set<AgentKind>) -> Unit,
     modifier: Modifier = Modifier,
+    extraAgents: @Composable () -> Unit = {},
 ) {
     var selected by androidx.compose.runtime.saveable.rememberSaveable(enabled) { mutableStateOf(HashSet(enabled)) }
     var confirm by remember { mutableStateOf(false) }
     AgentEditGuard(selected != enabled && !isApplying) { selected = HashSet(enabled) }
     Column(modifier.fillMaxSize().settingsScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(SettingsGap)) {
+        extraAgents()
         AgentSelector(selected, { if (!isApplying) selected = HashSet(it) }, settings = true, settingsEnabled = !isApplying)
         AgentCard {
             Text(L.agents.setupUi.agentsYouTurnOffDoNot, style = MaterialTheme.typography.bodySmall)

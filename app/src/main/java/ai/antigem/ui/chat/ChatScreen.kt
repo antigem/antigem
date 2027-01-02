@@ -439,8 +439,16 @@ fun ChatScreen(
             carryDraftToNewChat[0] = true
         }
     }
-    AcpLaunchDialog(viewModel.acp, allowLaunch = !AuthPreferences.currentRemoteMode) { id ->
-        viewModel.selectConversation(id, AgentKind.ACP)
+    var quickAcp by remember(viewModel) { mutableStateOf<ai.antigem.data.agent.acp.AcpDraft?>(null) }
+    quickAcp?.let { draft -> AcpQuickLaunch(viewModel, draft) { quickAcp = null } }
+    if (quickAcp == null) {
+        val local = !AuthPreferences.currentRemoteMode
+        val browsing by viewModel.acp.browsing.collectAsState()
+        AcpLaunchDialog(viewModel.acp, allowLaunch = local,
+            projectHint = if (browsing) acpProjectSuggestion() else "",
+            projects = if (browsing && local) IdeDaemonManager.projects.value.map { it.path }.filter { it.startsWith("/") } else emptyList(),
+            createFolder = if (browsing) rememberAcpFolder(viewModel, local) else null
+        ) { id -> viewModel.selectConversation(id, AgentKind.ACP) }
     }
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
@@ -1516,7 +1524,8 @@ fun ChatScreen(
 
     // The Claude Code-style working row: under the reply for as long as the agent works, but not while it waits for
     // the user (an approval or a question)
-    val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) || (isCodexChat && codexPending.isNotEmpty()) ||
+    val acpRequest = if (currentConv?.agent == AgentKind.ACP) viewModel.acp.question.collectAsState().value else null
+    val waitingForUser = acpRequest != null || (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) || (isCodexChat && codexPending.isNotEmpty()) ||
         (isDshChat && dshPending.isNotEmpty()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
     FeedTrim(
@@ -1630,7 +1639,15 @@ fun ChatScreen(
         val linkedTeamMember = remember(currentConv?.id, teamPending, teamVersion) {
             if (ai.antigem.data.teams.TeamCore.attached) ai.antigem.data.teams.TeamCore.memberOfChat(currentConv?.id) else null
         }
+        val profiles by viewModel.acpPicker.profiles.collectAsState()
+        val shown by viewModel.acpPicker.enabled.collectAsState()
+        val acpNames = remember(profiles, shown) {
+            profiles.filter { it.configured && it.id in shown }.pickerNames()
+        }
         ai.antigem.ui.components.AgentPicker(
+            acpProfiles = if (isJarvisTextChat || linkedTeamMember != null || AuthPreferences.currentRemoteMode)
+                emptyMap() else acpNames,
+            onAcpProfile = { id -> quickAcp = profiles.firstOrNull { it.id == id && id in shown } },
             selected = currentConv?.agent ?: newChatAgent,
             onSelect = pickAgent,
             agents = if (!isJarvisTextChat && linkedTeamMember == null)
@@ -1833,7 +1850,12 @@ fun ChatScreen(
             val displayedChatTitle = listOfNotNull(listedConversation?.title, chat?.title)
                 .firstOrNull { it.isNotBlank() && it != "New Chat" && it != "Conversation" }
                 ?: chat?.title?.takeIf { it.isNotBlank() } ?: L.chat.screen.antigravityChat
+            val acpChat = chat?.agent == AgentKind.ACP
+            val acpName = if (acpChat && !chat.readOnly)
+                viewModel.acp.agentLabel.collectAsState().value else null
             val displayedProjectName = when {
+                acpChat -> if (acpName == null) "ACP" else
+                    "ACP · " + (viewModel.acp.projectName(chat.id) ?: acpName)
                 chat?.isCloud == true -> "☁ " + (cloudProjects.firstOrNull { it.id == chat.cloudProjectId }?.name
                     ?: ai.antigem.data.agent.agy.AgyCloud.projectName(chat.cloudProjectId) ?: L.chat.screen.cloud)
                 chat != null && chat.workspaceUri.isNotBlank() -> ai.antigem.data.remote.HostFileUri.name(chat.workspaceUri).ifBlank { L.common.workspace }
@@ -1851,7 +1873,7 @@ fun ChatScreen(
                 menuTarget = (listedConversation ?: chat)?.takeIf {
                     !newChatEmpty && it.id.isNotBlank() && ai.antigem.ui.drawer.conversationHasActions(it)
                 },
-                agents = agentEntries, showStatus = showStatus,
+                agents = agentEntries, showStatus = showStatus && !acpChat,
                 awakeReasons = screenAwakeReasons.takeIf { it.isNotEmpty() },
                 shortcuts = shortcuts, floating = isInFloatingWindow, telemetry = isDevModeEnabled,
                 drawerOpen = drawerState.revealed, showMenuTip = !isInFloatingWindow && !showSettingsDialog,
@@ -2597,11 +2619,20 @@ fun ChatScreen(
             }
         }
 
-        // a subagent's chat can only be read: a note instead of the input
+        // Archived ACP sessions and read-only subagents have different next steps.
         if (isReadOnlyChat) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ai.antigem.ui.components.AgentControlsButton(48.dp)
-                ai.antigem.ui.claude.ReadOnlySubagentNote(currentConv?.subagentTypeName, Modifier.weight(1f))
+                if (currentConv?.agent == AgentKind.ACP) {
+                    Row(Modifier.weight(1f).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(L.acp.saved, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = newChat) { Text(L.chat.screen.newChat) }
+                    }
+                } else {
+                    ai.antigem.ui.claude.ReadOnlySubagentNote(currentConv?.subagentTypeName, Modifier.weight(1f))
+                }
             }
         }
     }
@@ -2668,7 +2699,7 @@ fun ChatScreen(
             onOpenThinkingSelector = { if (currentConv?.agent == AgentKind.ACP) viewModel.acp.showControls() else showThinkingSelector = true },
             isStreaming = isActivelyRunning,
             isBackgroundActive = isBackgroundActive,
-            onQueueOffline = { text, mode ->
+            onQueueOffline = if (currentConv?.agent == AgentKind.ACP) null else { text, mode ->
                 val original = activeConversationKey
                 viewModel.queueOffline(text, mode)
                 if (activeConversationKey == original && inputState.text.toString() == text) {
@@ -3232,7 +3263,18 @@ fun ChatScreen(
                                 )
                             }
                         } else if (currentConv?.agent == AgentKind.ACP) {
-                            Text(viewModel.acp.agentLabel.collectAsState().value, style = MaterialTheme.typography.titleMedium)
+                            val agent = viewModel.acp
+                            ai.antigem.ui.agents.AgentSetupPrompt(
+                                agent = AgentKind.ACP,
+                                title = agent.agentLabel.collectAsState().value,
+                                message = when {
+                                    currentConv?.readOnly == true -> L.acp.emptyTranscript
+                                    acpControls.held -> L.acp.controlsRequired
+                                    agent.example.collectAsState().value -> L.acp.hint
+                                    agent.available(currentConv?.id.orEmpty()) -> L.chat.screen.askAQuestionBrainstormIdeasOr
+                                    else -> L.acp.unavailable
+                                }
+                            )
                         } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                             ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                 ai.antigem.ui.components.NewChatCheckingAuthPromptCard()

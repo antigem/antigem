@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "crow-cli",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/glibc/lib/ld-linux-aarch64.so.1",
+  "args": [
+    "--library-path",
+    "${env.PREFIX}/glibc/lib:${runtime.home}/.antigem-acp-termux/lib-1",
+    "${runtime.home}/.antigem-acp-termux/crow-cli-0.1.56/crow-cli",
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "LD_LIBRARY_PATH": "${env.PREFIX}/glibc/lib:${runtime.home}/.antigem-acp-termux/lib-1"
+    }
+  }
+}

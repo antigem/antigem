@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -73,7 +76,7 @@ internal fun jobIssue(e:Exception)=when((e as? AcpFailure)?.reason) {
     val error by jobs.problem.collectAsState()
     val open by jobs.open.collectAsState()
     if(!jobs.preview&&box?.terminal!=true&&!open&&error==null)return
-    TextButton(onClick={jobs.open.value=true}){Text(L.acp.jobs)}
+    AcpLinkRow(Icons.Outlined.Terminal, L.acp.jobs) { jobs.open.value = true }
     error?.let{value->
         TextButton(onClick={jobs.open.value=true}){
             Text(jobIssue(AcpFailure(value)),Modifier.widthIn(max=260.dp),color=MaterialTheme.colorScheme.error)

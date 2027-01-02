@@ -36,17 +36,13 @@ private fun stageText(report:AcpReport)=when(report.stage){
     else->L.acp.assignUnknown
 }
 
-@Composable internal fun AssignmentsButton(backend:AcpChatBackend){
+@Composable internal fun AssignmentActivity(backend:AcpChatBackend){
     val current by backend.assignments.collectAsState()
     val work=current?:return
     val open by work.open.collectAsState()
     val rows by work.rows.collectAsState()
     val workers by work.workers.collectAsState()
     val candidate by work.candidate.collectAsState()
-    val pending=rows.count{it.ready}
-    TextButton(onClick={work.open.value=true},modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite}){
-        Text(L.acp.assignments+if(pending>0)" · $pending" else "")
-    }
     for((id,worker) in workers){
         key(id){
             val alert by worker.alerts.collectAsState()

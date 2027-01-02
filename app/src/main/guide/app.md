@@ -124,7 +124,7 @@ Open Settings → Chat & navigation → Math & diagrams. Choose **Preview format
 
 ## Find ACP setup and recovery
 
-Open **Settings → Agents → ACP**. Choose **Browse ACP agents** to review an agent or create a profile. For a first trial without a provider, choose **ACP offline example**. **Test connection** can run the reviewed program. Reading **Help and recovery** never starts one.
+Open **Settings → Agents → ACP**. Choose **Browse ACP agents** to review an agent or create a profile. For a first trial without a provider, open the New Chat picker and choose **ACP setup → ACP offline example**. **Test connection** can run the reviewed program. Reading **Help and recovery** never starts one.
 
 Use **Session display** to hide tool cards, activity details or agent-provided thoughts in the current app session. Hiding content does not erase it.
 
@@ -142,9 +142,44 @@ If the host has paused a release, keep the original profile and check for active
 
 If a profile uses a different format, open it with a compatible app. Keep a separate copy of the newer data. **Restore previous** is for damaged profiles with an older readable revision. Do not replace a newer data folder with an older one.
 
+## Add an ACP agent to New Chat
+
+1. Go to **Settings → Agents → ACP**. Choose **Browse ACP agents** to install a package or **Use an installed agent** for a program on this device.
+2. Name the profile and choose its project folder. If the folder is blank in local Termux, **Create an empty project folder** makes a separate project for this agent. Complete installation or choose **Save and check**. Review the program before running a connection test.
+3. Open **Manage agents** after the connection test or from **Settings → Agents**. Check the profile under **ACP agents in New Chat**. This takes effect immediately. Uncheck it to hide it without deleting the profile or ending a chat.
+4. In **New Chat**, choose the profile by name. Check the program, project and account, then choose **Start chat**. A profile can require its own sign-in. In the chat, open **More actions** for agent controls, accounts, tools and recovery. When an agent proposes an edit, open **Waiting for your decision**. Review **Before** and **After** or choose **View original request** for the complete proposal.
+
+After **More actions → Close session**, the local transcript is read-only. Choose **New chat** and pick the agent again to start another session.
+
+## Set up ACP in local Termux
+
+In **Settings → Agents → ACP → Browse ACP agents**, **This phone** shows supported Termux setups and Ubuntu options for the bundled ARM64 releases. **All** includes other versions, manual listings and other hosts. Open the listing and choose **Termux**. If **Install required tools** appears, review the listed packages before continuing. These packages are available to other local tools too. Each prepared profile has a private home folder and may need a separate sign-in.
+
+Choose **Install agent**, select a project and tap **Save and review installation**. If offered, **Download and install** verifies the pinned archive and unpacks it in a private folder. **Other options** keeps the separate download and file steps. Choose **Test connection**, review what runs, then **Start connection test**. After it succeeds choose **Activate** and check the profile in **Manage agents**.
+
+- **Codex** needs `pkg install openssl bun codex`. The adapter uses the Termux Codex executable. **Kimi Code** and **MiniMax Code** need `pkg install bun`.
+- **Gemini CLI**, **Qwen Code** and **Bob** need Node.js. If missing, run `pkg install nodejs-lts`. Setup uses the pinned package without optional add-ons. A missing audio or terminal extension may limit the agent’s tools.
+- **OpenCode** uses the Termux package. Run `pkg install opencode` and select **Use Termux OpenCode**. Keep ACP v1 selected. The old OpenCode catalog ID does not indicate the negotiated protocol version.
+- For supported Linux ARM64 packages the app selects its bundled loader. A Linux label alone does not establish phone compatibility. For an unlisted or newer release, check the exact version before using an installed program.
+
+Some agents use a prepared version folder. Select **Install agent**, check the source and choose **Install files**. AntiGem fills in the startup command. Select a project, then **Save and check**. To reuse a prepared folder, select **Use prepared agent**. **Show terminal command** keeps manual setup available. Cursor and Devin require the full path to your trusted local archive. Removing a profile does not delete its prepared files.
+
+To use a downloaded profile, prepare the matching version first. Choose **Profiles → Import profile → Profile JSON**, paste the matching template, then choose **Review import**. Leave the path variables intact. Pick a project and choose **Save and check**.
+
+Review startup arguments and **Other options → Variables** before saving. Choose **Show details** at launch to inspect the command and checksum. If the agent asks for credentials, sign in through its own account dialog. Keep keys out of command arguments.
+
+## Choose Termux or Ubuntu for an ACP agent
+
+In **Settings → Agents → ACP → Browse ACP agents**, select an agent. **Run in** recommends **Termux** for a tested native setup. If the agent has no confirmed native route, try **Ubuntu (PRoot)**. For example, the Kilo template in Termux is experimental and can stop during startup. This choice creates a separate profile and leaves the terminal, built-in agents and existing chats unchanged.
+
+1. Select **Ubuntu (PRoot)** and **Review Ubuntu setup**. Review the package, downloads and access. Choose **Prepare Ubuntu**, **Install agent** or **Check Ubuntu** as shown. This reuses the Ubuntu container shared by Android Dev and REA, or installs Ubuntu 24.04 when missing. Each agent version has its own folder. Setup checks that Ubuntu can start before downloading the agent.
+2. For a program you installed in Ubuntu, use **Use an existing Ubuntu program** on the listing or **Use an installed agent → Ubuntu (PRoot)**. Enter the command or an absolute path and put each ACP argument on a separate line. Use a program visible outside your personal shell configuration. If needed, prepare Ubuntu first and run `proot-distro login ubuntu` from the local terminal to install your program.
+3. Choose a project, then **Save and check**. Review the launcher and project access before **Start connection test**. After a successful test, select the profile in **Manage agents**. The profile has its own home and may need its own sign-in. PRoot shares Ubuntu with the other tools. Only use agents you trust.
+4. If Ubuntu cannot start, use the command shown on the error screen to check PRoot. Return to **Run in** and choose **Termux** to try the native route. A Linux ARM64 package can still require extra tools or a provider account. Removing the shared Ubuntu container affects all tools using it.
+
 ## Browse ACP agents
 
-From a new chat, open the agent picker and choose **ACP**. Search names, IDs, authors and packages locally. **All** includes incompatible agents. **Directory** lists manual setup guides. Open an entry to see its source, terms, target, arguments and integrity information. Choose **Save agent** for a private favorite or **Compare** on up to four entries. Use **Filters** to narrow results. An unknown runtime or test result needs separate verification on the execution host.
+Open **Settings → Agents → ACP → Browse ACP agents** or choose **ACP setup → Browse ACP agents** in the New Chat picker. Search names, IDs, authors and packages locally. **All** includes incompatible agents. **Filters → Directory** lists manual setup guides. Open a listing and choose **Package details** to inspect its source, terms, target, arguments and integrity information. Choose **Save agent** for a private favorite or **Compare** on up to four entries. Use **Filters** to narrow results. An unknown runtime or test result needs separate verification on the execution host.
 
 **Sources** shows the checked date and digest. **Refresh** requests only the selected index over HTTPS. To add a private source enter its HTTPS URL and, if needed, a token for this request only. To update a protected source, enter the same URL and a new token. Use **Paste registry JSON** for an offline copy. Give each local source a distinct name. Use **Separate preview feed** only for a separately published preview catalog. **Disable** hides a source and **Restore previous** recovers the earlier copy. A disappearing entry leaves profiles intact.
 
@@ -152,7 +187,7 @@ From a new chat, open the agent picker and choose **ACP**. Search names, IDs, au
 
 ## Set up an ACP profile
 
-In **Browse ACP agents**, open a listing → **Set up agent** and select a distribution or an existing installation. For an unlisted program use **Profiles** → **New profile**. Give it a name. Enter the absolute program path and project directory on the machine that will run it. Use a native executable or an interpreter with a separate script argument. Choosing a catalog package records its source and requested arguments. It does not download anything.
+Choose **Use an installed agent** for an existing program. Enter its name or the full path to its executable. **Save and check** looks up a short program name on the local host and shows the resolved path. For a script, choose the interpreter and add the script path in **Arguments**. Choose **Other options** for protocol versions, variables, permissions, project presets, JSON and revisions.
 
 In **Arguments**, add one item per argument. Empty items, repeated flags and spaces stay separate. **Variables** supports explicit inheritance, empty values, removal, path lists and host secret references. By default the environment starts empty. Use `${workspace.path}`, `${var.name}`, `${env.NAME}` for a selected variable or `${input.name}` for one-run input. Escape a dollar sign with `$$` or switch on **Use literal values**. **Paste dotenv data** previews names and conflicts. Enter only non-sensitive values. Shell expressions are refused.
 
@@ -166,11 +201,11 @@ In **Arguments**, add one item per argument. Empty items, repeated flags and spa
 
 Open **Profiles** and save the draft first. In **Installation**, use **Locate on host** to resolve an existing program and inspect its digest without running it. **Use existing program** copies the exact path to your draft. AntiGem won't remove files installed by you. For an adapter, also check that its underlying tool is installed and signed in on that host.
 
-For a managed catalog route choose **Review installation**. Confirm the publisher, license, target and download. Supply an independently verified SHA-256 when the publisher's field is missing. **Saved copy** can point to an already downloaded archive on the execution host. A matching digest verifies the supplied bytes. It cannot establish the publisher's trustworthiness. If local setup is unavailable, use a compatible execution host or an existing program.
+In **Browse ACP agents**, choose an agent → **Install agent**. Check the project folder and choose **Save and review installation**. If you see **Manual setup**, check **Package details** for instructions. Use only the installation method offered for this host. The standard npm route needs Node.js and npm in the local environment. Some adapters also need a separate agent or provider account.
 
-For npx select npm and Node. For uvx select uv and Python. Leave the path fields empty to locate them on the host. Enter an explicit package entry point when several are available. **Acquire** resolves pinned dependencies or downloads an archive. **Stage** prepares private files from that verified input. Both package steps can use the network. If a package needs install scripts, a source build or a platform-specific launcher, arrange its installation separately.
+Review the source, destination and package. Choose **Download**, then **Install files**, approving each step separately. Both can use the network. **Test connection** saves the selected version for review. Check the command and choose **Start connection test**. After a successful test, choose **Activate** and **Done**. Check the profile in **Manage agents** to use it in New Chat.
 
-Use **Check status** to resume an interrupted step. Choose **Use in draft**, save, run **Check without starting** and approve a **Test connection**. Return to **Installation** → **Check status** and choose **Activate** for the tested version. Then check the profile again and choose **Review chat launch**. Verify the account, executable, arguments and working directory before **Start chat**. Starting an agent can use its own subscription or credentials. Billing depends on that agent.
+For an installed package, open **Installation → Other options** for manual paths, package entry points, versions and recovery. **Check status** reloads an interrupted setup. For a binary archive without a publisher digest, supply an independently verified SHA-256. **Saved copy** accepts an archive already on the execution host. If a package requires install scripts or a source build, install it separately and use **Use an installed agent**.
 
 **Check catalog for updates** compares saved catalog data locally. Refresh its source separately for newer listings. Review changes to arguments and environment before replacing draft values. **Verify files** checks for drift. For repair, stage a fresh copy. **Roll back** restores the previous tested version for new chats. Select the matching version in the draft and save it. Existing chats keep the running version. To uninstall, disable the active version, finish any chat using it, then **Remove managed files**. Profiles, account data and chats remain separate.
 
@@ -184,7 +219,7 @@ Use **Manage account** in a profile chat to review the current account or **Sign
 
 ## Find and continue ACP sessions
 
-Choose **ACP** → **History** for local transcripts. Search by title or session ID. **Local title** changes the saved name here. **Hide locally** moves a record to **Show hidden**. **Clear local transcript** removes saved messages on this device only. For an interrupted send, use **Check last request** while the original connection is available. An unknown result needs review before sending again.
+Choose **ACP setup** → **History** for local transcripts. Search by title or session ID. **Local title** changes the saved name here. **Hide locally** moves a record to **Show hidden**. **Clear local transcript** removes saved messages on this device only. For an interrupted send, use **Check last request** while the original connection is available. An unknown result needs review before sending again.
 
 To browse the agent’s own sessions, open its saved profile, choose **Check without starting** → **Review agent history access** → **Open agent history**. Review sign-in if asked. **Load more** can be available even after an empty page. Refresh to start over after a repeated cursor. Use the same profile, account, project and additional roots.
 
@@ -198,9 +233,9 @@ For a saved profile choose **Check without starting** → **Inspect agent settin
 
 In **Advanced**, choose the agent default or add explicit **System instructions**. Review every text block, root and variable in the launch preview. Replacing built-in instructions needs separate agent support. **Context for this session** adds selected text after the first message block. It isn’t a system instruction. A project file does not choose these instructions for you.
 
-Use **Agent controls** → **Session settings** to search the agent’s current choices. Choose a value, then **This session** to apply it now. **Save as profile default** writes a future preference. Changing a model can remove choices such as effort or speed. If a required preference was ignored, resolve it or explicitly accept the reported values before sending.
+Use **Agent controls** → **Settings** to search the agent’s current choices. Choose a value, then **This session** to apply it now. **Save as profile default** writes a future preference. Changing a model can remove choices such as effort or speed. If a required preference was ignored, resolve it or explicitly accept the reported values before sending.
 
-Type a slash at the start of a message to complete an advertised agent command. Selecting a suggestion fills the composer. **Agent controls** → **Agent commands** shows input hints and an exact message preview. **Send to agent** targets this agent. **Literal message** adds a visible leading space. The agent controls how it interprets text. If a name also matches an AntiGem shortcut, the Android composer asks before sending to the agent. Cancel to keep editing. Command lists can change during work.
+Type a slash at the start of a message to complete an advertised agent command. Selecting a suggestion fills the composer. **Agent controls** → **Commands** shows input hints and an exact message preview. **Send to agent** targets this agent. **Literal message** adds a visible leading space. The agent controls how it interprets text. If a name also matches an AntiGem shortcut, the Android composer asks before sending to the agent. Cancel to keep editing. Command lists can change during work.
 
 ## Check ACP compatibility
 
@@ -303,11 +338,11 @@ To move selected context, enter **Reviewed handoff text** on the original host a
 
 ## Try ACP without an account
 
-In a new chat on a local bridge, open the agent picker and choose **ACP** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
+In a new chat on a local bridge, open the agent picker and choose **ACP setup** → **ACP offline example**. Review the program, sample directory and fingerprint. **Start example** runs a built-in offline agent. It uses scripted replies, accepts text only and needs no model API key. It cannot read your project. If the local bridge is missing or outdated, start or update it and try again. A remote connection does not redirect to the local example.
 
 The example uses ACP v1 by default. To try the newer protocol, turn on **ACP v2 Preview** in the launch review. This refreshes the review before you start. An accepted message can still be running. Wait for the turn to finish. Each version keeps its own chat.
 
-Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose **ACP** → **ACP offline example** again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
+Send a message, then choose **Allow once** or **Deny** for the built-in sample. Use **Stop** to interrupt the turn. Follow-up messages use the message queue. Choose **ACP setup** → **ACP offline example** again from a fresh chat to see recent examples. Opening a saved example shows its local history read-only when the original process has ended. If a result is unconfirmed, check that chat before submitting the same work again.
 
 ## Find Codex subagents
 Open the chat sidebar and find the Codex chat that started the work. Tap the number and arrow beside its title to expand its subagents. Tap a child to open its conversation. A child with its own number can also be expanded. If a filter hides the parent, switch to **All chats**, **All projects** and **All folders**.
@@ -615,11 +650,15 @@ Add the **Quick actions** widget from the launcher. Choose individual Mini Apps,
 
 ## Start a chat from a preset
 
+Chat presets are for built-in agents. For ACP, open **Browse ACP agents** → **Profiles** and review the profile before starting a chat.
+
 In a non-cloud chat, select the intended model, project and agent permissions. Tap **+ → Chat presets → Create from current chat**. Name it, add instructions and optional tool preferences, and save. Remove a model, project or permission requirement with its × to follow the current choice. Tool preferences are visible instructions. They do not grant or revoke tool access.
 
 Choose **Use → Open draft** or **Add to chat → Use a chat preset** when sharing. This selects the saved project and model for a new chat. Check the draft and send it yourself. If the host or required permissions differ, reconnect or review the controls first. Presets stay on this device. Choose **Pin** for a launcher shortcut or add a preset to the Quick actions widget.
 
 ## Queue a message while disconnected
+
+Offline delivery is available for built-in agents. In an ACP chat, keep your draft and reconnect to the original session. You can queue follow-ups while the agent is replying.
 
 With the message queue and persistence enabled, type a regular message in an offline chat and tap the queue button. **Notify when ready** is selected initially. Choose **Manual** for no notification or **Send automatically** to allow delivery when this chat is ready. Automatic delivery can use model credits and tools. Slash commands require a connection.
 

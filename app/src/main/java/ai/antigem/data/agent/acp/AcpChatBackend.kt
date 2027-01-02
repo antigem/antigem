@@ -26,6 +26,9 @@ internal class AcpChatBackend(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val parentBackend:AcpChatBackend?=null,
 ) : AgentChatBackend {
+    // The Android owner distinguishes its local Termux process from chroot and linked viewers.
+    var termuxArm64: () -> Boolean = parentBackend?.termuxArm64 ?: { false }
+    var termuxTemplate: (String) -> String = parentBackend?.termuxTemplate ?: { throw AcpFailure("unsupported") }
     override val kind = AgentKind.ACP
     override val conversations = MutableStateFlow<List<Conversation>>(emptyList())
     override val currentConversation = MutableStateFlow<Conversation?>(null)
@@ -896,6 +899,10 @@ internal class AcpChatBackend(
             throw e
         }
     }
+
+    fun projectName(id: String): String? = live?.takeIf { it.binding.chat == id }?.workspace
+        ?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\')
+        ?.takeIf { it.isNotBlank() }?.let(AcpContent::visible)
 
     fun key(id: String) = live?.takeIf{!it.assigned}?.binding?.takeIf { it.chat == id }?.queueKey
     fun available(id: String) = !linkedWriter.value && key(id) != null && conversationError.value == null && !connecting.value &&

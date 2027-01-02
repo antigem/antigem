@@ -255,6 +255,16 @@ object LocalServerManager {
             null
         }
         val currentAppUpdateTime = packageInfo?.lastUpdateTime ?: 0L
+        val acpSetupTime = "acp_termux_setup_version"
+        if (ai.antigem.BuildConfig.TARGET_ABI == "arm64" &&
+            (!File(context.filesDir, "acp-termux/prepare.sh").isFile || currentAppUpdateTime != prefs.getLong(acpSetupTime, -1L))) {
+            try {
+                TermuxAcpSetup.refresh(context)
+                prefs.edit().putLong(acpSetupTime, currentAppUpdateTime).apply()
+            } catch (e: Exception) {
+                Log.w(TAG, "ACP setup files could not be refreshed", e)
+            }
+        }
 
         val needsCopy =
             !bridgeFile.exists() || !backupFile.exists() || !backupChatsFile.exists() || !restoreChatsFile.exists() || !backupProjectsFile.exists() || !restoreProjectsFile.exists() || !gitCloneFile.exists() || (currentAppUpdateTime > 0L && currentAppUpdateTime != lastSavedUpdate)

@@ -126,6 +126,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     // Keep the authenticated example on the original local bridge. No remote
     // fallback, inspector or credential inheritance on a profile switch.
+    internal val acpPicker by lazy { AcpPicker(application, acp.profiles.storage, viewModelScope) }
+
     internal val acp = ai.antigem.data.agent.acp.AcpChatBackend(
         viewModelScope, store, application.noBackupFilesDir, endpoint = {
             check(!AuthPreferences.currentRemoteMode)
@@ -140,6 +142,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     ).also {
+        it.termuxArm64 = {
+            ai.antigem.BuildConfig.TARGET_ABI == "arm64" && !AuthPreferences.currentRemoteMode &&
+                !authPreferences.isChrootModeSync() && !ai.antigem.data.local.LocalEnvironmentManager.isUnsupported32BitDevice()
+        }
+        it.termuxTemplate = { id ->
+            ai.antigem.data.local.TermuxAcpSetup.template(application, id)
+                ?: throw ai.antigem.data.agent.acp.AcpFailure("termux_missing")
+        }
         it.appVersion=ai.antigem.BuildConfig.VERSION_NAME
         it.link.vault=ai.antigem.data.devicelink.AndroidIdentity
         it.integrations.installed=setOf(ai.antigem.data.agent.acp.AcpCaller.TEAMS,ai.antigem.data.agent.acp.AcpCaller.JARVIS)
@@ -2845,7 +2855,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             chat.workspaceUri == original.project && chat.cloudProjectId == original.cloud) {
             L.capture.originalChat
         }
-        val destination = original.copy(title = chat.title.take(100), model = currentModelFor(chat.agent),
+        val destination = original.copy(title = chat.title.take(100),
+            model = checkNotNull(currentModelFor(chat.agent)) { L.capture.originalChat },
             permission = modeFor(chat.agent), mode = ReconnectMode.MANUAL)
         check(messageQueue.recoverOffline(from, item.id, target.key, destination)) {
             L.capture.differentChat
@@ -2858,7 +2869,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val chat = checkNotNull(currentConversation.value)
         check(!isSideQuestion(text) && !text.trimStart().startsWith("/")) { L.capture.onlineCommands }
         check(!isUploadingAttachment.value && attachmentProgress.value.isEmpty()) { L.capture.waitAttachments }
-        val model = currentModelFor(chat.agent)
+        val model = checkNotNull(currentModelFor(chat.agent)) { L.capture.editableChat }
         val permission = modeFor(chat.agent)
         val draft = activeFiles
         val original = draft.items.value

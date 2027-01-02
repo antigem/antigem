@@ -149,16 +149,19 @@ import kotlinx.serialization.json.*
                     else -> {
                         if ("exit" in screen) Text(L.acp.authTerminalFailed + " · " + L.acp.authExit + " " + screen.field("exit"))
                         if (pending) {
-                            Text(L.acp.authSelect)
-                            if (state.field("state") !in listOf("", "unauthenticated")) {
-                                Button(onClick = { perform { backend.continueAfterLogin(login,select) } }) { Text(L.acp.authContinue) }
+                            val unconfirmed = state.field("state") !in setOf("authenticated", "not_required")
+                            Text(if (unconfirmed && state.list("methods").isNotEmpty()) L.acp.authChoice else L.acp.authSelect,
+                                style = MaterialTheme.typography.bodyMedium)
+                            if (!unconfirmed) {
+                                Button(onClick = { perform { backend.continueAfterLogin(login,select) } },
+                                    modifier = Modifier.fillMaxWidth()) { Text(L.acp.authContinue) }
                             }
                             if (state.list("methods").isNotEmpty()) Text(L.acp.authExternalWarning,style=MaterialTheme.typography.bodySmall)
                             for (value in state.list("methods")) {
                                 val method = value.jsonObject
                                 val type = method.field("type")
                                 val usable = type=="agent" || type=="terminal"
-                                OutlinedButton(enabled = usable, onClick = {
+                                OutlinedButton(enabled = usable, modifier = Modifier.fillMaxWidth(), onClick = {
                                     perform {
                                         if (type=="terminal") review = login.reviewTerminal(method.text("id"))
                                         else login.refresh("login",method.text("id"))
@@ -166,6 +169,11 @@ import kotlinx.serialization.json.*
                                 }) { Text(method.text("name")) }
                                 if (!usable) Text(L.acp.authUnsupported,style=MaterialTheme.typography.bodySmall)
                                 if (method.field("description").isNotBlank()) Text(method.field("description"),style=MaterialTheme.typography.bodySmall)
+                            }
+                            if (unconfirmed && state.field("state") !in setOf("", "unauthenticated")) {
+                                TextButton(onClick = { perform { backend.continueAfterLogin(login,select) } }) {
+                                    Text(L.acp.authTryExisting)
+                                }
                             }
                         }
                         Text(L.acp.authExternal,style=MaterialTheme.typography.bodySmall)

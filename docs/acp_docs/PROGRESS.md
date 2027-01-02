@@ -2,9 +2,9 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Acceptance](ACCEPTANCE.md) · [App instructions](../../AGENTS.md)
 
-**29 December 2026 · ACP21–23 physical Android testing resumed.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Device run](#physical-android) · [Checkpoint history](#local-checkpoints) · [Evidence](EVIDENCE.md#acp23)
+**2 January 2027 · ACP21.3 Android setup and everyday use.** 21/24 phases accepted, 67/72 numbered work items, 21/24 scenario groups and 21/24 exit reviews completed. [Device run](#physical-android) · [Checkpoint history](#local-checkpoints) · [Evidence](EVIDENCE.md#acp23)
 
-**Active work starts at [ACP21.3](ROADMAP.md#acp21)** on `acp_support`. The implementation checkpoint is `622e8c52`. ACP20 remains the last accepted phase. Preserve the pending [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). Distribution remains withheld.
+**Active work starts at [ACP21.3](ROADMAP.md#acp21)** on `acp_support`. The earlier unsigned checkpoint was `622e8c52`. The current branch includes later Android setup changes. ACP20 remains the last accepted phase. Preserve the pending [ACP22 target matrix](qualification/README.md) and [ACP23 deployment reviews](release/README.md). Distribution remains withheld.
 
 This app track has independent identifiers. Record any actual cross-platform or Device Link work in the [shared log](../multiplatform_guide/PROGRESS.md) under its owning phase too. No app plan entry accepts or reschedules those phases. The standalone Rust agent's release review remains independent.
 
@@ -55,6 +55,23 @@ Keep the numbered checklist in [ROADMAP.md](ROADMAP.md) authoritative. Use Plann
 | Delegation | Prefer notify-only when a trusted continuation path is unavailable. Preserve one owner for delivery. | Budgeted parent continuation and native or Rust integration require their own host evidence |
 
 ## Handoff history
+
+### 1–2 January 2027 · ACP22.1 · ARM64 Termux and Ubuntu setup
+
+[Agent results](qualification/TERMUX.md) · [Importable setups](../../scripts/acp/termux/README.md)
+
+Checked all 46 registry entries individually. Of these, 35 consistently reached account review or further. OpenCode and Qwen Code completed local mock turns. The other 11 include two partial results, six blockers, two missing ARM64 targets and the old OpenCode ID. There are six additional directory checks. The pack contains 30 profiles for successful registry entries, one experimental Kilo profile and two directory profiles. The Ubuntu route reuses the local PRoot container on request. TinyDroid failed the guest execution check, so Ubuntu qualification remains open.
+
+Tracked catalog discovery, package availability, initialization, account review, session creation and local text-only mock responses separately. The two OpenCode IDs point to one product. Fresh profile tests used no paid provider or personal credentials. No performance work or phase acceptance. Retain the existing release holds.
+
+### 1 January 2027 · ACP21.3 · Android setup and profile selection
+
+The owner prioritized an understandable first chat and deferred performance work to the end. Keep the existing qualification results and open gates. [TinyDroid notes](qualification/TINYDROID.md) cover the setup, package, sign-in boundary and a scripted chat. No participant study or physical device claim.
+
+- **Settings → Agents → ACP** owns local setup. **Manage agents** stores profile IDs in a separate device preference. Changing membership neither restarts built-in services nor launches a program.
+- **New Chat** can open a named configured profile directly for a fresh host and command review. Keep manual setup, comparison, advanced controls, portable profiles and recovery available. Unknown permission subjects must remain visible.
+- Android accepts pinned Node.js package plans through the existing managed store. [ARM64 Termux](qualification/TERMUX.md) records the additional release-specific adapters and the limits of device testing. The host checks identity and files independently. No general desktop binary fallback. Keep unreviewed package and host combinations withheld.
+
 
 <a id="physical-android"></a>
 

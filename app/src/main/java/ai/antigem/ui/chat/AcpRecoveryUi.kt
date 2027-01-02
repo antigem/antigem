@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import ai.antigem.ui.foundation.LocalUiSelectionHost
@@ -19,9 +22,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun AcpRecoveryButton(backend:AcpChatBackend?, issue:AcpRepair?=null){
+@Composable internal fun AcpRecoveryButton(backend:AcpChatBackend?, issue:AcpRepair?=null, menu: Boolean = false){
     var open by remember(backend,issue){mutableStateOf(false)}
-    TextButton(onClick={open=true},modifier=Modifier.testTag("acp-recovery")){
+    if (menu) AcpLinkRow(Icons.Outlined.Info, L.acp.recoveryTitle, Modifier.testTag("acp-recovery")) { open = true }
+    else TextButton(onClick={open=true},modifier=Modifier.testTag("acp-recovery")){
         Text(L.acp.recoveryTitle)
     }
     if(open)AcpRecoverySheet(backend,issue){open=false}

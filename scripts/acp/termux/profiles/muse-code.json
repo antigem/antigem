@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Muse Code",
+  "runtime": "existing",
+  "program": "${runtime.home}/.antigem-acp-termux/muse-code-1.5.5/muse",
+  "args": [
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "MUSE_EXPERIMENTAL_ACP": "on"
+    }
+  },
+  "timeouts": {
+    "startup": 115,
+    "initialize": 115
+  }
+}

@@ -1,5 +1,8 @@
 package ai.antigem.ui.chat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+
 import ai.antigem.data.agent.acp.*
 import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.*
@@ -16,7 +19,7 @@ import kotlinx.coroutines.*
     val current by backend.currentConversation.collectAsState()
     val chat=current?.id ?: return
     var open by remember(chat){mutableStateOf(false)}
-    TextButton(onClick={open=true},modifier=Modifier.testTag("acp-compatibility")){Text(L.acp.compatibility)}
+    AcpLinkRow(Icons.Outlined.Checklist, L.acp.compatibility, Modifier.testTag("acp-compatibility")) { open = true }
     if(open)key(chat){CompatibilitySheet(backend,chat){open=false}}
 }
 

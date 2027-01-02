@@ -49,7 +49,14 @@ internal class AcpHttp(
         val request = Request.Builder().url(root.newBuilder().addPathSegments("api/acp").addPathSegment(action).build())
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return suspendCancellableCoroutine { cont ->
-            val client = if (action in setOf("account_login","account_logout","install_acquire","install_stage","install_verify")) setup else http
+            // Activation and managed profile reviews also re-read and hash the
+            // complete package tree. A client timeout must never retry a launch.
+            val document = body.obj("input").obj("document")
+            val verifiesFiles = action.startsWith("profile_") && document.field("managed").isNotBlank()
+            val longerStartup = action in setOf("profile_start", "profile_test", "profile_history", "profile_options") &&
+                (document.obj("timeouts").field("startup").toIntOrNull() ?: 0) > 30
+            val client = if (verifiesFiles || longerStartup || action in setOf("account_login", "account_logout",
+                    "install_acquire", "install_stage", "install_verify", "install_activate", "install_rollback")) setup else http
             val call = client.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {

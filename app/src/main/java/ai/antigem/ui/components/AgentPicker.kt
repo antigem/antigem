@@ -79,18 +79,21 @@ fun AgentPicker(
     statusLabels: Map<AgentKind, String> = emptyMap(),
     onNewJarvisChat: (() -> Unit)? = null,
     teamsSelected: Boolean = false,
-    onOpenTeams: (() -> Unit)? = null
+    onOpenTeams: (() -> Unit)? = null,
+    acpProfiles: Map<String, String> = emptyMap(),
+    onAcpProfile: (String) -> Unit = {}
 ) {
     val visibleAgents = AgentKind.entries.filter { it in agents }
     if (ModernUi.compact) {
-        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier)
+        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier, acpProfiles, onAcpProfile)
         return
     }
-    if (visibleAgents.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
+    if (visibleAgents.size + acpProfiles.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
     AgentIconRow(
         visibleAgents = visibleAgents, selected = selected, monochrome = ModernUi.monochromePicker,
         modifier = modifier, onSelect = onSelect, statusColors = statusColors, statusLabels = statusLabels,
-        onNewJarvisChat = onNewJarvisChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams
+        onNewJarvisChat = onNewJarvisChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams,
+        acpProfiles = acpProfiles, onAcpProfile = onAcpProfile
     )
 }
 
@@ -106,10 +109,12 @@ internal fun AgentIconRow(
     statusLabels: Map<AgentKind, String> = emptyMap(),
     onNewJarvisChat: (() -> Unit)? = null,
     teamsSelected: Boolean = false,
-    onOpenTeams: (() -> Unit)? = null
+    onOpenTeams: (() -> Unit)? = null,
+    acpProfiles: Map<String, String> = emptyMap(),
+    onAcpProfile: (String) -> Unit = {}
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
-    val itemCount = visibleAgents.size + (if (onNewJarvisChat != null) 1 else 0) + (if (onOpenTeams != null) 1 else 0)
+    val itemCount = visibleAgents.size + acpProfiles.size + (if (onNewJarvisChat != null) 1 else 0) + (if (onOpenTeams != null) 1 else 0)
     val navigation = if (onSelect == null && onNewJarvisChat == null && onOpenTeams == null) Modifier
         else Modifier.bouncyHorizontalScroll(rememberScrollState()).selectableGroup()
     Row(
@@ -121,13 +126,19 @@ internal fun AgentIconRow(
         verticalAlignment = Alignment.Top
     ) {
         visibleAgents.forEach { agent ->
+            if (agent == AgentKind.ACP) {
+                acpProfiles.forEach { (id, label) ->
+                    AgentBadge(AgentKind.ACP, false, monochrome, null, "ACP", { onAcpProfile(id) }, label)
+                }
+            }
             AgentBadge(
                 agent = agent,
                 isSelected = agent == selected,
                 monochrome = monochrome,
                 statusColor = statusColors[agent],
                 statusLabel = statusLabels[agent],
-                onClick = onSelect?.let { select -> { select(agent) } }
+                onClick = onSelect?.let { select -> { select(agent) } },
+                profileLabel = if (agent == AgentKind.ACP) L.acp.setupShortcut else null
             )
         }
         if (onNewJarvisChat != null) {
@@ -178,13 +189,14 @@ private fun AgentBadge(
     monochrome: Boolean,
     statusColor: Color?,
     statusLabel: String?,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    profileLabel: String? = null
 ) {
     val accent = if (monochrome) MaterialTheme.colorScheme.onSurface else agent.accent()
     val badgeColor = if (!monochrome && agent == AgentKind.LOCAL) {
         if (isSelected) accent else accent.copy(alpha = .14f)
     } else pickerFill(accent, monochrome, isSelected)
-    val name = agent.label()
+    val name = profileLabel ?: agent.label()
     val badgeLabel = when (agent) {
         AgentKind.CLAUDE -> L.common.claude
         AgentKind.DSH -> "DeepSeek"

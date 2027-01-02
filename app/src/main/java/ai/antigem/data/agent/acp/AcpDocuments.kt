@@ -51,6 +51,15 @@ internal object AcpDocuments {
         putJsonObject("protocol") { put("preferred", 1); putJsonArray("allowed") { add(1) } }
     }
 
+    /** Only the real local target may offer an additional pinned distribution. */
+    fun newListingProfile(entry: AcpListing, route: AcpDistribution?, host: AcpHostFacts): JsonObject {
+        val setup = entry.termuxSetup(host, route)
+        val source = if (setup != null && route != null && route == entry.termuxArchive(host))
+            entry.copy(routes = entry.routes + route) else entry
+        val document = fromCatalog(source, route)
+        return if (setup != null) termuxDefaults(document, setup) else document
+    }
+
     fun fromCatalog(entry: AcpListing, route: AcpDistribution?): JsonObject {
         require(route == null || route in entry.routes && route.runtime != null)
         return template(route?.kind ?: "existing", entry.name.take(128))
@@ -80,6 +89,43 @@ internal object AcpDocuments {
                     route?.env?.forEach { (k, v) -> if (!sensitive(k, v)) put(k, v.replace("$", "$$")) }
                 }
             })
+    }
+
+    /** Populate ordinary editable fields on a new profile. Keep the agent's home
+     * private to its profile and do not import the user's shell environment. */
+    fun termuxDefaults(doc: JsonObject, setup: AcpTermuxSetup): JsonObject {
+        val environment = doc.obj("environment")
+        val values = buildJsonObject {
+            put("HOME", "\${agent.data}")
+            put("PATH", "\${env.PREFIX}/bin:/system/bin")
+            put("TMPDIR", "\${env.PREFIX}/tmp")
+            put("SHELL", "\${env.PREFIX}/bin/bash")
+            put("LANG", "en_US.UTF-8")
+            put("TERM", "dumb")
+            put("TERMUX_VERSION", "0.118.0")
+            when (setup) {
+                AcpTermuxSetup.GEMINI -> put("GEMINI_CLI_NO_RELAUNCH", "true")
+                AcpTermuxSetup.QWEN -> put("QWEN_CODE_NO_RELAUNCH", "true")
+                AcpTermuxSetup.DIRECT -> put("SSL_CERT_FILE", "\${env.PREFIX}/etc/tls/cert.pem")
+                AcpTermuxSetup.CODEX -> put("CODEX_PATH", "\${env.PREFIX}/bin/codex")
+                AcpTermuxSetup.GLIBC, AcpTermuxSetup.BUN, AcpTermuxSetup.NODE -> Unit
+            }
+        }
+        return doc.putValue("environment", environment
+            .putValue("inherit", buildJsonArray { add("PREFIX") })
+            .putValue("set", JsonObject(values + environment.obj("set"))))
+    }
+
+    /** Reuse the same reviewed JSON as the downloadable pack. The template is
+     * read only from the installed APK, never from the writable Termux copy. */
+    fun preparedTermux(entry: AcpListing, host: AcpHostFacts, load: (String) -> String): JsonObject {
+        val installed = entry.termuxCommand(host)
+        val id = requireNotNull(installed ?: entry.preparedTermux(host))
+        val doc = parse(load(id))
+        require(doc.field("runtime") == "existing" && "managed" !in doc)
+        val source = fromCatalog(entry, null).obj("source")
+        // OpenCode is managed by pkg. Its version is independent of the registry.
+        return doc.putValue("source", if (installed == null) source else source.putValue("version", null))
     }
 
     private fun elementString(value: JsonElement, key: String): String {

@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Qwen Code",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/bin/node",
+  "args": [
+    "${runtime.home}/.antigem-acp-termux/qwen-code-0.33.1/package/cli-entry.js",
+    "--acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "QWEN_CODE_NO_RELAUNCH": "true"
+    }
+  }
+}

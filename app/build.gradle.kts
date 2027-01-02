@@ -472,6 +472,20 @@ tasks.named("preBuild") {
 
 
 
+// Ship the reviewed Termux helper and its pins, never third-party agent code.
+// The local shell and a downloadable pack use the same files.
+if (!isX86) {
+    val bundleAcpTermux by tasks.registering(Sync::class) {
+        from(rootProject.file("scripts/acp/termux")) {
+            include("prepare.sh", "packages.tsv", "libraries.sha256", "profiles/*.json", "locks/*.json",
+                "ubuntu.sh", "ubuntu.tsv", "phone.sh")
+        }
+        into(layout.buildDirectory.dir("generated/acpTermuxAssets/acp-termux"))
+    }
+    android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/acpTermuxAssets").get().asFile)
+    tasks.named("preBuild").configure { dependsOn(bundleAcpTermux) }
+}
+
 // Bundle built-in extensions. The app-owned runtime lives in src/main/assets/browser-runtime.
 // google-flow is no longer shipped: phones that already have it keep their copy (copyAssets never deletes), new
 // installs don't get it. Its source stays in extensions/ for the runtime tests.

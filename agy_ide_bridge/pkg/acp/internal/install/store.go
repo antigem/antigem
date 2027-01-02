@@ -118,6 +118,9 @@ func platform() string {
 		return ""
 	}
 	switch runtime.GOOS {
+	case "android":
+		// Keep the Android host distinct from a Linux archive target.
+		return "android-" + cpu
 	case "linux":
 		// Suppress Android userspace masquerading as a desktop Linux build.
 		if strings.Contains(os.Getenv("PREFIX"), "com.termux") {
@@ -287,6 +290,10 @@ func (s *Store) proposal(ctx context.Context, dir string, q Request) (Plan, erro
 		return plan, ErrPolicy
 	}
 	src := *q.Source
+	mobile := s.target == termuxTarget && termuxBinary(src)
+	if runtime.GOOS == "android" && src.Kind != "npx" && !mobile {
+		return plan, ErrPolicy
+	}
 	if src.Status != "" && src.Status != "active" || len(src.Terms) > 2048 || len(src.Publisher) > 8192 || !release.MatchString(src.Version) || !src.Preview && strings.Contains(src.Version, "-") ||
 		len(src.Key) > 256 || len(src.ID) > 128 || len(src.Origin) > 2048 || src.Key == "" || src.ID == "" || src.Origin == "" {
 		return plan, ErrUnsafe
@@ -304,7 +311,16 @@ func (s *Store) proposal(ctx context.Context, dir string, q Request) (Plan, erro
 		return Plan{}, ErrSpace
 	}
 	if src.Kind == "binary" {
-		if src.Target != s.target {
+		if mobile && !termuxDirect(src) {
+			path, err := termuxLoader(src)
+			if err != nil {
+				return Plan{}, err
+			}
+			plan.Runtime, err = locate(ctx, path)
+			if err != nil {
+				return Plan{}, err
+			}
+		} else if !mobile && src.Target != s.target {
 			return Plan{}, ErrPolicy
 		}
 		if !validHash(src.Digest) {
@@ -543,6 +559,16 @@ func (s *Store) Do(ctx context.Context, op string, q Request, trust bool) (any, 
 				}
 				v.EntryPath = v.Entry
 				v.Program = filepath.Join(v.Destination, filepath.FromSlash(v.Entry))
+				if v.Target == termuxTarget && !termuxBinary(v.Source) {
+					return ErrPolicy
+				}
+				if v.Target == termuxTarget && !termuxDirect(v.Source) {
+					if v.Runtime == nil || !verifiedFile(ctx, v.Runtime.Path, v.Runtime.Digest) {
+						return ErrIntegrity
+					}
+					v.Prefix = loaderArgs(v.Source, v.Runtime.Path, v.Program)
+					v.Program = v.Runtime.Path
+				}
 			} else if err := v.stageDependencies(ctx, s.run, build); err != nil {
 				return err
 			}
@@ -578,6 +604,23 @@ func (v Version) verify(ctx context.Context) error {
 		return ErrIntegrity
 	}
 	path := filepath.Join(v.Destination, filepath.FromSlash(entry))
+	if v.Target == termuxTarget && v.Source.Kind == "binary" {
+		if !termuxBinary(v.Source) || v.Source.Command != "./"+entry {
+			return ErrIntegrity
+		}
+		if termuxDirect(v.Source) {
+			if v.Runtime != nil || v.Program != path || len(v.Prefix) != 0 {
+				return ErrIntegrity
+			}
+			return nil
+		}
+		loader, err := termuxLoader(v.Source)
+		if err != nil || v.Runtime == nil || v.Runtime.Path != loader ||
+			v.Program != loader || !slices.Equal(v.Prefix, loaderArgs(v.Source, loader, path)) {
+			return ErrIntegrity
+		}
+		return nil
+	}
 	if v.Runtime == nil {
 		if v.Program != path || len(v.Prefix) != 0 {
 			return ErrIntegrity

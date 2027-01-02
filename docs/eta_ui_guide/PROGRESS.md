@@ -1,5 +1,13 @@
 # Eta UI progress
 
+### 2027-01-02 · ACP runtime selection and closed chats
+
+Phases 3 and 8.8. Rechecked the [pinned Eta composer](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPL-3.0) and kept AntiGem’s measured read-only footer. A closed ACP chat now shows its saved status once and the existing New chat action. Confirmed with OpenCode in the ARM64 TinyDroid app. Claude subagents keep their parent-chat note. The local catalog uses checked Termux and Ubuntu choices, concise setup steps and a separate first-launch review. [Android setup evidence](../acp_docs/qualification/TINYDROID.md).
+
+### 2027-01-01 · ACP setup and agent picker
+
+Phases 3, 5 and 8.8. Compared the pinned [Mangi-11/Eta picker](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt) and AgentChatInputBar (GPL-3.0). Keep AntiGem’s compact and full selectors, project controls and editor height. Android uses Settings home cards for setup and local profile membership. The catalog is a separate destination. A named profile opens a fresh launch review. The composer keeps pending requests visible and groups secondary actions under More actions. See [ACP progress](../acp_docs/PROGRESS.md) for device scope.
+
 ### 2026-12-30 · Android side question answers
 
 [Issue #524](https://github.com/antigem/antigem/issues/524) · Phase 4. Compared [Mangi-11/Eta `0fbbd4b`](https://github.com/Mangi-11/Eta/tree/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/markdown) (GPL-3.0), `MarkdownStyle.kt` and `MarkdownContent.kt`. The Android `/btw` sheet uses the chat’s answer typography, spacing, tables and horizontally scrolling code. AntiGem keeps syntax highlighting, expansion and snippet copying. **Copy answer** keeps the original Markdown.

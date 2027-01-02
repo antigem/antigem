@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Docker Agent",
+  "runtime": "existing",
+  "program": "${runtime.home}/.antigem-acp-termux/docker-agent-1.175.0/docker-agent",
+  "args": [
+    "serve",
+    "acp",
+    "${runtime.home}/.antigem-acp-termux/docker-agent-1.175.0/agent.yaml"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "SSL_CERT_FILE": "${env.PREFIX}/etc/tls/cert.pem"
+    }
+  },
+  "timeouts": {
+    "startup": 115,
+    "initialize": 115
+  }
+}

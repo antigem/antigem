@@ -59,7 +59,7 @@ import kotlinx.serialization.json.*
                 if (limit<matches.size)TextButton(onClick={limit+=32}) {Text(L.acp.more)}
                 val value=choice
                 if (value!=null&&option.allows(value)) {
-                    ProfileRow {
+                    Column(Modifier.fillMaxWidth()) {
                         if (!provisional) Button(enabled=enabled&&value!=option.value,onClick={change(value)}) {
                             Text(L.acp.sessionOnly)
                         }
@@ -73,7 +73,6 @@ import kotlinx.serialization.json.*
                 }
             }
         }
-        HorizontalDivider()
     }
 }
 
@@ -96,21 +95,29 @@ import kotlinx.serialization.json.*
             catch(_:Exception){info=L.acp.controlsRejected}
         }
     }
+    if (state.options.isEmpty() && state.commands.isEmpty() && state.missing.isEmpty() &&
+        state.ignored.isEmpty() && !state.held && !changing && info == null) {
+        AlertDialog(onDismissRequest = ::close,
+            title = { Text(L.acp.controls) },
+            text = { Text(L.acp.noSessionControls) },
+            confirmButton = { TextButton(onClick = ::close) { Text(L.common.done) } })
+        return
+    }
     Dialog(onDismissRequest=::close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth().heightIn(max=760.dp).fillMaxHeight().imePadding(),
             shape=MaterialTheme.shapes.extraLarge) {
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(L.acp.controls,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick=::close){Text(L.acp.close)}
-                }
-                ProfileRow {
-                    FilterChip(!commands,{commands=false},label={Text(L.acp.options+" · "+state.options.size)})
-                    FilterChip(commands,{commands=true},label={Text(L.acp.commands+" · "+state.commands.size)})
+                AcpHeading(L.acp.controls, true, ::close)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!commands, { commands = false }, modifier = Modifier.weight(1f),
+                        label = { Text(L.acp.options + " · " + state.options.size) })
+                    FilterChip(commands, { commands = true }, modifier = Modifier.weight(1f),
+                        label = { Text(L.acp.commands + " · " + state.commands.size) })
                 }
                 if (changing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 info?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
-                ProfileField(if(commands)L.acp.commandSearch else L.acp.settingsSearch,query,limit=256){query=it}
+                if (query.isNotEmpty() || (if (commands) state.commands.isNotEmpty() else state.options.isNotEmpty()))
+                    ProfileField(if (commands) L.acp.commandSearch else L.acp.settingsSearch, query, limit = 256) { query = it }
                 val settings=remember(state,query){state.options.filter{it.matches(query)}}
                 val actions=remember(state,query){state.commands.filter{it.name.contains(query.removePrefix("/"),true)||it.description.contains(query,true)}}
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -132,15 +139,23 @@ import kotlinx.serialization.json.*
                     if (!commands) {
                         if (settings.isEmpty())item {Text(if (state.options.isEmpty()) L.acp.noControls else L.acp.noMatches)}
                         items(settings,key={it.id}){option ->
-                            AcpOptionEditor(option,!streaming&&!changing,
-                                change={value -> request {backend.changeSetting(revision,option,value)}},
-                                save={value,required -> request(L.acp.optionsSaved) {backend.saveSetting(revision,option,value,required)}})
+                            AcpGroup {
+                                Box(Modifier.padding(16.dp)) {
+                                    AcpOptionEditor(option,!streaming&&!changing,
+                                        change={value -> request {backend.changeSetting(revision,option,value)}},
+                                        save={value,required -> request(L.acp.optionsSaved) {backend.saveSetting(revision,option,value,required)}})
+                                }
+                            }
                         }
                     }else{
                         if(actions.isEmpty())item {Text(if(state.commands.isEmpty())L.acp.noCommands else L.acp.noMatches)}
                         items(actions,key={"command/"+it.name}){cmd ->
-                            CommandEditor(cmd,!streaming&&!changing&&!state.held){args,literal ->
-                                if(backend.runCommand(cmd,args,revision,literal)) close() else info=L.acp.commandChanged
+                            AcpGroup {
+                                Box(Modifier.padding(16.dp)) {
+                                    CommandEditor(cmd,!streaming&&!changing&&!state.held){args,literal ->
+                                        if(backend.runCommand(cmd,args,revision,literal)) close() else info=L.acp.commandChanged
+                                    }
+                                }
                             }
                         }
                     }
@@ -164,6 +179,5 @@ import kotlinx.serialization.json.*
             ProfileLabel(L.acp.commandPreview,(if(literal)" " else "")+command.text(input))
             Button(enabled=enabled,onClick={send(input,literal)}){Text(L.acp.agentDestination)}
         }
-        HorizontalDivider()
     }
 }

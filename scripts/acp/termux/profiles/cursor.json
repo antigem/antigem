@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "label": "Cursor",
+  "runtime": "existing",
+  "program": "${env.PREFIX}/glibc/lib/ld-linux-aarch64.so.1",
+  "args": [
+    "--library-path",
+    "${env.PREFIX}/glibc/lib:${runtime.home}/.antigem-acp-termux/lib-1",
+    "${runtime.home}/.antigem-acp-termux/cursor-2026.12.23/dist-package/node",
+    "--disable-sigusr1",
+    "--use-system-ca",
+    "${runtime.home}/.antigem-acp-termux/cursor-2026.12.23/dist-package/index.js",
+    "acp"
+  ],
+  "cwd": "${workspace.path}",
+  "protocol": {
+    "preferred": 1,
+    "allowed": [
+      1
+    ]
+  },
+  "environment": {
+    "inherit": [
+      "PREFIX"
+    ],
+    "set": {
+      "TERMUX_VERSION": "0.118.0",
+      "HOME": "${agent.data}",
+      "TMPDIR": "${env.PREFIX}/tmp",
+      "PATH": "${env.PREFIX}/bin:/system/bin",
+      "SHELL": "${env.PREFIX}/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "dumb",
+      "CURSOR_INVOKED_AS": "cursor-agent",
+      "SSL_CERT_FILE": "${env.PREFIX}/etc/tls/cert.pem"
+    }
+  }
+}
